@@ -15,6 +15,7 @@ import {
 import { useDeliveries } from "@/context/DeliveryContext";
 import { searchCustomers } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
+import { roundCashAmount } from "@/utils/paymentMath";
 import { ButtonLoader } from "../../components/ui/Loader";
 
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
@@ -72,7 +73,9 @@ export default function NewDelivery() {
   const chickenCount = Number(form.chickenCount || 0);
   const cuttingCharge = getCuttingCharge(chickenCount);
   const deliveryCharge = amountMode === "chicken" ? DELIVERY_CHARGE : 0;
-  const chickenAmount = kg * rate + cuttingCharge + deliveryCharge;
+  const chickenSubtotal = kg * rate + cuttingCharge + deliveryCharge;
+  const chickenAmount = roundCashAmount(chickenSubtotal);
+  const roundingAdjustment = chickenAmount - chickenSubtotal;
   const totalAmount =
     amountMode === "chicken" ? chickenAmount : Number(form.totalAmount || 0);
   const previousCredit = Number(selectedCustomer?.totalCredit || 0);
@@ -429,6 +432,14 @@ export default function NewDelivery() {
                       {formatCurrency(deliveryCharge)}
                     </span>
                   </div>
+                  {roundingAdjustment !== 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+                      <span className="text-zinc-400">Rounding</span>
+                      <span className="break-words text-right font-semibold text-emerald-300">
+                        {formatCurrency(roundingAdjustment)}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
