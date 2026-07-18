@@ -258,11 +258,16 @@ export default function DeliveriesPage() {
   totalAmount,
   extraAction,
   creditAmount,
+  cashAmount,
+  gpayAmount,
+  roundedTotalAmount,
 }) => {
   try {
     // Shop Credit (Pay Later)
     if (method === "SHOP_CREDIT") {
-      await markCredit(deliveryId);
+      await markCredit(deliveryId, {
+        roundedTotalAmount,
+      });
     }
 
     // Customer uses existing credit balance
@@ -271,6 +276,7 @@ export default function DeliveriesPage() {
         customerId,
         deliveryId,
         amount: creditAmount,
+        roundedTotalAmount,
       });
     }
 
@@ -280,6 +286,9 @@ export default function DeliveriesPage() {
         deliveryId,
         amount: totalAmount,
         method,
+        cashAmount,
+        gpayAmount,
+        roundedTotalAmount,
       });
     }
 
@@ -289,6 +298,9 @@ export default function DeliveriesPage() {
         deliveryId,
         amount: receivedAmount,
         method,
+        cashAmount,
+        gpayAmount,
+        roundedTotalAmount,
       });
     }
 
@@ -299,8 +311,11 @@ export default function DeliveriesPage() {
           deliveryId,
           amount: totalAmount,
           method,
+          cashAmount,
+          gpayAmount,
           changeGiven:
             receivedAmount - totalAmount,
+          roundedTotalAmount,
         });
       } else {
         console.log("CREATE CUSTOMER CREDIT");
@@ -308,6 +323,9 @@ export default function DeliveriesPage() {
           deliveryId,
           paidAmount: receivedAmount,
           method,
+          cashAmount,
+          gpayAmount,
+          roundedTotalAmount,
         });
       }
     }

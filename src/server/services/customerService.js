@@ -1,6 +1,10 @@
 import Customer from "../models/Customer";
 import Delivery from "../models/Delivery";
 import Transaction from "../models/Transaction";
+import {
+  recalculateAllCustomerBalances,
+  recalculateCustomerBalances,
+} from "./customerBalanceService";
 
 const normalizeText = (value) =>
   String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -37,6 +41,8 @@ export const createCustomerService = async (
 
 export const getCustomersService =
   async () => {
+    await recalculateAllCustomerBalances();
+
     return await Customer.find().sort({
       createdAt: -1,
     });
@@ -44,6 +50,8 @@ export const getCustomersService =
 
 export const getCustomerByIdService =
   async (id) => {
+    await recalculateCustomerBalances(id);
+
     const customer =
       await Customer.findById(id);
 

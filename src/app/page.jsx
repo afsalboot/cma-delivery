@@ -249,15 +249,19 @@ export default function Home() {
     creditAmount,
     cashAmount,
     gpayAmount,
+    roundedTotalAmount,
   }) => {
     try {
       if (method === "SHOP_CREDIT") {
-        await markCredit(deliveryId);
+        await markCredit(deliveryId, {
+          roundedTotalAmount,
+        });
       } else if (method === "CUSTOMER_CREDIT") {
         await applyCustomerCredit({
           customerId,
           deliveryId,
           amount: creditAmount,
+          roundedTotalAmount,
         });
       } else if (receivedAmount === totalAmount) {
         await receivePayment({
@@ -266,6 +270,7 @@ export default function Home() {
           method,
           cashAmount,
           gpayAmount,
+          roundedTotalAmount,
         });
       } else if (receivedAmount < totalAmount) {
         await receivePayment({
@@ -274,6 +279,7 @@ export default function Home() {
           method,
           cashAmount,
           gpayAmount,
+          roundedTotalAmount,
         });
       } else if (extraAction === "CHANGE") {
         await receivePayment({
@@ -283,6 +289,7 @@ export default function Home() {
           cashAmount,
           gpayAmount,
           changeGiven: receivedAmount - totalAmount,
+          roundedTotalAmount,
         });
       } else {
         await createCustomerCredit({
@@ -291,6 +298,7 @@ export default function Home() {
           method,
           cashAmount,
           gpayAmount,
+          roundedTotalAmount,
         });
       }
 

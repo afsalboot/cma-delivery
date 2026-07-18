@@ -115,6 +115,14 @@ export const getAccountsService = async ({
       createdAt: -1,
     });
 
+  transactions = transactions.filter((transaction) => {
+    if (transaction.type !== "CREDIT") {
+      return true;
+    }
+
+    return Number(transaction.delivery?.creditAmount || 0) > 0;
+  });
+
   const shouldIncludeOpenCredits =
     (!type || type === "CREDIT") &&
     (!method || method === "SHOP_CREDIT" || method === "CREDIT");

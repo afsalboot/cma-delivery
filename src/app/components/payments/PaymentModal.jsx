@@ -13,6 +13,10 @@ import {
 } from "react-icons/fi";
 import { SiGooglepay } from "react-icons/si";
 import { ButtonLoader } from "../ui/Loader";
+import {
+  roundCashAmountDown,
+  roundCashAmountUp,
+} from "@/utils/paymentMath";
 
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -78,12 +82,34 @@ export default function PaymentModal({
     0,
     Number(order?.creditAmount ?? totalAmount - alreadyPaid),
   );
-  const payableAmount = dueAmount > 0 ? dueAmount : totalAmount;
+  const basePayableAmount = dueAmount > 0 ? dueAmount : totalAmount;
   const customerCreditBalance = Number(
     order?.customer?.customerCreditBalance || 0,
   );
   const previousShopCredit = Number(order?.customer?.totalCredit || 0);
   const orderCustomerCredit = Number(order?.customerCredit || 0);
+  const [method, setMethod] = useState("CASH");
+  const [roundingMode, setRoundingMode] = useState("EXACT");
+  const [receivedAmount, setReceivedAmount] = useState(
+    String(basePayableAmount || ""),
+  );
+  const [cashAmount, setCashAmount] = useState("");
+  const [gpayAmount, setGpayAmount] = useState(String(basePayableAmount || ""));
+  const [extraAction, setExtraAction] = useState("CHANGE");
+  const [stateOrderId, setStateOrderId] = useState(order?._id);
+  const roundedDownAmount = roundCashAmountDown(basePayableAmount);
+  const roundedUpAmount = roundCashAmountUp(basePayableAmount);
+  const payableAmount =
+    roundingMode === "DOWN"
+      ? roundedDownAmount
+      : roundingMode === "UP"
+        ? roundedUpAmount
+        : basePayableAmount;
+  const roundingAdjustment = payableAmount - basePayableAmount;
+  const roundingEnabled = roundingMode !== "EXACT";
+  const roundedTotalAmount = roundingEnabled
+    ? alreadyPaid + payableAmount
+    : null;
   const usableCustomerCredit = Math.min(customerCreditBalance, payableAmount);
   const canUseCustomerCredit = usableCustomerCredit > 0;
   const creditAlerts = [
@@ -113,20 +139,14 @@ export default function PaymentModal({
       : null,
   ].filter(Boolean);
 
-  const [method, setMethod] = useState("CASH");
-  const [receivedAmount, setReceivedAmount] = useState(String(payableAmount || ""));
-  const [cashAmount, setCashAmount] = useState("");
-  const [gpayAmount, setGpayAmount] = useState(String(payableAmount || ""));
-  const [extraAction, setExtraAction] = useState("CHANGE");
-  const [stateOrderId, setStateOrderId] = useState(order?._id);
-
   if (open && order?._id && stateOrderId !== order._id) {
     setStateOrderId(order._id);
     setMethod("CASH");
+    setRoundingMode("EXACT");
     setExtraAction("CHANGE");
-    setReceivedAmount(String(payableAmount || ""));
+    setReceivedAmount(String(basePayableAmount || ""));
     setCashAmount("");
-    setGpayAmount(String(payableAmount || ""));
+    setGpayAmount(String(basePayableAmount || ""));
   }
 
   const paymentMethods = useMemo(
@@ -145,7 +165,7 @@ export default function PaymentModal({
       },
       {
         value: "MIXED",
-        label: "Cash + GPay",
+        label: "Split",
         icon: FiCreditCard,
         helper: "Split received amount",
       },
@@ -177,10 +197,6 @@ export default function PaymentModal({
         : method === "MIXED"
           ? Number(cashAmount || 0) + Number(gpayAmount || 0)
           : Number(receivedAmount || 0);
-
-  const difference = useMemo(() => {
-    return Number(displayReceivedAmount || 0) - Number(payableAmount || 0);
-  }, [displayReceivedAmount, payableAmount]);
 
   const remainingDue = Math.max(payableAmount - displayReceivedAmount, 0);
   const extraAmount = Math.max(displayReceivedAmount - payableAmount, 0);
@@ -225,6 +241,27 @@ export default function PaymentModal({
     }
   };
 
+  const setPaymentInputAmount = (nextAmount) => {
+    if (method === "MIXED") {
+      setCashAmount("");
+      setGpayAmount(String(nextAmount || ""));
+    } else if (!["CUSTOMER_CREDIT", "SHOP_CREDIT"].includes(method)) {
+      setReceivedAmount(String(nextAmount || ""));
+    }
+  };
+
+  const handleRoundingModeChange = (nextRoundingMode) => {
+    const nextPayableAmount =
+      nextRoundingMode === "DOWN"
+        ? roundedDownAmount
+        : nextRoundingMode === "UP"
+          ? roundedUpAmount
+          : basePayableAmount;
+
+    setRoundingMode(nextRoundingMode);
+    setPaymentInputAmount(nextPayableAmount);
+  };
+
   const getAppliedSplitAmounts = () => {
     const rawCashAmount = Number(cashAmount || 0);
     const rawGpayAmount = Number(gpayAmount || 0);
@@ -263,6 +300,7 @@ export default function PaymentModal({
       ...splitAmounts,
       extraAction,
       totalAmount: payableAmount,
+      roundedTotalAmount,
       deliveryId: order._id,
       customerId: order.customer?._id,
       creditAmount: usableCustomerCredit,
@@ -315,6 +353,13 @@ export default function PaymentModal({
 
             <SummaryRow label="Invoice" value={order.invoiceNumber || "-"} />
             <SummaryRow label="Order total" value={formatCurrency(totalAmount)} />
+            {roundingEnabled && (
+              <SummaryRow
+                label="Original due"
+                value={formatCurrency(basePayableAmount)}
+                valueClassName="text-zinc-300"
+              />
+            )}
             <SummaryRow
               label="Already paid"
               value={formatCurrency(alreadyPaid)}
@@ -371,6 +416,12 @@ export default function PaymentModal({
 
           <div className="mt-3 rounded-2xl border border-white/10 bg-zinc-950 p-3 sm:mt-4 sm:p-4">
             <SummaryRow label="Bill amount" value={formatCurrency(payableAmount)} />
+            {roundingEnabled && (
+              <div className="mt-3 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200">
+                Rounded {roundingAdjustment < 0 ? "down" : "up"} by{" "}
+                {formatCurrency(Math.abs(roundingAdjustment))}
+              </div>
+            )}
             <div className="mt-3">
               <SummaryRow
                 label={method === "CUSTOMER_CREDIT" ? "Credit used" : "Received"}
@@ -414,7 +465,7 @@ export default function PaymentModal({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 {paymentMethods.map((item) => (
                   <MethodButton
                     key={item.value}
@@ -423,6 +474,57 @@ export default function PaymentModal({
                     onClick={() => handleMethodChange(item.value)}
                   />
                 ))}
+              </div>
+            </div>
+
+            <div className="mt-5 rounded-2xl border border-white/10 bg-zinc-950 p-3">
+              <div className="flex flex-col gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-white">
+                    Round amount
+                  </h3>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Choose exact bill, round down, or round up.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    {
+                      value: "EXACT",
+                      label: "Exact",
+                      amount: basePayableAmount,
+                    },
+                    {
+                      value: "DOWN",
+                      label: "Down",
+                      amount: roundedDownAmount,
+                    },
+                    {
+                      value: "UP",
+                      label: "Up",
+                      amount: roundedUpAmount,
+                    },
+                  ].map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => handleRoundingModeChange(option.value)}
+                      className={`min-w-0 rounded-xl border px-2 py-2 text-center transition ${
+                        roundingMode === option.value
+                          ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-100"
+                          : "border-white/10 text-zinc-300 hover:bg-white/10"
+                      }`}
+                    >
+                      <span className="block text-xs font-semibold">
+                        {option.label}
+                      </span>
+                      <span className="mt-1 block truncate text-xs text-zinc-500">
+                        {formatCurrency(option.amount)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 

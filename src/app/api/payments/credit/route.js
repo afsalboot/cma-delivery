@@ -7,7 +7,7 @@ export const POST = async (request) => {
   try {
     await connectDB();
 
-    const { deliveryId } = await request.json();
+    const { deliveryId, roundedTotalAmount } = await request.json();
 
     if (!deliveryId) {
       return NextResponse.json(
@@ -21,7 +21,7 @@ export const POST = async (request) => {
       );
     }
 
-    const delivery = await markCreditService(deliveryId);
+    const delivery = await markCreditService(deliveryId, roundedTotalAmount);
 
     return NextResponse.json(
       {

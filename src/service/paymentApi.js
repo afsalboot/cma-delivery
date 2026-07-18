@@ -12,12 +12,14 @@ export const receivePayment = async (
 };
 
 export const markCredit = async (
-  deliveryId
+  deliveryId,
+  payload = {},
 ) => {
   const { data } = await api.post(
     "/payments/credit",
     {
       deliveryId,
+      ...payload,
     }
   );
 

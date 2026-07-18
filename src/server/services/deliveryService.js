@@ -2,6 +2,8 @@ import Delivery from "../models/Delivery";
 import Customer from "../models/Customer";
 import Transaction from "../models/Transaction";
 import generateInvoiceNumber from "../utils/generateInvoice";
+import { recalculateCustomerBalances } from "./customerBalanceService";
+import { syncShopCreditTransaction } from "./creditSyncService";
 
 const toNumber = (value) => Number(value || 0);
 
@@ -31,6 +33,51 @@ const normalizeItems = (items = []) => {
       };
     })
     .filter((item) => item.amount > 0);
+};
+
+const paymentMethods = new Set([
+  "CASH",
+  "GPAY",
+  "CREDIT",
+  "SHOP_CREDIT",
+  "CUSTOMER_CREDIT",
+  "MIXED",
+]);
+
+const updatePaymentTransactionMethod = async (delivery, paymentMethod) => {
+  if (!["CASH", "GPAY"].includes(paymentMethod)) {
+    return;
+  }
+
+  await Transaction.updateMany(
+    {
+      delivery: delivery._id,
+      type: "PAYMENT",
+    },
+    {
+      $set: {
+        method: paymentMethod,
+      },
+    },
+  );
+};
+
+const syncDeliveryPaymentState = (delivery) => {
+  const paidAmount = Number(delivery.paidAmount || 0);
+  const totalAmount = Number(delivery.totalAmount || 0);
+
+  delivery.creditAmount = Math.max(0, totalAmount - paidAmount);
+
+  if (paidAmount <= 0) {
+    delivery.paymentStatus = "PENDING";
+    delivery.isDelivered = false;
+  } else if (paidAmount < totalAmount) {
+    delivery.paymentStatus = "PARTIAL";
+    delivery.isDelivered = false;
+  } else {
+    delivery.paymentStatus = "PAID";
+    delivery.isDelivered = true;
+  }
 };
 
 export const createDeliveryService = async (payload) => {
@@ -130,6 +177,7 @@ export const createDeliveryService = async (payload) => {
   }
 
   await customer.save();
+  await recalculateCustomerBalances(customer._id);
 
   return delivery.populate("customer");
 };
@@ -161,36 +209,44 @@ export const updateDeliveryService = async (
     return null;
   }
 
-  delivery.place = payload.place;
-  delivery.totalAmount =
-    Number(payload.totalAmount);
-
-  delivery.creditAmount = Math.max(
-    0,
-    delivery.totalAmount -
-      (delivery.paidAmount || 0)
-  );
-
-  if (
-    (delivery.paidAmount || 0) <= 0
-  ) {
-    delivery.paymentStatus =
-      "PENDING";
-    delivery.isDelivered = false;
-  } else if (
-    delivery.paidAmount <
-    delivery.totalAmount
-  ) {
-    delivery.paymentStatus =
-      "PARTIAL";
-    delivery.isDelivered = false;
-  } else {
-    delivery.paymentStatus =
-      "PAID";
-    delivery.isDelivered = true;
+  if (payload.place !== undefined) {
+    delivery.place = payload.place;
   }
 
+  if (payload.totalAmount !== undefined) {
+    delivery.totalAmount = Number(payload.totalAmount);
+  }
+
+  if (payload.paymentMethod !== undefined) {
+    delivery.paymentMethod = paymentMethods.has(payload.paymentMethod)
+      ? payload.paymentMethod
+      : null;
+  }
+
+  if (payload.changeGiven !== undefined) {
+    delivery.changeGiven = Math.max(0, Number(payload.changeGiven || 0));
+  }
+
+  if (payload.customerCredit !== undefined) {
+    delivery.customerCredit = Math.max(0, Number(payload.customerCredit || 0));
+  }
+
+  syncDeliveryPaymentState(delivery);
+
   await delivery.save();
+
+  const customer = await Customer.findById(delivery.customer);
+
+  if (customer) {
+    await syncShopCreditTransaction({
+      delivery,
+      customer,
+      amount: delivery.creditAmount,
+    });
+  }
+
+  await updatePaymentTransactionMethod(delivery, delivery.paymentMethod);
+  await recalculateCustomerBalances(delivery.customer);
 
   return await Delivery.findById(
     id
@@ -204,6 +260,8 @@ export const deleteDeliveryService = async (id) => {
     await Transaction.deleteMany({
       delivery: id,
     });
+
+    await recalculateCustomerBalances(delivery.customer);
   }
 
   return delivery;

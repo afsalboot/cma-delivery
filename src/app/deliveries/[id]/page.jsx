@@ -200,40 +200,58 @@ export default function DeliveryDetailPage() {
     totalAmount,
     extraAction,
     creditAmount,
+    cashAmount,
+    gpayAmount,
+    roundedTotalAmount,
   }) => {
     try {
       if (method === "SHOP_CREDIT") {
-        await markCredit(deliveryId);
+        await markCredit(deliveryId, {
+          roundedTotalAmount,
+        });
       } else if (method === "CUSTOMER_CREDIT") {
         await applyCustomerCredit({
           customerId,
           deliveryId,
           amount: creditAmount,
+          roundedTotalAmount,
         });
       } else if (receivedAmount === totalAmount) {
         await receivePayment({
           deliveryId,
           amount: totalAmount,
           method,
+          cashAmount,
+          gpayAmount,
+          roundedTotalAmount,
         });
       } else if (receivedAmount < totalAmount) {
         await receivePayment({
           deliveryId,
           amount: receivedAmount,
           method,
+          cashAmount,
+          gpayAmount,
+          roundedTotalAmount,
         });
       } else if (extraAction === "CHANGE") {
         await receivePayment({
           deliveryId,
           amount: totalAmount,
           method,
+          cashAmount,
+          gpayAmount,
           changeGiven: receivedAmount - totalAmount,
+          roundedTotalAmount,
         });
       } else {
         await createCustomerCredit({
           deliveryId,
           paidAmount: receivedAmount,
           method,
+          cashAmount,
+          gpayAmount,
+          roundedTotalAmount,
         });
       }
 

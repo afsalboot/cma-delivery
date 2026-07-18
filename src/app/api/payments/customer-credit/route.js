@@ -15,6 +15,7 @@ export const POST = async (
       deliveryId,
       paidAmount,
       method,
+      roundedTotalAmount,
     } = await request.json();
 
     if (
@@ -39,6 +40,7 @@ export const POST = async (
         deliveryId,
         paidAmount,
         method,
+        roundedTotalAmount,
       });
 
     return NextResponse.json(

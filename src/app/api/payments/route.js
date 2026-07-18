@@ -31,6 +31,7 @@ export const POST = async (request) => {
         customerId: delivery.customer,
         deliveryId: body.deliveryId,
         amount: body.amount,
+        roundedTotalAmount: body.roundedTotalAmount,
       });
     } else {
       payment = await receivePaymentService(

@@ -1,36 +1,36 @@
 import Delivery from "../models/Delivery";
 import Customer from "../models/Customer";
 import Transaction from "../models/Transaction";
+import {
+  consumeCustomerCreditBalance,
+  recalculateCustomerBalances,
+} from "./customerBalanceService";
+import { syncShopCreditTransaction } from "./creditSyncService";
 
-const syncShopCreditTransaction = async ({ delivery, customer, amount }) => {
-  const creditAmount = Math.max(0, Number(amount || 0));
-  const query = {
-    delivery: delivery._id,
-    customer: customer._id,
-    type: "CREDIT",
-  };
+const applyRoundedTotal = (delivery, roundedTotalAmount) => {
+  const nextTotalAmount = Number(roundedTotalAmount || 0);
 
-  if (creditAmount <= 0) {
-    await Transaction.deleteMany(query);
-    return;
+  if (nextTotalAmount > 0) {
+    delivery.totalAmount = nextTotalAmount;
   }
+};
 
-  await Transaction.findOneAndUpdate(
-    query,
-    {
-      delivery: delivery._id,
-      customer: customer._id,
-      amount: creditAmount,
-      method: "SHOP_CREDIT",
-      type: "CREDIT",
-      notes: "Remaining amount due",
-    },
-    {
-      new: true,
-      upsert: true,
-      setDefaultsOnInsert: true,
-    },
-  );
+const syncDeliveryPaymentState = (delivery) => {
+  const paidAmount = Number(delivery.paidAmount || 0);
+  const totalAmount = Number(delivery.totalAmount || 0);
+
+  delivery.creditAmount = Math.max(0, totalAmount - paidAmount);
+
+  if (paidAmount <= 0) {
+    delivery.paymentStatus = "PENDING";
+    delivery.isDelivered = false;
+  } else if (paidAmount < totalAmount) {
+    delivery.paymentStatus = "PARTIAL";
+    delivery.isDelivered = false;
+  } else {
+    delivery.paymentStatus = "PAID";
+    delivery.isDelivered = true;
+  }
 };
 
 export const receivePaymentService = async ({
@@ -40,6 +40,7 @@ export const receivePaymentService = async ({
   cashAmount = 0,
   gpayAmount = 0,
   changeGiven = 0,
+  roundedTotalAmount = null,
 }) => {
   const delivery = await Delivery.findById(deliveryId);
 
@@ -53,42 +54,16 @@ export const receivePaymentService = async ({
     throw new Error("Customer not found");
   }
 
-  const previousCreditAmount = Number(delivery.creditAmount || 0);
+  applyRoundedTotal(delivery, roundedTotalAmount);
 
-  delivery.paidAmount = (delivery.paidAmount || 0) + amount;
-
-  delivery.creditAmount = Math.max(
-    0,
-    delivery.totalAmount - delivery.paidAmount,
-  );
-
+  delivery.paidAmount = Number(delivery.paidAmount || 0) + Number(amount || 0);
   delivery.paymentMethod = method;
+  delivery.changeGiven = Math.max(0, Number(changeGiven || 0));
 
-  delivery.changeGiven =
-    Math.max(0, Number(changeGiven || 0));
-
-  if (delivery.paidAmount <= 0) {
-    delivery.paymentStatus = "PENDING";
-    delivery.isDelivered = false;
-  } else if (delivery.paidAmount < delivery.totalAmount) {
-    delivery.paymentStatus = "PARTIAL";
-    delivery.isDelivered = false;
-  } else {
-    delivery.paymentStatus = "PAID";
-    delivery.isDelivered = true;
-  }
-
-  const creditDifference =
-    Number(delivery.creditAmount || 0) - previousCreditAmount;
-  customer.totalCredit = Math.max(
-    0,
-    Number(customer.totalCredit || 0) + creditDifference,
-  );
+  syncDeliveryPaymentState(delivery);
 
   const paymentNotes =
-    delivery.changeGiven > 0
-      ? `Give change ${delivery.changeGiven}`
-      : "";
+    delivery.changeGiven > 0 ? `Give change ${delivery.changeGiven}` : "";
   const splitCashAmount = Number(cashAmount || 0);
   const splitGpayAmount = Number(gpayAmount || 0);
   const hasSplitPayment =
@@ -136,8 +111,8 @@ export const receivePaymentService = async ({
     amount: delivery.creditAmount,
   });
 
-  await customer.save();
   await delivery.save();
+  await recalculateCustomerBalances(customer._id);
 
   return delivery;
 };
@@ -146,6 +121,7 @@ export const addCustomerCreditService = async ({
   deliveryId,
   paidAmount,
   method,
+  roundedTotalAmount = null,
 }) => {
   const delivery = await Delivery.findById(deliveryId);
 
@@ -159,30 +135,20 @@ export const addCustomerCreditService = async ({
     throw new Error("Customer not found");
   }
 
-  const extra = paidAmount - delivery.totalAmount;
+  applyRoundedTotal(delivery, roundedTotalAmount);
+
+  const extra = Number(paidAmount || 0) - Number(delivery.totalAmount || 0);
 
   if (extra <= 0) {
     throw new Error("No customer credit created");
   }
 
-  // Customer gave full amount + extra
-  delivery.paidAmount = paidAmount;
-
-  // Store owes customer this amount
+  delivery.paidAmount = Number(paidAmount || 0);
   delivery.customerCredit = extra;
-
-  // Customer owes nothing
   delivery.creditAmount = 0;
-
   delivery.paymentStatus = "PAID";
-
   delivery.paymentMethod = method;
-
   delivery.isDelivered = true;
-
-  // Add credit to customer wallet
-  customer.customerCreditBalance =
-    (customer.customerCreditBalance || 0) + extra;
 
   await Transaction.create({
     delivery: delivery._id,
@@ -190,7 +156,7 @@ export const addCustomerCreditService = async ({
     amount: paidAmount,
     method,
     type: "PAYMENT",
-    notes: `Received ₹${paidAmount}. Created ₹${extra} customer credit.`,
+    notes: `Received INR ${paidAmount}. Created INR ${extra} customer credit.`,
   });
 
   await Transaction.create({
@@ -202,9 +168,14 @@ export const addCustomerCreditService = async ({
     notes: "Customer advance balance created",
   });
 
-  await customer.save();
+  await syncShopCreditTransaction({
+    delivery,
+    customer,
+    amount: 0,
+  });
 
   await delivery.save();
+  await recalculateCustomerBalances(customer._id);
 
   return delivery;
 };
@@ -213,6 +184,7 @@ export const customerCreditService = async ({
   customerId,
   deliveryId,
   amount,
+  roundedTotalAmount = null,
 }) => {
   const customer = await Customer.findById(customerId);
 
@@ -226,37 +198,23 @@ export const customerCreditService = async ({
     throw new Error("Delivery not found");
   }
 
-  if ((customer.customerCreditBalance || 0) < amount) {
+  const currentCustomer = await recalculateCustomerBalances(customer._id);
+  const availableCredit = Number(
+    currentCustomer?.customerCreditBalance || customer.customerCreditBalance || 0,
+  );
+
+  if (availableCredit < amount) {
     throw new Error("Insufficient customer credit");
   }
 
-  const previousCreditAmount = Number(delivery.creditAmount || 0);
+  applyRoundedTotal(delivery, roundedTotalAmount);
 
-  customer.customerCreditBalance -= amount;
+  await consumeCustomerCreditBalance(customer._id, amount, delivery._id);
 
-  delivery.paidAmount = (delivery.paidAmount || 0) + amount;
-
-  delivery.creditAmount = Math.max(
-    0,
-    delivery.totalAmount - delivery.paidAmount,
-  );
-
+  delivery.paidAmount = Number(delivery.paidAmount || 0) + Number(amount || 0);
   delivery.paymentMethod = "CUSTOMER_CREDIT";
 
-  if (delivery.paidAmount >= delivery.totalAmount) {
-    delivery.paymentStatus = "PAID";
-    delivery.isDelivered = true;
-  } else {
-    delivery.paymentStatus = "PARTIAL";
-    delivery.isDelivered = false;
-  }
-
-  const creditDifference =
-    Number(delivery.creditAmount || 0) - previousCreditAmount;
-  customer.totalCredit = Math.max(
-    0,
-    Number(customer.totalCredit || 0) + creditDifference,
-  );
+  syncDeliveryPaymentState(delivery);
 
   await Transaction.create({
     delivery: delivery._id,
@@ -273,11 +231,11 @@ export const customerCreditService = async ({
     amount: delivery.creditAmount,
   });
 
-  await customer.save();
   await delivery.save();
+  const updatedCustomer = await recalculateCustomerBalances(customer._id);
 
   return {
-    customer,
+    customer: updatedCustomer || customer,
     delivery,
   };
 };
@@ -299,8 +257,11 @@ export const settleCustomerCreditService = async ({
     throw new Error("Delivery not found");
   }
 
+  const currentCustomer = await recalculateCustomerBalances(customer._id);
   const deliveryCustomerCredit = Number(delivery.customerCredit || 0);
-  const availableBalance = Number(customer.customerCreditBalance || 0);
+  const availableBalance = Number(
+    currentCustomer?.customerCreditBalance || customer.customerCreditBalance || 0,
+  );
   const settleAmount = Number(amount || deliveryCustomerCredit);
 
   if (deliveryCustomerCredit <= 0) {
@@ -323,11 +284,6 @@ export const settleCustomerCreditService = async ({
     throw new Error("Settle amount exceeds customer credit balance");
   }
 
-  customer.customerCreditBalance = Math.max(
-    0,
-    availableBalance - settleAmount,
-  );
-
   delivery.customerCredit = Math.max(0, deliveryCustomerCredit - settleAmount);
 
   await Transaction.create({
@@ -339,49 +295,45 @@ export const settleCustomerCreditService = async ({
     notes: "Customer credit settled and closed",
   });
 
-  await customer.save();
   await delivery.save();
+  const updatedCustomer = await recalculateCustomerBalances(customer._id);
 
   return {
-    customer,
+    customer: updatedCustomer || customer,
     delivery,
     settledAmount: settleAmount,
   };
 };
 
-export const markCreditService = async (deliveryId) => {
+export const markCreditService = async (deliveryId, roundedTotalAmount = null) => {
   const delivery = await Delivery.findById(deliveryId);
 
   if (!delivery) {
     throw new Error("Delivery not found");
   }
 
-  delivery.paidAmount = 0;
-
-  delivery.creditAmount = delivery.totalAmount;
-
-  delivery.paymentMethod = "SHOP_CREDIT";
-
-  delivery.paymentStatus = "PENDING";
-
-  delivery.isDelivered = false;
-
   const customer = await Customer.findById(delivery.customer);
 
-  customer.totalCredit = (customer.totalCredit || 0) + delivery.totalAmount;
+  if (!customer) {
+    throw new Error("Customer not found");
+  }
 
-  await Transaction.create({
-    delivery: delivery._id,
-    customer: customer._id,
-    amount: delivery.totalAmount,
-    method: "SHOP_CREDIT",
-    type: "CREDIT",
-    notes: "Order marked as shop credit",
+  applyRoundedTotal(delivery, roundedTotalAmount);
+
+  delivery.paidAmount = 0;
+  delivery.creditAmount = delivery.totalAmount;
+  delivery.paymentMethod = "SHOP_CREDIT";
+  delivery.paymentStatus = "PENDING";
+  delivery.isDelivered = false;
+
+  await syncShopCreditTransaction({
+    delivery,
+    customer,
+    amount: delivery.creditAmount,
   });
 
-  await customer.save();
-
   await delivery.save();
+  await recalculateCustomerBalances(customer._id);
 
   return delivery;
 };
