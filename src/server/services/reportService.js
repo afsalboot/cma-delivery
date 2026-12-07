@@ -2,7 +2,7 @@ import { deliveries } from "../db";
 
 const DELIVERY_BOY_PAYOUT_PER_ORDER = 10;
 
-const REPORT_COLUMNS =
+export const REPORT_COLUMNS =
   "id, created_at, total_amount, paid_amount, credit_amount, payment_method, delivery_boy_payout_amount, delivery_boy_payout_paid";
 
 const sumBy = (items, key) =>
@@ -38,8 +38,9 @@ const getDeliveryBoyPayoutSummary = (allDeliveries) => {
   return summary;
 };
 
-const generateReport = async (startDate) => {
-  const allDeliveries = await deliveries.find({ columns: REPORT_COLUMNS });
+// `preloaded` lets the dashboard bundle reuse one query for every report.
+const generateReport = async (startDate, preloaded = null) => {
+  const allDeliveries = preloaded || (await deliveries.find({ columns: REPORT_COLUMNS }));
   const periodDeliveries = allDeliveries.filter(
     (delivery) => new Date(delivery.createdAt) >= startDate,
   );
@@ -80,19 +81,25 @@ const generateReport = async (startDate) => {
   };
 };
 
-export const getDailyReportService = async () => {
+const startOfToday = () => {
   const today = new Date();
 
   today.setHours(0, 0, 0, 0);
 
-  return generateReport(today);
+  return today;
 };
 
-export const getMonthlyReportService = async () => {
+const startOfMonth = () => {
   const now = new Date();
 
-  return generateReport(new Date(now.getFullYear(), now.getMonth(), 1));
+  return new Date(now.getFullYear(), now.getMonth(), 1);
 };
+
+export const getDailyReportService = async (preloaded = null) =>
+  generateReport(startOfToday(), preloaded);
+
+export const getMonthlyReportService = async (preloaded = null) =>
+  generateReport(startOfMonth(), preloaded);
 
 /**
  * Pays the delivery boy. With no `amount`, every unpaid order is paid.
@@ -137,11 +144,13 @@ export const takeDeliveryBoyPayoutService = async ({ amount } = {}) => {
 };
 
 // Groups by UTC date prefix, matching Mongo's $dateToString default.
-const getRevenueChart = async (keyLength, keyName) => {
-  const allDeliveries = await deliveries.find({
-    columns: "id, created_at, total_amount, paid_amount, credit_amount",
-    ascending: true,
-  });
+const getRevenueChart = async (keyLength, keyName, preloaded = null) => {
+  const allDeliveries =
+    preloaded ||
+    (await deliveries.find({
+      columns: "id, created_at, total_amount, paid_amount, credit_amount",
+      ascending: true,
+    }));
   const groups = new Map();
 
   for (const delivery of allDeliveries) {
@@ -163,6 +172,8 @@ const getRevenueChart = async (keyLength, keyName) => {
   );
 };
 
-export const getDailyRevenueChartService = () => getRevenueChart(10, "date");
+export const getDailyRevenueChartService = (preloaded = null) =>
+  getRevenueChart(10, "date", preloaded);
 
-export const getMonthlyRevenueChartService = () => getRevenueChart(7, "month");
+export const getMonthlyRevenueChartService = (preloaded = null) =>
+  getRevenueChart(7, "month", preloaded);

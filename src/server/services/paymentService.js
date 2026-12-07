@@ -1,4 +1,4 @@
-import { customers, deliveries, transactions } from "../db";
+import { deliveries, transactions } from "../db";
 import {
   consumeCustomerCreditBalance,
   recalculateCustomerBalances,
@@ -28,6 +28,9 @@ const syncDeliveryPaymentState = (delivery) => {
   }
 };
 
+// Only the customer's id is needed here (balances come from
+// recalculateCustomerBalances), and the foreign key guarantees it exists, so
+// this skips a second query.
 const loadDeliveryAndCustomer = async (deliveryId, customerId = null) => {
   const delivery = await deliveries.findById(deliveryId);
 
@@ -35,13 +38,29 @@ const loadDeliveryAndCustomer = async (deliveryId, customerId = null) => {
     throw new Error("Delivery not found");
   }
 
-  const customer = await customers.findById(customerId || delivery.customer);
+  return { delivery, customer: { _id: customerId || delivery.customer } };
+};
 
-  if (!customer) {
-    throw new Error("Customer not found");
-  }
+// Runs fn over items with at most `limit` in flight; returns allSettled results.
+const runLimited = async (items, limit, fn) => {
+  const results = new Array(items.length);
+  let next = 0;
 
-  return { delivery, customer };
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+
+      try {
+        results[index] = { status: "fulfilled", value: await fn(items[index], index) };
+      } catch (reason) {
+        results[index] = { status: "rejected", reason };
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 };
 
 export const receivePaymentService = async ({
@@ -52,6 +71,8 @@ export const receivePaymentService = async ({
   gpayAmount = 0,
   changeGiven = 0,
   roundedTotalAmount = null,
+  // Batch callers (pay all / mass pay) recalculate once at the end instead.
+  recalc = true,
 }) => {
   const { delivery, customer } = await loadDeliveryAndCustomer(deliveryId);
 
@@ -70,9 +91,10 @@ export const receivePaymentService = async ({
   const hasSplitPayment =
     method === "MIXED" && (splitCashAmount > 0 || splitGpayAmount > 0);
 
-  if (hasSplitPayment) {
-    await transactions.create(
-      [
+  // The payment rows, the credit row and the order are independent writes:
+  // run them together instead of one after another.
+  const paymentRows = hasSplitPayment
+    ? [
         splitCashAmount > 0
           ? {
               delivery: delivery._id,
@@ -93,27 +115,27 @@ export const receivePaymentService = async ({
               notes: paymentNotes || "Split payment: GPay",
             }
           : null,
-      ].filter(Boolean),
-    );
-  } else {
-    await transactions.create({
-      delivery: delivery._id,
-      customer: customer._id,
-      amount: Number(amount || 0),
-      method,
-      type: "PAYMENT",
-      notes: paymentNotes,
-    });
+      ].filter(Boolean)
+    : [
+        {
+          delivery: delivery._id,
+          customer: customer._id,
+          amount: Number(amount || 0),
+          method,
+          type: "PAYMENT",
+          notes: paymentNotes,
+        },
+      ];
+
+  const [, , savedDelivery] = await Promise.all([
+    transactions.create(paymentRows),
+    syncShopCreditTransaction({ delivery, customer, amount: delivery.creditAmount }),
+    deliveries.save(delivery),
+  ]);
+
+  if (recalc) {
+    await recalculateCustomerBalances(customer._id);
   }
-
-  await syncShopCreditTransaction({
-    delivery,
-    customer,
-    amount: delivery.creditAmount,
-  });
-
-  const savedDelivery = await deliveries.save(delivery);
-  await recalculateCustomerBalances(customer._id);
 
   return savedDelivery;
 };
@@ -140,32 +162,28 @@ export const addCustomerCreditService = async ({
   delivery.paymentStatus = "PAID";
   delivery.paymentMethod = method;
 
-  await transactions.create([
-    {
-      delivery: delivery._id,
-      customer: customer._id,
-      amount: Number(paidAmount || 0),
-      method,
-      type: "PAYMENT",
-      notes: `Received INR ${paidAmount}. Created INR ${extra} customer credit.`,
-    },
-    {
-      delivery: delivery._id,
-      customer: customer._id,
-      amount: extra,
-      method: "CREDIT",
-      type: "CUSTOMER_CREDIT",
-      notes: "Customer advance balance created",
-    },
+  const [, , savedDelivery] = await Promise.all([
+    transactions.create([
+      {
+        delivery: delivery._id,
+        customer: customer._id,
+        amount: Number(paidAmount || 0),
+        method,
+        type: "PAYMENT",
+        notes: `Received INR ${paidAmount}. Created INR ${extra} customer credit.`,
+      },
+      {
+        delivery: delivery._id,
+        customer: customer._id,
+        amount: extra,
+        method: "CREDIT",
+        type: "CUSTOMER_CREDIT",
+        notes: "Customer advance balance created",
+      },
+    ]),
+    syncShopCreditTransaction({ delivery, customer, amount: 0 }),
+    deliveries.save(delivery),
   ]);
-
-  await syncShopCreditTransaction({
-    delivery,
-    customer,
-    amount: 0,
-  });
-
-  const savedDelivery = await deliveries.save(delivery);
   await recalculateCustomerBalances(customer._id);
 
   return savedDelivery;
@@ -200,22 +218,18 @@ export const customerCreditService = async ({
 
   syncDeliveryPaymentState(delivery);
 
-  await transactions.create({
-    delivery: delivery._id,
-    customer: customer._id,
-    amount: Number(amount || 0),
-    method: "CREDIT",
-    type: "CUSTOMER_CREDIT",
-    notes: "Customer credit used",
-  });
-
-  await syncShopCreditTransaction({
-    delivery,
-    customer,
-    amount: delivery.creditAmount,
-  });
-
-  const savedDelivery = await deliveries.save(delivery);
+  const [, , savedDelivery] = await Promise.all([
+    transactions.create({
+      delivery: delivery._id,
+      customer: customer._id,
+      amount: Number(amount || 0),
+      method: "CREDIT",
+      type: "CUSTOMER_CREDIT",
+      notes: "Customer credit used",
+    }),
+    syncShopCreditTransaction({ delivery, customer, amount: delivery.creditAmount }),
+    deliveries.save(delivery),
+  ]);
   const updatedCustomer = await recalculateCustomerBalances(customer._id);
 
   return {
@@ -263,16 +277,17 @@ export const settleCustomerCreditService = async ({
 
   delivery.customerCredit = Math.max(0, deliveryCustomerCredit - settleAmount);
 
-  await transactions.create({
-    delivery: delivery._id,
-    customer: customer._id,
-    amount: settleAmount,
-    method: "CASH",
-    type: "CHANGE_GIVEN",
-    notes: "Customer credit settled and closed",
-  });
-
-  const savedDelivery = await deliveries.save(delivery);
+  const [, savedDelivery] = await Promise.all([
+    transactions.create({
+      delivery: delivery._id,
+      customer: customer._id,
+      amount: settleAmount,
+      method: "CASH",
+      type: "CHANGE_GIVEN",
+      notes: "Customer credit settled and closed",
+    }),
+    deliveries.save(delivery),
+  ]);
   const updatedCustomer = await recalculateCustomerBalances(customer._id);
 
   return {
@@ -295,13 +310,10 @@ export const markCreditService = async (
   delivery.paymentMethod = "SHOP_CREDIT";
   delivery.paymentStatus = "PENDING";
 
-  await syncShopCreditTransaction({
-    delivery,
-    customer,
-    amount: delivery.creditAmount,
-  });
-
-  const savedDelivery = await deliveries.save(delivery);
+  const [, savedDelivery] = await Promise.all([
+    syncShopCreditTransaction({ delivery, customer, amount: delivery.creditAmount }),
+    deliveries.save(delivery),
+  ]);
   await recalculateCustomerBalances(customer._id);
 
   return savedDelivery;
@@ -366,14 +378,14 @@ export const payAllService = async ({
 
   orders.sort((a, b) => orderTime(a) - orderTime(b));
 
-  const results = [];
+  // Work out each order's share first (pure maths), then save them together.
+  const plan = [];
 
-  for (const [index, delivery] of orders.entries()) {
+  for (const delivery of orders) {
     const due = Math.max(
       0,
       Number(delivery.totalAmount || 0) - Number(delivery.paidAmount || 0),
     );
-    const isLast = index === orders.length - 1;
     const cashPart = Math.min(cashLeft, due);
     const gpayPart = Math.min(gpayLeft, due - cashPart);
     const portion = cashPart + gpayPart;
@@ -385,27 +397,37 @@ export const payAllService = async ({
     cashLeft -= cashPart;
     gpayLeft -= gpayPart;
 
-    // Paid more than everything due: the rest went back as change.
-    const changeGiven = isLast ? cashLeft + gpayLeft : 0;
     const partMethod =
       cashPart > 0 && gpayPart > 0 ? "MIXED" : cashPart > 0 ? "CASH" : "GPAY";
 
-    try {
-      results.push(
-        await receivePaymentService({
-          deliveryId: delivery._id,
-          amount: portion,
-          method: partMethod,
-          cashAmount: partMethod === "MIXED" ? cashPart : 0,
-          gpayAmount: partMethod === "MIXED" ? gpayPart : 0,
-          changeGiven,
-        }),
-      );
-    } catch (error) {
-      throw new Error(
-        `${error.message}. ${results.length} of ${orders.length} orders were paid; refresh and pay the rest.`,
-      );
-    }
+    plan.push({
+      deliveryId: delivery._id,
+      amount: portion,
+      method: partMethod,
+      cashAmount: partMethod === "MIXED" ? cashPart : 0,
+      gpayAmount: partMethod === "MIXED" ? gpayPart : 0,
+      changeGiven: 0,
+    });
+  }
+
+  // Paid more than everything due: the rest went back as change, recorded on
+  // the last order paid.
+  if (plan.length > 0) {
+    plan[plan.length - 1].changeGiven = Math.max(0, cashLeft + gpayLeft);
+  }
+
+  const settled = await runLimited(plan, 4, (step) =>
+    receivePaymentService({ ...step, recalc: false }),
+  );
+  await recalculateCustomerBalances(customerId);
+
+  const results = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
+  const failed = settled.find((r) => r.status === "rejected");
+
+  if (failed) {
+    throw new Error(
+      `${failed.reason?.message || "Payment failed"}. ${results.length} of ${plan.length} orders were paid; refresh and pay the rest.`,
+    );
   }
 
   return {
@@ -430,35 +452,40 @@ export const massPayService = async ({ deliveryIds = [], method }) => {
     throw new Error("Mass payment supports Cash or GPay");
   }
 
-  let paidOrders = 0;
-  let paidAmount = 0;
+  // One query for every selected order instead of one per order.
+  const selected = await deliveries.find({
+    columns: "id, customer_id, total_amount, paid_amount, payment_status",
+    filter: (query) => query.in("id", deliveryIds.map(String)),
+  });
+  const plan = selected
+    .filter((delivery) => delivery.paymentStatus !== "PAID")
+    .map((delivery) => ({
+      deliveryId: delivery._id,
+      customerId: delivery.customer,
+      due: Math.max(0, Number(delivery.totalAmount || 0) - Number(delivery.paidAmount || 0)),
+    }))
+    .filter((step) => step.due > 0);
 
-  for (const id of deliveryIds) {
-    const delivery = await deliveries.findById(id);
+  const settled = await runLimited(plan, 4, (step) =>
+    receivePaymentService({ deliveryId: step.deliveryId, amount: step.due, method, recalc: false }),
+  );
 
-    if (!delivery || delivery.paymentStatus === "PAID") {
-      continue;
-    }
+  // Each touched customer's totals are recalculated once.
+  await Promise.all(
+    [...new Set(plan.map((step) => String(step.customerId)))].map((id) =>
+      recalculateCustomerBalances(id),
+    ),
+  );
 
-    const due = Math.max(
-      0,
-      Number(delivery.totalAmount || 0) - Number(delivery.paidAmount || 0),
+  const paid = plan.filter((_, index) => settled[index].status === "fulfilled");
+  const failed = settled.find((r) => r.status === "rejected");
+  const paidOrders = paid.length;
+  const paidAmount = paid.reduce((sum, step) => sum + step.due, 0);
+
+  if (failed) {
+    throw new Error(
+      `${failed.reason?.message || "Payment failed"}. ${paidOrders} of ${plan.length} orders were paid; refresh and pay the rest.`,
     );
-
-    if (due <= 0) {
-      continue;
-    }
-
-    try {
-      await receivePaymentService({ deliveryId: delivery._id, amount: due, method });
-    } catch (error) {
-      throw new Error(
-        `${error.message}. ${paidOrders} of ${deliveryIds.length} orders were paid; refresh and pay the rest.`,
-      );
-    }
-
-    paidOrders += 1;
-    paidAmount += due;
   }
 
   return { paidOrders, paidAmount };

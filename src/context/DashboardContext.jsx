@@ -5,20 +5,18 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
-import {
-  getDashboardData,
-  getDailyReport,
-  getMonthlyReport,
-  getDailyRevenueChart,
-  getMonthlyRevenueChart,
-} from "@/service/dashboardApi";
+import { getDashboardBundle } from "@/service/dashboardApi";
 
 const DashboardContext = createContext(null);
 
 const AUTO_REFRESH_INTERVAL_MS = 15000;
+// Focus + visibilitychange fire together when the app comes back; one refresh
+// inside this window is enough.
+const MIN_AUTO_REFRESH_GAP_MS = 4000;
 
 export const DashboardProvider = ({ children }) => {
   const [stats, setStats] = useState(null);
@@ -63,46 +61,50 @@ export const DashboardProvider = ({ children }) => {
     setMonthlyChart(monthlyChartData?.data ?? []);
   };
 
+  // One request for everything (see /api/dashboard/bundle).
   const fetchDashboardData = async () => {
-    const [
-      dashboardData,
-      dailyData,
-      monthlyData,
-      dailyChartData,
-      monthlyChartData,
-    ] = await Promise.all([
-      getDashboardData(),
-      getDailyReport(),
-      getMonthlyReport(),
-      getDailyRevenueChart(),
-      getMonthlyRevenueChart(),
-    ]);
+    const { data } = await getDashboardBundle();
 
     return {
-      dashboardData,
-      dailyData,
-      monthlyData,
-      dailyChartData,
-      monthlyChartData,
+      dashboardData: { data: data.dashboard },
+      dailyData: data.daily,
+      monthlyData: data.monthly,
+      dailyChartData: { data: data.dailyChart },
+      monthlyChartData: { data: data.monthlyChart },
     };
   };
+
+  // Never run two dashboard loads at once: callers share the one in flight.
+  const inFlight = useRef(null);
+  const lastLoadedAt = useRef(0);
 
   const loadDashboard = useCallback(async ({
     showLoading = false,
   } = {}) => {
-    try {
-      if (showLoading) {
-        setLoading(true);
-      }
-
-      applyDashboardData(await fetchDashboardData());
-    } catch (error) {
-      console.error("Dashboard load error:", error);
-    } finally {
-      if (showLoading) {
-        setLoading(false);
-      }
+    if (inFlight.current) {
+      return inFlight.current;
     }
+
+    inFlight.current = (async () => {
+      try {
+        if (showLoading) {
+          setLoading(true);
+        }
+
+        applyDashboardData(await fetchDashboardData());
+        lastLoadedAt.current = Date.now();
+      } catch (error) {
+        console.error("Dashboard load error:", error);
+      } finally {
+        inFlight.current = null;
+
+        if (showLoading) {
+          setLoading(false);
+        }
+      }
+    })();
+
+    return inFlight.current;
   }, []);
 
   useEffect(() => {
@@ -114,6 +116,7 @@ export const DashboardProvider = ({ children }) => {
 
         if (mounted) {
           applyDashboardData(data);
+          lastLoadedAt.current = Date.now();
         }
       } catch (error) {
         console.error("Dashboard load error:", error);
@@ -133,7 +136,10 @@ export const DashboardProvider = ({ children }) => {
 
   useEffect(() => {
     const refreshIfVisible = () => {
-      if (document.visibilityState === "visible") {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastLoadedAt.current > MIN_AUTO_REFRESH_GAP_MS
+      ) {
         loadDashboard();
       }
     };

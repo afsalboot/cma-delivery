@@ -75,21 +75,26 @@ export const createDeliveryService = async (payload) => {
   const normalizedName = normalizeText(customerName);
   const normalizedPlace = normalizeText(place);
 
-  let customer = await findExistingCustomer({
-    phone,
-    normalizedName,
-    normalizedPlace,
-  });
-
   const items = normalizeItems(payload.items);
   const totalAmount =
     items.length > 0
       ? items.reduce((sum, item) => sum + item.amount, 0)
       : toNumber(payload.totalAmount);
 
+  // Validate before reserving an invoice number, so errors don't leave gaps.
   if (totalAmount <= 0) {
     throw new Error("Total amount is required");
   }
+
+  if (!customerName && !phone) {
+    throw new Error("Customer name is required");
+  }
+
+  // Independent lookups: run together.
+  let [customer, invoiceNumber] = await Promise.all([
+    findExistingCustomer({ phone, normalizedName, normalizedPlace }),
+    generateInvoiceNumber(),
+  ]);
 
   if (!customer) {
     if (!customerName) {
@@ -113,7 +118,6 @@ export const createDeliveryService = async (payload) => {
     : "CASH";
   const isDirectPayment = paymentMode === "DIRECT";
   const isShopCredit = paymentMode === "CREDIT";
-  const invoiceNumber = await generateInvoiceNumber();
 
   const delivery = await deliveries.create({
     invoiceNumber,
@@ -131,29 +135,31 @@ export const createDeliveryService = async (payload) => {
     items,
   });
 
-  if (isDirectPayment) {
-    await transactions.create({
-      delivery: delivery._id,
-      customer: customer._id,
-      amount: totalAmount,
-      method: paymentMethod,
-      type: "PAYMENT",
-      notes: "Payment received while creating delivery",
-    });
-  }
+  const openingTransaction = isDirectPayment
+    ? {
+        delivery: delivery._id,
+        customer: customer._id,
+        amount: totalAmount,
+        method: paymentMethod,
+        type: "PAYMENT",
+        notes: "Payment received while creating delivery",
+      }
+    : isShopCredit
+      ? {
+          delivery: delivery._id,
+          customer: customer._id,
+          amount: totalAmount,
+          method: "SHOP_CREDIT",
+          type: "CREDIT",
+          notes: "Order created as shop credit",
+        }
+      : null;
 
-  if (isShopCredit) {
-    await transactions.create({
-      delivery: delivery._id,
-      customer: customer._id,
-      amount: totalAmount,
-      method: "SHOP_CREDIT",
-      type: "CREDIT",
-      notes: "Order created as shop credit",
-    });
-  }
-
-  const updatedCustomer = await recalculateCustomerBalances(customer._id);
+  // Balances only read deliveries, so they don't wait for the transaction row.
+  const [, updatedCustomer] = await Promise.all([
+    openingTransaction ? transactions.create(openingTransaction) : null,
+    recalculateCustomerBalances(customer._id),
+  ]);
 
   return {
     ...delivery,

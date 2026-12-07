@@ -204,7 +204,9 @@ export default function ReportsPage() {
           : `Payout recorded: ${formatCurrency(paidAmount)}`,
       );
       setPayoutConfirmOpen(false);
-      await Promise.all([loadDashboard(), loadAccountPreview()]);
+      // Background: the sheet closes as soon as the payout is saved.
+      loadDashboard();
+      loadAccountPreview();
     } catch (error) {
       console.error(error);
       toast.error(getErrorMessage(error, "Failed to take payout"));

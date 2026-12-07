@@ -161,7 +161,7 @@ export default function DeliveriesPage() {
     runConfirmed(
       async () => {
         await deleteCustomer(confirmDialog.customer._id);
-        await loadDeliveries();
+        loadDeliveries(); // background: the dialog closes as soon as the delete is done
       },
       "Customer deleted",
       "Customer delete failed",

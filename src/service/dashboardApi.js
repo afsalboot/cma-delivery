@@ -58,3 +58,10 @@ export const takeDeliveryBoyPayout =
 
     return res.data;
   };
+
+// Stats, today/month reports and both charts in one request.
+export const getDashboardBundle = async () => {
+  const res = await api.get("/dashboard/bundle");
+
+  return res.data;
+};

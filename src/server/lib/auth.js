@@ -80,10 +80,28 @@ export const refreshSession = async (refreshToken) => {
   return toSessionPayload(data.session);
 };
 
+// Verified tokens, kept until they expire. getClaims verifies locally with
+// asymmetric keys, but projects on the legacy shared secret fall back to a
+// network call to Supabase Auth on every request; this avoids repeating it
+// for the same token (the app sends the same token for up to an hour).
+const verifiedTokens = new Map();
+const MAX_CACHED_TOKENS = 500;
+
 // Returns { id, email } for a valid, unexpired access token, otherwise null.
 export const verifyAccessToken = async (accessToken) => {
   if (!accessToken) {
     return null;
+  }
+
+  const nowSeconds = Date.now() / 1000;
+  const cached = verifiedTokens.get(accessToken);
+
+  if (cached) {
+    if (cached.exp > nowSeconds) {
+      return cached.user;
+    }
+
+    verifiedTokens.delete(accessToken);
   }
 
   try {
@@ -93,11 +111,26 @@ export const verifyAccessToken = async (accessToken) => {
       return null;
     }
 
-    return { id: data.claims.sub, email: data.claims.email || null };
+    const user = { id: data.claims.sub, email: data.claims.email || null };
+    const exp = Number(data.claims.exp || 0);
+
+    if (exp > nowSeconds) {
+      if (verifiedTokens.size >= MAX_CACHED_TOKENS) {
+        // Drop the oldest entry (Maps keep insertion order).
+        verifiedTokens.delete(verifiedTokens.keys().next().value);
+      }
+
+      verifiedTokens.set(accessToken, { user, exp });
+    }
+
+    return user;
   } catch {
     return null;
   }
 };
+
+/** Forget a token (call on logout so it stops working here immediately). */
+export const forgetAccessToken = (accessToken) => verifiedTokens.delete(accessToken);
 
 // Revokes the session behind this access token (its refresh token stops working).
 export const revokeSession = async (accessToken) => {

@@ -1,4 +1,11 @@
 import { deliveries } from "../db";
+import {
+  REPORT_COLUMNS,
+  getDailyReportService,
+  getDailyRevenueChartService,
+  getMonthlyReportService,
+  getMonthlyRevenueChartService,
+} from "./reportService";
 
 const startOfToday = () => {
   const startOfDay = new Date();
@@ -8,10 +15,12 @@ const startOfToday = () => {
   return startOfDay.toISOString();
 };
 
-export const getDashboardStatsService = async () => {
-  const allDeliveries = await deliveries.find({
-    columns: "id, total_amount, paid_amount, credit_amount, payment_method",
-  });
+export const getDashboardStatsService = async (preloaded = null) => {
+  const allDeliveries =
+    preloaded ||
+    (await deliveries.find({
+      columns: "id, total_amount, paid_amount, credit_amount, payment_method",
+    }));
 
   const sum = (items, key) =>
     items.reduce((acc, item) => acc + Number(item[key] || 0), 0);
@@ -59,4 +68,35 @@ export const getCustomerCreditOrdersService = async () => {
     withCustomer: true,
     filter: (query) => query.gt("customer_credit", 0),
   });
+};
+
+/**
+ * Everything the dashboard and reports screens need, in one request.
+ * The orders table is read once (summary columns) and every stat, report and
+ * chart is computed from that; the three lists that need customer names run
+ * alongside. Replaces five separate requests that each read every order.
+ */
+export const getDashboardBundleService = async () => {
+  const [summaryRows, todayPending, todayCredit, customerCredits] = await Promise.all([
+    deliveries.find({ columns: REPORT_COLUMNS, ascending: true }),
+    getTodayPendingOrdersService(),
+    getTodayCreditOrdersService(),
+    getCustomerCreditOrdersService(),
+  ]);
+
+  const [stats, daily, monthly, dailyChart, monthlyChart] = await Promise.all([
+    getDashboardStatsService(summaryRows),
+    getDailyReportService(summaryRows),
+    getMonthlyReportService(summaryRows),
+    getDailyRevenueChartService(summaryRows),
+    getMonthlyRevenueChartService(summaryRows),
+  ]);
+
+  return {
+    dashboard: { stats, todayPending, todayCredit, customerCredits },
+    daily,
+    monthly,
+    dailyChart,
+    monthlyChart,
+  };
 };

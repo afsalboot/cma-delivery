@@ -40,11 +40,7 @@ export const createCustomerService = async (payload) => {
   });
 };
 
-export const getCustomersService = async () => {
-  await recalculateAllCustomerBalances();
-
-  return await customers.list();
-};
+export const getCustomersService = async () => recalculateAllCustomerBalances();
 
 export const getCustomerByIdService = async (id) => {
   const customer = await recalculateCustomerBalances(id);
@@ -100,6 +96,8 @@ export const mergeDuplicateCustomersService = async () => {
   const groups = new Map();
 
   allCustomers.forEach((customer) => {
+    customer.storedNormalizedName = customer.normalizedName;
+    customer.storedNormalizedPlace = customer.normalizedPlace;
     customer.normalizedName = normalizeText(customer.name);
     customer.normalizedPlace = normalizeText(customer.place);
 
@@ -117,12 +115,25 @@ export const mergeDuplicateCustomersService = async () => {
 
   let merged = 0;
 
-  for (const [primary, ...duplicates] of groups.values()) {
-    await customers.update(primary._id, {
-      normalizedName: primary.normalizedName,
-      normalizedPlace: primary.normalizedPlace,
-    });
+  // Store normalised names only where they actually changed (was: one write per
+  // customer on every run), in parallel.
+  await Promise.all(
+    [...groups.values()]
+      .map(([primary]) => primary)
+      .filter(
+        (primary) =>
+          primary.normalizedName !== primary.storedNormalizedName ||
+          primary.normalizedPlace !== primary.storedNormalizedPlace,
+      )
+      .map((primary) =>
+        customers.update(primary._id, {
+          normalizedName: primary.normalizedName,
+          normalizedPlace: primary.normalizedPlace,
+        }),
+      ),
+  );
 
+  for (const [primary, ...duplicates] of groups.values()) {
     for (const duplicate of duplicates) {
       await deliveries.updateCustomer(duplicate._id, primary._id);
       await transactions.updateWhere({ customer: primary._id }, (query) =>

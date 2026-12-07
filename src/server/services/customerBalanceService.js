@@ -42,6 +42,7 @@ export const recalculateCustomerBalances = async (customerId) => {
 };
 
 // Two queries total, and only writes customers whose stored totals drifted.
+// Returns the customer list with corrected totals (saves a second read).
 export const recalculateAllCustomerBalances = async () => {
   const [allCustomers, allDeliveries] = await Promise.all([
     customers.list(),
@@ -69,6 +70,11 @@ export const recalculateAllCustomerBalances = async () => {
         : null;
     }),
   );
+
+  return allCustomers.map((customer) => ({
+    ...customer,
+    ...(balancesByCustomer.get(String(customer._id)) || emptyBalances()),
+  }));
 };
 
 export const consumeCustomerCreditBalance = async (
