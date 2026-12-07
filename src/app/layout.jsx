@@ -28,12 +28,14 @@ export const metadata = {
     title: "CMA Delivery",
   },
   icons: {
-    icon: {
-      url: "/favicon-32x32.png",
-      type: "image/png",
-      sizes: "32x32",
-    },
+    icon: [
+      { url: "/logo.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
     shortcut: "/favicon-32x32.png",
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
   },
 };
 

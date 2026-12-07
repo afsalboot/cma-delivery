@@ -102,16 +102,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 border-b border-line bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
-          <span className="relative size-9 shrink-0 overflow-hidden rounded-xl border border-line bg-black">
-            <Image
-              src="/Logo.png"
-              alt=""
-              fill
-              priority
-              sizes="36px"
-              className="object-contain p-0.5"
-            />
-          </span>
+          <Image src="/logo.svg" alt="" width={36} height={36} priority unoptimized className="size-9 shrink-0" />
           <span className="truncate text-[17px] font-bold tracking-tight text-ink">
             CMA Delivery
           </span>

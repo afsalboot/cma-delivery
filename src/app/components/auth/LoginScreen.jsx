@@ -72,9 +72,7 @@ export default function LoginScreen() {
     <main className="flex min-h-screen items-center justify-center bg-app px-5 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
-          <span className="relative size-16 overflow-hidden rounded-2xl border border-line bg-black">
-            <Image src="/Logo.png" alt="" fill priority sizes="64px" className="object-contain p-1" />
-          </span>
+          <Image src="/logo.svg" alt="" width={64} height={64} priority unoptimized className="size-16" />
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">CMA Delivery</h1>
           <p className="mt-1 text-[15px] text-muted">Log in to continue</p>
         </div>
