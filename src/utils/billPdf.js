@@ -48,24 +48,41 @@ const itemDetails = (item) =>
     .filter(Boolean)
     .join("  ");
 
-/** The logo SVG drawn to a PNG data URL; null if the browser can't. */
-const loadLogo = () =>
+// Google "G" mark (official colours) for the GPay line.
+const GOOGLE_G_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+</svg>`;
+
+/** An SVG (URL) drawn to a PNG data URL; null if the browser can't. */
+const loadImage = (src, size = 128) =>
   new Promise((resolve) => {
     try {
       const image = new Image();
       image.onload = () => {
         const canvas = document.createElement("canvas");
-        canvas.width = 128;
-        canvas.height = 128;
-        canvas.getContext("2d").drawImage(image, 0, 0, 128, 128);
+        canvas.width = size;
+        canvas.height = size;
+        canvas.getContext("2d").drawImage(image, 0, 0, size, size);
         resolve(canvas.toDataURL("image/png"));
       };
       image.onerror = () => resolve(null);
-      image.src = "/logo.svg";
+      image.src = src;
     } catch {
       resolve(null);
     }
   });
+
+const loadImages = async () => {
+  const [logo, gpay] = await Promise.all([
+    loadImage("/logo.svg"),
+    loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(GOOGLE_G_SVG)}`, 96),
+  ]);
+
+  return { logo, gpay };
+};
 
 const statusOf = (delivery, due) => {
   if (delivery.paymentStatus === "PAID" || due <= 0) {
@@ -110,7 +127,7 @@ const heartIcon = (doc, x, y, size = 2.8) => {
 };
 
 /** Draws the bill and returns the y where the content ends. */
-const drawBill = (doc, delivery, logo) => {
+const drawBill = (doc, delivery, { logo, gpay }) => {
   const W = WIDTH;
   const right = W - M;
 
@@ -156,8 +173,20 @@ const drawBill = (doc, delivery, logo) => {
   text(SHOP.address, shopX, y + 8.5);
   phoneIcon(doc, shopX, y + 10.2);
   text(SHOP.phone, shopX + 4.2, y + 12.3);
-  walletIcon(doc, shopX, y + 14);
-  text(`GPay  ${SHOP.gpay}`, shopX + 4.2, y + 16.1);
+  if (gpay) {
+    // Google Pay style mark: colour "G" + grey "Pay".
+    doc.addImage(gpay, "PNG", shopX + 0.1, y + 13.7, 2.8, 2.8);
+    doc.setTextColor(95, 99, 104);
+    font("bold", 7.5);
+    text("Pay", shopX + 3.3, y + 16.1);
+    const payW = doc.getTextWidth("Pay");
+    color(MUTED);
+    font("normal", 7.5);
+    text(SHOP.gpay, shopX + 3.3 + payW + 1.8, y + 16.1);
+  } else {
+    walletIcon(doc, shopX, y + 14);
+    text(`GPay  ${SHOP.gpay}`, shopX + 4.2, y + 16.1);
+  }
 
   y += 20;
   rule(y);
@@ -283,10 +312,10 @@ const drawBill = (doc, delivery, logo) => {
 
 /** @returns {Promise<{ doc: import("jspdf").jsPDF, fileName: string }>} */
 export const buildBillPdf = async (delivery) => {
-  const [{ jsPDF }, logo] = await Promise.all([import("jspdf"), loadLogo()]);
+  const [{ jsPDF }, images] = await Promise.all([import("jspdf"), loadImages()]);
 
   // Measure on a tall scratch page, then draw on a page cut to fit.
-  const height = drawBill(new jsPDF({ unit: "mm", format: [WIDTH, 2000] }), delivery, logo);
+  const height = drawBill(new jsPDF({ unit: "mm", format: [WIDTH, 2000] }), delivery, images);
   const pageHeight = Math.max(height + 2, 60);
   // jsPDF swaps width/height to match the orientation, so set it explicitly.
   const doc = new jsPDF({
@@ -294,7 +323,7 @@ export const buildBillPdf = async (delivery) => {
     format: [WIDTH, pageHeight],
     orientation: pageHeight >= WIDTH ? "portrait" : "landscape",
   });
-  const end = drawBill(doc, delivery, logo);
+  const end = drawBill(doc, delivery, images);
 
   doc.setFillColor(...RED);
   doc.rect(0, end + 0.5, WIDTH, 1.5, "F");
