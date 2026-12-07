@@ -83,6 +83,32 @@ const statusOf = (delivery, due) => {
   return { label: "UNPAID", color: RED };
 };
 
+// Small vector icons (built from shapes so they stay sharp at any zoom).
+const phoneIcon = (doc, x, y) => {
+  doc.setDrawColor(...MUTED);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(x + 0.4, y, 1.9, 2.9, 0.4, 0.4, "S");
+  doc.setFillColor(...MUTED);
+  doc.circle(x + 1.35, y + 2.4, 0.18, "F");
+};
+
+const walletIcon = (doc, x, y) => {
+  doc.setDrawColor(...MUTED);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(x, y + 0.4, 2.8, 2.2, 0.4, 0.4, "S");
+  doc.line(x + 0.3, y + 0.4, x + 2.2, y - 0.1);
+  doc.setFillColor(...MUTED);
+  doc.circle(x + 2.15, y + 1.5, 0.22, "F");
+};
+
+const heartIcon = (doc, x, y, size = 2.8) => {
+  const r = size / 4;
+  doc.setFillColor(...RED);
+  doc.circle(x + r, y + r, r, "F");
+  doc.circle(x + 3 * r, y + r, r, "F");
+  doc.triangle(x + 0.03, y + r * 1.25, x + size - 0.03, y + r * 1.25, x + size / 2, y + size * 0.95, "F");
+};
+
 /** Draws the bill and returns the y where the content ends. */
 const drawBill = (doc, delivery, logo) => {
   const W = WIDTH;
@@ -128,9 +154,12 @@ const drawBill = (doc, delivery, logo) => {
   color(MUTED);
   font("normal", 7.5);
   text(SHOP.address, shopX, y + 8.5);
-  text(`Ph: ${SHOP.phone}`, shopX, y + 12);
+  phoneIcon(doc, shopX, y + 10.2);
+  text(SHOP.phone, shopX + 4.2, y + 12.3);
+  walletIcon(doc, shopX, y + 14);
+  text(`GPay  ${SHOP.gpay}`, shopX + 4.2, y + 16.1);
 
-  y += logoSize + 4;
+  y += 20;
   rule(y);
 
   // Bill no / date + status
@@ -240,13 +269,14 @@ const drawBill = (doc, delivery, logo) => {
   // Footer
   y += 1;
   rule(y);
-  y += 4.5;
-  color(INK);
-  font("bold", 8);
-  text(`GPay: ${SHOP.gpay}`, M, y);
+  y += 5;
+  const thanks = "Thanks for shopping with us";
   color(MUTED);
-  font("normal", 8);
-  text("Thank you!", right, y, { align: "right" });
+  font("normal", 8.5);
+  const thanksW = doc.getTextWidth(thanks);
+  const thanksX = (W - thanksW - 4) / 2;
+  text(thanks, thanksX, y);
+  heartIcon(doc, thanksX + thanksW + 1.6, y - 2.6);
 
   return y + 4;
 };
