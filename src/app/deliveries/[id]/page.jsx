@@ -278,6 +278,7 @@ export default function DeliveryDetailPage() {
         description={`Confirm you returned ${formatCurrency(customerCredit)} in cash to ${delivery.customer?.name || "the customer"}. This closes the extra amount on this order.`}
         tone="success"
         confirmLabel="Yes, given back"
+        loadingText={`Giving back ${formatCurrency(customerCredit)}`}
         loading={settleLoading}
         onClose={() => setSettleDialogOpen(false)}
         onConfirm={confirmSettleCustomerCredit}

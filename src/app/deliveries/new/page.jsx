@@ -363,7 +363,7 @@ export default function NewDelivery() {
               <p className="text-sm text-muted">Total</p>
               <p className="tabular truncate text-2xl font-bold text-ink">{formatCurrency(totalAmount)}</p>
             </div>
-            <Button type="submit" size="lg" icon={FiCheck} loading={loading} disabled={totalAmount <= 0}>
+            <Button type="submit" size="lg" icon={FiCheck} loading={loading} loadingText="Saving delivery" disabled={totalAmount <= 0}>
               Save delivery
             </Button>
           </div>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   FiAlertCircle,
+  FiArrowDown,
   FiCheck,
   FiClock,
   FiCornerUpLeft,
@@ -250,8 +251,15 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
       : method === "CUSTOMER_CREDIT"
         ? `Use ${formatCurrency(usableCustomerCredit)} balance`
         : isPartialCashPayment
-          ? `Save part payment ${formatCurrency(displayReceivedAmount)}`
-          : `Save ${formatCurrency(displayReceivedAmount)} payment`;
+          ? `Receive part ${formatCurrency(displayReceivedAmount)}`
+          : `Receive ${formatCurrency(displayReceivedAmount)}`;
+  const isReceiving = method !== "SHOP_CREDIT" && method !== "CUSTOMER_CREDIT";
+  const busyLabel =
+    method === "SHOP_CREDIT"
+      ? "Saving credit"
+      : method === "CUSTOMER_CREDIT"
+        ? "Using balance"
+        : `Receiving ${formatCurrency(displayReceivedAmount)}`;
 
   return (
     <Sheet
@@ -290,7 +298,14 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             <Button variant="secondary" size="lg" onClick={onClose} disabled={loading}>
               Cancel
             </Button>
-            <Button size="lg" onClick={handleSubmit} loading={loading} disabled={!canSubmit}>
+            <Button
+              size="lg"
+              onClick={handleSubmit}
+              loading={loading}
+              loadingText={busyLabel}
+              loadingIcon={isReceiving ? FiArrowDown : undefined}
+              disabled={!canSubmit}
+            >
               {submitLabel}
             </Button>
           </div>

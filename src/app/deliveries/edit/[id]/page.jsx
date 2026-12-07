@@ -266,7 +266,7 @@ function EditOrderForm({ delivery }) {
           <Button variant="secondary" size="lg" onClick={() => router.back()} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" size="lg" icon={FiCheck} loading={saving} disabled={tooLow || total <= 0}>
+          <Button type="submit" size="lg" icon={FiCheck} loading={saving} loadingText="Saving changes" disabled={tooLow || total <= 0}>
             Save changes
           </Button>
         </div>

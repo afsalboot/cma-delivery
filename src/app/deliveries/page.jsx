@@ -565,6 +565,7 @@ export default function DeliveriesPage() {
         description={`Confirm you returned ${formatCurrency(confirmDialog.amount)} in cash to ${confirmDialog.customer?.name || "the customer"}. This closes the balance on ${confirmDialog.orders?.length || 0} orders.`}
         tone="success"
         confirmLabel="Yes, given back"
+        loadingText={`Giving back ${formatCurrency(confirmDialog.amount)}`}
         loading={confirmDialog.loading}
         onClose={closeConfirmDialog}
         onConfirm={confirmGiveBackAll}
@@ -575,6 +576,7 @@ export default function DeliveriesPage() {
         title="Delete this order?"
         description="The order and its payment records will be removed permanently. This cannot be undone."
         confirmLabel="Delete order"
+        loadingText="Deleting order"
         loading={confirmDialog.loading}
         onClose={closeConfirmDialog}
         onConfirm={confirmDeliveryDelete}
@@ -585,6 +587,7 @@ export default function DeliveriesPage() {
         title={`Delete ${dialogCustomerName}?`}
         description={`This permanently deletes the customer, all ${confirmDialog.orders?.length || 0} of their orders shown here and every payment record. This cannot be undone.`}
         confirmLabel="Delete customer"
+        loadingText="Deleting customer"
         loading={confirmDialog.loading}
         confirmDisabled={!customerNameMatches}
         onClose={closeConfirmDialog}
@@ -606,6 +609,7 @@ export default function DeliveriesPage() {
         description={`Confirm you returned ${formatCurrency(confirmDialog.amount)} in cash to ${confirmDialog.customer?.name || "the customer"}. This closes the extra amount on ${confirmDialog.order?.invoiceNumber || "this order"}.`}
         tone="success"
         confirmLabel="Yes, given back"
+        loadingText={`Giving back ${formatCurrency(confirmDialog.amount)}`}
         loading={confirmDialog.loading}
         onClose={closeConfirmDialog}
         onConfirm={confirmSettleCustomerCredit}

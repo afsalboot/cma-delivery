@@ -263,12 +263,73 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   animation: rise-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Busy buttons: a light sweep across the button, label slides in, icon drops. */
+@keyframes btn-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes btn-text-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes btn-drop {
+  0% {
+    transform: translateY(-7px);
+    opacity: 0;
+  }
+  35%,
+  70% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+}
+
+.btn-busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.28) 50%, transparent 80%);
+  animation: btn-shimmer 1.2s ease-in-out infinite;
+}
+
+.btn-busy-text {
+  animation: btn-text-in 0.25s ease-out both;
+}
+
+.btn-busy-icon {
+  animation: btn-drop 1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .btn-busy::after,
+  .btn-busy-text,
+  .btn-busy-icon,
   .loader-dot,
   .skeleton,
   .animate-sheet,
   .animate-fade,
   .animate-rise {
     animation: none;
+  }
+
+  .btn-busy::after {
+    display: none;
   }
 }

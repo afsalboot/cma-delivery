@@ -30,11 +30,16 @@ const buttonSizes = {
   lg: "h-13 gap-2 rounded-xl px-5 text-base",
 };
 
+// loading: busy state. Shows `loadingText` (e.g. "Saving delivery",
+// "Receiving ₹500") with animated dots and a shimmer sweep, at full colour.
+// loadingIcon: optional icon animated while busy (e.g. an arrow dropping in).
 export function Button({
   variant = "primary",
   size = "md",
   href,
   loading = false,
+  loadingText,
+  loadingIcon: LoadingIcon,
   disabled = false,
   icon: Icon,
   block = false,
@@ -43,20 +48,30 @@ export function Button({
   type = "button",
   ...props
 }) {
+  const iconSize = size === "sm" ? 15 : 18;
   const classes = cn(
-    "inline-flex max-w-full shrink-0 items-center justify-center font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex max-w-full shrink-0 items-center justify-center font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:pointer-events-none",
+    // Busy buttons stay at full colour; only truly disabled ones fade.
+    loading ? "btn-busy relative overflow-hidden" : "disabled:opacity-50",
     buttonVariants[variant],
     buttonSizes[size],
     block && "w-full",
     className,
   );
-  const content = (
+  const label = loading && loadingText ? loadingText : children;
+  const content = loading ? (
     <>
-      {loading ? (
-        <Spinner />
-      ) : (
-        Icon && <Icon className="shrink-0" size={size === "sm" ? 15 : 18} />
+      {LoadingIcon && <LoadingIcon className="btn-busy-icon shrink-0" size={iconSize} />}
+      {label != null && label !== false && (
+        <span key="busy" className="btn-busy-text min-w-0 truncate">
+          {label}
+        </span>
       )}
+      <Spinner className="ml-0.5 shrink-0" />
+    </>
+  ) : (
+    <>
+      {Icon && <Icon className="shrink-0" size={iconSize} />}
       {children != null && children !== false && <span className="min-w-0 truncate">{children}</span>}
     </>
   );
@@ -73,6 +88,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={classes}
       {...props}
     >
