@@ -10,6 +10,8 @@ import {
   FiUsers,
 } from "react-icons/fi";
 
+import useKeyboardOpen from "@/hooks/useKeyboardOpen";
+
 import { cn } from "../ui/kit";
 
 const menus = [
@@ -41,6 +43,12 @@ const isActive = (pathname, menu) => {
 
 export default function BottomBar() {
   const pathname = usePathname();
+  const keyboardOpen = useKeyboardOpen();
+
+  // The keyboard covers the bottom of the screen; free that space for the form.
+  if (keyboardOpen) {
+    return null;
+  }
 
   return (
     <nav

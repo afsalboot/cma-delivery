@@ -43,6 +43,7 @@ import {
   PageHeader,
   Segmented,
 } from "../components/ui/kit";
+import { AnimatedNumber, GrowBar, riseDelay } from "../components/ui/motion";
 
 // SVG attributes cannot read CSS variables, so charts get concrete colours.
 const chartPalettes = {
@@ -236,28 +237,28 @@ export default function ReportsPage() {
       />
 
       {/* Period summary */}
-      <Card className="p-4">
+      <Card className="animate-rise p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-medium text-muted">{periodLabel} · billed</p>
-            <p className="tabular mt-1 text-3xl font-bold text-ink">{formatCurrency(totalRevenue)}</p>
+            <p className="tabular mt-1 text-3xl font-bold text-ink"><AnimatedNumber value={totalRevenue} /></p>
           </div>
           <div className="text-right">
             <p className="text-sm font-medium text-muted">Orders</p>
-            <p className="tabular mt-1 text-2xl font-bold text-ink">{Number(activeReport?.totalOrders || 0)}</p>
+            <p className="tabular mt-1 text-2xl font-bold text-ink"><AnimatedNumber value={activeReport?.totalOrders} format={Math.round} /></p>
           </div>
         </div>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-3">
-          <div className="h-full rounded-full bg-success" style={{ width: `${Math.min(collectionRate, 100)}%` }} />
+          <GrowBar percent={collectionRate} className="rounded-full bg-success" />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div>
-            <p className="text-sm text-muted">Collected · {collectionRate}%</p>
-            <p className="tabular text-lg font-bold text-success">{formatCurrency(activeReport?.totalCollected)}</p>
+            <p className="text-sm text-muted">Collected · <AnimatedNumber value={collectionRate} format={Math.round} />%</p>
+            <p className="tabular text-lg font-bold text-success"><AnimatedNumber value={activeReport?.totalCollected} /></p>
           </div>
           <div className="text-right">
             <p className="text-sm text-muted">Still on credit</p>
-            <p className="tabular text-lg font-bold text-danger">{formatCurrency(activeReport?.totalCredit)}</p>
+            <p className="tabular text-lg font-bold text-danger"><AnimatedNumber value={activeReport?.totalCredit} /></p>
           </div>
         </div>
       </Card>
@@ -270,19 +271,23 @@ export default function ReportsPage() {
         ) : (
           <div className="p-4">
             <div className="flex h-3 overflow-hidden rounded-full bg-surface-3">
-              {breakdown.map((item) => (
-                <span
+              {breakdown.map((item, index) => (
+                <GrowBar
                   key={item.method}
-                  style={{
-                    width: `${totalRevenue > 0 ? (item.billed / totalRevenue) * 100 : 0}%`,
-                    background: palette.methods[item.method] || palette.methods.PENDING,
-                  }}
+                  percent={totalRevenue > 0 ? (item.billed / totalRevenue) * 100 : 0}
+                  delay={index * 80}
+                  className="shrink-0"
+                  style={{ background: palette.methods[item.method] || palette.methods.PENDING }}
                 />
               ))}
             </div>
             <ul className="mt-3 divide-y divide-line">
-              {breakdown.map((item) => (
-                <li key={item.method} className="flex items-center gap-3 py-2.5">
+              {breakdown.map((item, index) => (
+                <li
+                  key={`${period}-${item.method}`}
+                  className="animate-rise flex items-center gap-3 py-2.5"
+                  style={riseDelay(index)}
+                >
                   <span
                     className="size-3 shrink-0 rounded-full"
                     style={{ background: palette.methods[item.method] || palette.methods.PENDING }}
@@ -297,9 +302,9 @@ export default function ReportsPage() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="tabular font-bold text-ink">{formatCurrency(item.billed)}</p>
+                    <p className="tabular font-bold text-ink"><AnimatedNumber value={item.billed} /></p>
                     <p className="text-sm text-subtle">
-                      {totalRevenue > 0 ? Math.round((item.billed / totalRevenue) * 100) : 0}%
+                      <AnimatedNumber value={totalRevenue > 0 ? (item.billed / totalRevenue) * 100 : 0} format={Math.round} />%
                     </p>
                   </div>
                 </li>
@@ -321,7 +326,7 @@ export default function ReportsPage() {
         ) : (
           <div className="h-64 px-1 pb-3 pt-4">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartData} margin={{ top: 4, right: 12, bottom: 0, left: -12 }}>
+              <ComposedChart key={period} data={chartData} margin={{ top: 4, right: 12, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke={palette.grid} vertical={false} />
                 <XAxis
                   dataKey="label"
@@ -340,9 +345,40 @@ export default function ReportsPage() {
                 />
                 <Tooltip content={<ChartTooltip palette={palette} />} cursor={{ fill: palette.grid, opacity: 0.5 }} />
                 <Legend wrapperStyle={{ fontSize: 13, color: palette.axis }} iconType="circle" iconSize={8} />
-                <Bar dataKey="revenue" name="Billed" fill={palette.billed} radius={[5, 5, 0, 0]} maxBarSize={28} />
-                <Line type="monotone" dataKey="collected" name="Collected" stroke={palette.collected} strokeWidth={2.5} dot={false} />
-                <Line type="monotone" dataKey="credit" name="Credit" stroke={palette.credit} strokeWidth={2} dot={false} strokeDasharray="4 3" />
+                {/* Bars rise first, then the lines draw across. Replays on period switch (key). */}
+                <Bar
+                  dataKey="revenue"
+                  name="Billed"
+                  fill={palette.billed}
+                  radius={[5, 5, 0, 0]}
+                  maxBarSize={28}
+                  animationBegin={0}
+                  animationDuration={700}
+                  animationEasing="ease-out"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="collected"
+                  name="Collected"
+                  stroke={palette.collected}
+                  strokeWidth={2.5}
+                  dot={false}
+                  animationBegin={350}
+                  animationDuration={1100}
+                  animationEasing="ease-in-out"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="credit"
+                  name="Credit"
+                  stroke={palette.credit}
+                  strokeWidth={2}
+                  dot={false}
+                  strokeDasharray="4 3"
+                  animationBegin={550}
+                  animationDuration={1100}
+                  animationEasing="ease-in-out"
+                />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -360,12 +396,12 @@ export default function ReportsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-warning-soft p-3">
               <p className="text-sm font-medium text-warning">To pay now</p>
-              <p className="tabular mt-0.5 text-xl font-bold text-ink">{formatCurrency(payout.pendingPayout)}</p>
+              <p className="tabular mt-0.5 text-xl font-bold text-ink"><AnimatedNumber value={payout.pendingPayout} /></p>
               <p className="text-sm text-muted">{payout.pendingOrders || 0} orders</p>
             </div>
             <div className="rounded-xl bg-surface-2 p-3">
               <p className="text-sm font-medium text-muted">Already paid</p>
-              <p className="tabular mt-0.5 text-xl font-bold text-ink">{formatCurrency(payout.paidPayout)}</p>
+              <p className="tabular mt-0.5 text-xl font-bold text-ink"><AnimatedNumber value={payout.paidPayout} /></p>
               <p className="text-sm text-muted">{payout.paidOrders || 0} orders</p>
             </div>
           </div>

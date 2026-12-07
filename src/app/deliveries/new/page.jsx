@@ -17,6 +17,7 @@ import { useDeliveries } from "@/context/DeliveryContext";
 import { searchCustomers } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { roundCashAmount } from "@/utils/paymentMath";
+import { getTodayRate } from "@/utils/chickenRate";
 import { formatCurrency } from "@/utils/format";
 import {
   Avatar,
@@ -30,6 +31,7 @@ import {
   Row,
   Segmented,
 } from "../../components/ui/kit";
+import TodayRateButton from "../../components/deliveries/TodayRateButton";
 
 const DELIVERY_CHARGE = 10;
 
@@ -54,15 +56,19 @@ export default function NewDelivery() {
   const router = useRouter();
   const { addDelivery } = useDeliveries();
 
-  const [form, setForm] = useState({
+  // Rendered only on the client (after AuthGate), so reading storage here is safe.
+  const [todayRate, setTodayRate] = useState(() =>
+    typeof window === "undefined" ? null : getTodayRate(),
+  );
+  const [form, setForm] = useState(() => ({
     customerName: "",
     phone: "",
     place: "",
     totalAmount: "",
     kg: "",
-    rate: "",
+    rate: todayRate ? String(todayRate) : "",
     chickenCount: "1",
-  });
+  }));
   const [amountMode, setAmountMode] = useState("manual");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -124,6 +130,14 @@ export default function NewDelivery() {
       place: customer.place || "",
     }));
     setShowSuggestions(false);
+  };
+
+  const handleTodayRateChange = (nextRate) => {
+    setTodayRate(nextRate);
+
+    if (nextRate) {
+      setForm((current) => ({ ...current, rate: String(nextRate) }));
+    }
   };
 
   const clearCustomer = () => {
@@ -287,7 +301,11 @@ export default function NewDelivery() {
         </Card>
 
         <Card>
-          <CardHeader title="Amount" icon={FiEdit3} />
+          <CardHeader
+            title="Amount"
+            icon={FiEdit3}
+            action={<TodayRateButton rate={todayRate} onChange={handleTodayRateChange} />}
+          />
           <div className="space-y-4 p-4">
             <Segmented
               value={amountMode}
@@ -349,7 +367,7 @@ export default function NewDelivery() {
         </Card>
 
         {/* Pinned above the bottom navigation so Save is always in reach. */}
-        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-20">
+        <div className="sticky bottom-[var(--bottom-bar-offset)] z-20">
           <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 shadow-pop">
             <div className="min-w-0 flex-1 pl-1">
               <p className="text-sm text-muted">Total</p>

@@ -116,6 +116,13 @@
 
 html {
   background: var(--app);
+  /* Space reserved for the fixed bottom bar; bottom-pinned UI sits above it. */
+  --bottom-bar-offset: calc(env(safe-area-inset-bottom) + 4.75rem);
+}
+
+/* Keyboard open: the bottom bar is hidden (useKeyboardOpen), so pinned UI drops down. */
+html[data-keyboard="open"] {
+  --bottom-bar-offset: 0.5rem;
 }
 
 body {
@@ -240,11 +247,28 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   animation: fade-in 0.18s ease-out;
 }
 
+@keyframes rise-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Entry animation for cards / list rows; stagger with animation-delay. */
+.animate-rise {
+  animation: rise-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .loader-dot,
   .skeleton,
   .animate-sheet,
-  .animate-fade {
+  .animate-fade,
+  .animate-rise {
     animation: none;
   }
 }

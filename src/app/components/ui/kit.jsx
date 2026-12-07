@@ -204,9 +204,9 @@ const toneIcon = {
   accent: "bg-accent-soft text-accent",
 };
 
-export function StatTile({ label, value, hint, icon: Icon, tone = "neutral", className }) {
+export function StatTile({ label, value, hint, icon: Icon, tone = "neutral", className, style }) {
   return (
-    <Card className={cn("p-4", className)}>
+    <Card className={cn("p-4", className)} style={style}>
       <div className="flex items-center justify-between gap-2">
         <p className="truncate text-sm font-medium text-muted">{label}</p>
         {Icon && (

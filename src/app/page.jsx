@@ -18,7 +18,7 @@ import {
 import { useDashboard } from "@/context/DashboardContext";
 import { usePayment } from "@/context/PaymentContext";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatCurrency, getGreeting } from "@/utils/format";
+import { getGreeting } from "@/utils/format";
 
 import OrderCard from "./components/dashboard/OrderCard";
 import PaymentModal from "./components/payments/PaymentModal";
@@ -32,6 +32,7 @@ import {
   SectionTitle,
   StatTile,
 } from "./components/ui/kit";
+import { AnimatedNumber, GrowBar, riseDelay } from "./components/ui/motion";
 
 const sum = (orders, getAmount) =>
   (orders || []).reduce((total, order) => total + Number(getAmount(order) || 0), 0);
@@ -108,26 +109,26 @@ export default function Home() {
       </header>
 
       {/* What needs attention */}
-      <Card className="overflow-hidden">
+      <Card className="animate-rise overflow-hidden">
         <div className="bg-brand-soft p-4">
           <p className="text-sm font-semibold text-brand-text">To collect from customers</p>
           <p className="tabular mt-1 text-3xl font-bold text-ink">
-            {formatCurrency(stats?.totalCredit)}
+            <AnimatedNumber value={stats?.totalCredit} />
           </p>
           <p className="mt-1 text-sm text-muted">Total amount customers still owe</p>
         </div>
         <div className="grid grid-cols-3 divide-x divide-line">
           <div className="p-3">
             <p className="text-xs font-medium text-subtle">Unpaid today</p>
-            <p className="tabular mt-0.5 font-bold text-info">{formatCurrency(pendingTotal)}</p>
+            <p className="tabular mt-0.5 font-bold text-info"><AnimatedNumber value={pendingTotal} /></p>
           </div>
           <div className="p-3">
             <p className="text-xs font-medium text-subtle">Credit today</p>
-            <p className="tabular mt-0.5 font-bold text-danger">{formatCurrency(creditTotal)}</p>
+            <p className="tabular mt-0.5 font-bold text-danger"><AnimatedNumber value={creditTotal} /></p>
           </div>
           <div className="p-3">
             <p className="text-xs font-medium text-subtle">Change to give</p>
-            <p className="tabular mt-0.5 font-bold text-accent">{formatCurrency(changeToGive)}</p>
+            <p className="tabular mt-0.5 font-bold text-accent"><AnimatedNumber value={changeToGive} /></p>
           </div>
         </div>
       </Card>
@@ -216,24 +217,22 @@ export default function Home() {
       <Card className="p-4">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-sm font-medium text-muted">Collected</p>
-          <p className="text-sm font-semibold text-brand-text">{collectionRate}% of billed</p>
+          <p className="text-sm font-semibold text-brand-text"><AnimatedNumber value={collectionRate} format={Math.round} />% of billed</p>
         </div>
         <p className="tabular mt-1 text-2xl font-bold text-ink">
-          {formatCurrency(stats?.totalCollected)}
+          <AnimatedNumber value={stats?.totalCollected} />
         </p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-3">
-          <div
-            className="h-full rounded-full bg-brand"
-            style={{ width: `${Math.min(collectionRate, 100)}%` }}
-          />
+          <GrowBar percent={collectionRate} className="rounded-full bg-brand" />
         </div>
         <p className="mt-2 text-sm text-subtle">
-          Billed {formatCurrency(stats?.totalAmount)} across {stats?.totalDeliveries || 0} deliveries
+          Billed <AnimatedNumber value={stats?.totalAmount} /> across{" "}
+          <AnimatedNumber value={stats?.totalDeliveries} format={Math.round} /> deliveries
         </p>
       </Card>
       <div className="grid grid-cols-2 gap-3">
-        <StatTile label="Cash" value={formatCurrency(stats?.cashCollection)} icon={FiCreditCard} tone="success" />
-        <StatTile label="GPay" value={formatCurrency(stats?.gpayCollection)} icon={FiSmartphone} tone="info" />
+        <StatTile label="Cash" value={<AnimatedNumber value={stats?.cashCollection} />} icon={FiCreditCard} tone="success" className="animate-rise" />
+        <StatTile label="GPay" value={<AnimatedNumber value={stats?.gpayCollection} />} icon={FiSmartphone} tone="info" className="animate-rise" style={riseDelay(1)} />
       </div>
 
       <PaymentModal
