@@ -45,12 +45,14 @@ export const getMonthlyRevenueChart =
     return res.data;
   };
 
+// amount: optional. Omit to pay every unpaid order; send for a partial payout.
 export const takeDeliveryBoyPayout =
-  async ({ period }) => {
+  async ({ period, amount } = {}) => {
     const res = await api.post(
       "/reports/delivery-boy-payout",
       {
         period,
+        amount,
       },
     );
 

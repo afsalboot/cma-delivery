@@ -5,8 +5,9 @@ import { takeDeliveryBoyPayoutService } from "@/server/services/reportService";
 export const POST = async (request) => {
   try {
     const body = await request.json().catch(() => ({}));
+    // `amount` is optional: omit it to pay everything, send it for a partial payout.
     const result = await takeDeliveryBoyPayoutService({
-      period: body.period,
+      amount: body.amount,
     });
 
     return NextResponse.json({

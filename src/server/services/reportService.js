@@ -94,19 +94,45 @@ export const getMonthlyReportService = async () => {
   return generateReport(new Date(now.getFullYear(), now.getMonth(), 1));
 };
 
-export const takeDeliveryBoyPayoutService = async () => {
-  const paidOrders = await deliveries.updateWhere(
-    {
-      deliveryBoyPayoutAmount: DELIVERY_BOY_PAYOUT_PER_ORDER,
-      deliveryBoyPayoutPaid: true,
-      deliveryBoyPayoutPaidAt: new Date().toISOString(),
-    },
-    (query) => query.eq("delivery_boy_payout_paid", false),
-  );
+/**
+ * Pays the delivery boy. With no `amount`, every unpaid order is paid.
+ * With an `amount` (partial payout), the oldest unpaid orders are paid first,
+ * as many whole orders as the amount covers (amount is rounded down to a
+ * multiple of the per-order payout).
+ */
+export const takeDeliveryBoyPayoutService = async ({ amount } = {}) => {
+  const patch = {
+    deliveryBoyPayoutAmount: DELIVERY_BOY_PAYOUT_PER_ORDER,
+    deliveryBoyPayoutPaid: true,
+    deliveryBoyPayoutPaidAt: new Date().toISOString(),
+  };
+  const unpaid = (query) => query.eq("delivery_boy_payout_paid", false);
+
+  if (amount === undefined || amount === null || amount === "") {
+    const paidOrders = await deliveries.updateWhere(patch, unpaid);
+
+    return { paidOrders, paidAmount: paidOrders * DELIVERY_BOY_PAYOUT_PER_ORDER, remainingOrders: 0 };
+  }
+
+  const orderCount = Math.floor(Number(amount) / DELIVERY_BOY_PAYOUT_PER_ORDER);
+
+  if (!(orderCount > 0)) {
+    throw new Error(`Pay at least ${DELIVERY_BOY_PAYOUT_PER_ORDER} (one order)`);
+  }
+
+  const pending = await deliveries.find({ columns: "id, created_at", filter: unpaid, ascending: true });
+
+  if (pending.length === 0) {
+    throw new Error("Nothing to pay");
+  }
+
+  const ids = pending.slice(0, orderCount).map((delivery) => delivery._id);
+  const paidOrders = await deliveries.updateWhere(patch, (query) => unpaid(query).in("id", ids));
 
   return {
     paidOrders,
     paidAmount: paidOrders * DELIVERY_BOY_PAYOUT_PER_ORDER,
+    remainingOrders: pending.length - paidOrders,
   };
 };
 

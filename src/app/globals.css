@@ -622,6 +622,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 }
 
+/* Login fingerprint (no button background): the print fills at full size. */
+.fingerprint-touch .busy-print {
+  width: 4rem;
+  height: 4rem;
+}
+
 /* Show more: three list rows drop in one after another, then clear. */
 .busy-rows {
   display: flex;

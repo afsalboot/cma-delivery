@@ -31,7 +31,7 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency } from "@/utils/format";
 import TransactionRow from "../components/accounts/TransactionRow";
-import ConfirmDialog from "../components/ui/ConfirmDialog";
+import PayoutSheet from "../components/reports/PayoutSheet";
 import PageLoader from "../components/ui/Loader";
 import {
   Button,
@@ -191,11 +191,18 @@ export default function ReportsPage() {
     setRefreshing(false);
   };
 
-  const handleTakePayout = async () => {
+  // amount undefined = pay everything; a number = partial (oldest orders first).
+  const handleTakePayout = async (amount) => {
     try {
       setTakingPayout(true);
-      const response = await takeDeliveryBoyPayout({ period });
-      toast.success(`Payout recorded: ${formatCurrency(response.data?.paidAmount || 0)}`);
+      const response = await takeDeliveryBoyPayout({ period, amount });
+      const { paidAmount = 0, remainingOrders = 0 } = response.data || {};
+
+      toast.success(
+        remainingOrders > 0
+          ? `Paid ${formatCurrency(paidAmount)} · ${remainingOrders} orders still pending`
+          : `Payout recorded: ${formatCurrency(paidAmount)}`,
+      );
       setPayoutConfirmOpen(false);
       await Promise.all([loadDashboard(), loadAccountPreview()]);
     } catch (error) {
@@ -412,7 +419,7 @@ export default function ReportsPage() {
             onClick={() => setPayoutConfirmOpen(true)}
             disabled={Number(payout.pendingPayout || 0) <= 0}
           >
-            {Number(payout.pendingPayout || 0) > 0 ? `Mark ${formatCurrency(payout.pendingPayout)} as paid` : "Nothing to pay"}
+            {Number(payout.pendingPayout || 0) > 0 ? "Pay delivery boy" : "Nothing to pay"}
           </Button>
         </div>
       </Card>
@@ -439,17 +446,14 @@ export default function ReportsPage() {
         )}
       </Card>
 
-      <ConfirmDialog
+      <PayoutSheet
+        key={payoutConfirmOpen ? `open-${payout.pendingOrders}` : "closed"}
         open={payoutConfirmOpen}
-        tone="warning"
-        title={`Pay ${formatCurrency(payout.pendingPayout)} to delivery boy?`}
-        description={`This marks the delivery payout for all ${payout.pendingOrders || 0} unpaid orders as paid. Only do this after you have handed over the money.`}
-        confirmLabel="Yes, mark as paid"
-        loadingText={`Paying ${formatCurrency(payout.pendingPayout)}`}
-        busyAnimation="giveBack"
+        pendingOrders={Number(payout.pendingOrders || 0)}
+        perOrder={Number(payout.payoutPerOrder || 10)}
         loading={takingPayout}
         onClose={() => setPayoutConfirmOpen(false)}
-        onConfirm={handleTakePayout}
+        onSubmit={handleTakePayout}
       />
     </Page>
   );

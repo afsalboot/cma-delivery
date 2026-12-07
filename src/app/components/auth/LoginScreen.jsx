@@ -9,6 +9,7 @@ import { MdFingerprint } from "react-icons/md";
 import { useAuth } from "@/context/AuthContext";
 import { getErrorMessage } from "@/utils/errorMessage";
 
+import BusyAnimation from "../ui/BusyAnimation";
 import { Button, Field, Input } from "../ui/kit";
 
 export default function LoginScreen() {
@@ -80,18 +81,27 @@ export default function LoginScreen() {
 
         {canUseFingerprint && (
           <>
-            <Button
-              size="lg"
-              block
-              icon={MdFingerprint}
-              loading={scanning}
-              loadingText="Checking fingerprint"
-              busyAnimation="fingerprint"
-              disabled={submitting}
-              onClick={handleFingerprint}
-            >
-              Log in with fingerprint
-            </Button>
+            {/* Just the print, no button background. Tapping fills it in place. */}
+            <div className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={handleFingerprint}
+                disabled={submitting || scanning}
+                aria-label="Log in with fingerprint"
+                aria-busy={scanning || undefined}
+                className="fingerprint-touch relative grid size-24 place-items-center rounded-full text-brand-text transition active:scale-95 disabled:pointer-events-none"
+              >
+                {scanning ? (
+                  <>
+                    <BusyAnimation name="fingerprint" />
+                    <span className="sr-only">Checking fingerprint</span>
+                  </>
+                ) : (
+                  <MdFingerprint className="size-16" aria-hidden="true" />
+                )}
+              </button>
+              <p className="mt-1 text-[15px] font-semibold text-ink">Log in with fingerprint</p>
+            </div>
 
             <div className="my-6 flex items-center gap-3 text-sm text-subtle">
               <span className="h-px flex-1 bg-line" />
