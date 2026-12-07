@@ -79,38 +79,6 @@ export default function LoginScreen() {
           <p className="mt-1 text-[15px] text-muted">Log in to continue</p>
         </div>
 
-        {canUseFingerprint && (
-          <>
-            {/* Just the print, no button background. Tapping fills it in place. */}
-            <div className="flex flex-col items-center">
-              <button
-                type="button"
-                onClick={handleFingerprint}
-                disabled={submitting || scanning}
-                aria-label="Log in with fingerprint"
-                aria-busy={scanning || undefined}
-                className="fingerprint-touch relative grid size-24 place-items-center rounded-full text-brand-text transition active:scale-95 disabled:pointer-events-none"
-              >
-                {scanning ? (
-                  <>
-                    <BusyAnimation name="fingerprint" />
-                    <span className="sr-only">Checking fingerprint</span>
-                  </>
-                ) : (
-                  <MdFingerprint className="size-16" aria-hidden="true" />
-                )}
-              </button>
-              <p className="mt-1 text-[15px] font-semibold text-ink">Log in with fingerprint</p>
-            </div>
-
-            <div className="my-6 flex items-center gap-3 text-sm text-subtle">
-              <span className="h-px flex-1 bg-line" />
-              or use your password
-              <span className="h-px flex-1 bg-line" />
-            </div>
-          </>
-        )}
-
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <Field label="Email">
             <Input
@@ -155,7 +123,6 @@ export default function LoginScreen() {
             type="submit"
             size="lg"
             block
-            variant={canUseFingerprint ? "secondary" : "primary"}
             icon={FiLock}
             loading={submitting}
             disabled={scanning}
@@ -163,6 +130,39 @@ export default function LoginScreen() {
             Log in
           </Button>
         </form>
+
+        {/* Fingerprint sits below the password form. */}
+        {canUseFingerprint && (
+          <>
+            <div className="my-6 flex items-center gap-3 text-sm text-subtle">
+              <span className="h-px flex-1 bg-line" />
+              or
+              <span className="h-px flex-1 bg-line" />
+            </div>
+
+            {/* Just the print, no button background. Tapping fills it in place. */}
+            <div className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={handleFingerprint}
+                disabled={submitting || scanning}
+                aria-label="Log in with fingerprint"
+                aria-busy={scanning || undefined}
+                className="fingerprint-touch relative grid size-24 place-items-center rounded-full text-brand-text transition active:scale-95 disabled:pointer-events-none"
+              >
+                {scanning ? (
+                  <>
+                    <BusyAnimation name="fingerprint" />
+                    <span className="sr-only">Checking fingerprint</span>
+                  </>
+                ) : (
+                  <MdFingerprint className="size-16" aria-hidden="true" />
+                )}
+              </button>
+              <p className="mt-1 text-[15px] font-semibold text-ink">Log in with fingerprint</p>
+            </div>
+          </>
+        )}
       </div>
     </main>
   );
