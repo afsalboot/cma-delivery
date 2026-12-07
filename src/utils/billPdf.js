@@ -40,6 +40,9 @@ const dateTimeText = (value) => {
   )}`;
 };
 
+const dateText = (value) =>
+  value ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+
 const itemDetails = (item) =>
   [
     Number(item.kg || 0) > 0 ? `${item.kg} kg` : null,
@@ -123,6 +126,62 @@ const heartIcon = (doc, x, y, size = 2.8) => {
   doc.triangle(x + 0.03, y + r * 1.25, x + size - 0.03, y + r * 1.25, x + size / 2, y + size * 0.95, "F");
 };
 
+/** Text centred on (cx, cy), rotated `angle` degrees counter-clockwise. */
+const rotatedText = (doc, value, cx, cy, angle) => {
+  const rad = (angle * Math.PI) / 180;
+  const w = doc.getTextWidth(value);
+  const capH = (doc.getFontSize() / 72) * 25.4 * 0.7;
+  const dir = [Math.cos(rad), -Math.sin(rad)];
+  const up = [-Math.sin(rad), -Math.cos(rad)];
+  const x = cx - (dir[0] * w) / 2 - (up[0] * capH) / 2;
+  const y = cy - (dir[1] * w) / 2 - (up[1] * capH) / 2;
+  doc.text(value, x, y, { angle });
+};
+
+/** Rubber-stamp style "PAID" seal: double ring, tilted text. */
+const paidSeal = (doc, cx, cy, r, { top, bottom }) => {
+  const angle = 14;
+  const rad = (angle * Math.PI) / 180;
+  const up = [-Math.sin(rad), -Math.cos(rad)];
+  const at = (offset) => [cx + up[0] * offset, cy + up[1] * offset];
+  const hasGState = typeof doc.GState === "function";
+
+  if (hasGState) {
+    doc.saveGraphicsState();
+    doc.setGState(new doc.GState({ opacity: 0.85 }));
+  }
+
+  doc.setDrawColor(...GREEN);
+  doc.setTextColor(...GREEN);
+  doc.setLineWidth(0.7);
+  doc.circle(cx, cy, r, "S");
+  doc.setLineWidth(0.25);
+  doc.circle(cx, cy, r - 1.4, "S");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(17);
+  rotatedText(doc, "PAID", cx, cy, angle);
+
+  doc.setFontSize(5.5);
+  if (top) {
+    rotatedText(doc, top, ...at(5.6), angle);
+  }
+  if (bottom) {
+    rotatedText(doc, bottom, ...at(-5.6), angle);
+  }
+
+  // Small dots either side of the word.
+  doc.setFillColor(...GREEN);
+  [-1, 1].forEach((side) => {
+    const dir = [Math.cos(rad) * side, -Math.sin(rad) * side];
+    doc.circle(cx + dir[0] * (r - 2.6), cy + dir[1] * (r - 2.6), 0.45, "F");
+  });
+
+  if (hasGState) {
+    doc.restoreGraphicsState();
+  }
+};
+
 /** Draws the bill and returns the y where the content ends. */
 const drawBill = (doc, delivery, { logo, gpay }) => {
   const W = WIDTH;
@@ -196,6 +255,9 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
   text(dateTimeText(delivery.deliveryDate || delivery.createdAt), M, y + 4);
 
   const status = statusOf(delivery, due);
+  const isPaid = status.label === "PAID";
+  // Paid bills get a big seal by the totals instead of the small pill.
+  if (!isPaid) {
   font("bold", 7.5);
   const stampW = doc.getTextWidth(status.label) + 6;
   doc.setDrawColor(...status.color);
@@ -203,6 +265,7 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
   doc.roundedRect(right - stampW, y - 3.5, stampW, 6, 1.5, 1.5, "S");
   color(status.color);
   text(status.label, right - stampW / 2, y + 0.7, { align: "center" });
+  }
 
   // Customer
   y += 10;
@@ -249,6 +312,7 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
 
   // Totals
   y += 4.5;
+  const totalsTop = y;
   const labelX = W * 0.45;
   const row = (label, value, valueColor = INK, bold = false) => {
     font(bold ? "bold" : "normal", 8.5);
@@ -288,6 +352,15 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
 
   if (customerCredit > 0) {
     row("Your credit with us", money(customerCredit), GREEN);
+  }
+
+  if (isPaid) {
+    const r = 11;
+    paidSeal(doc, M + r + 3, totalsTop + r - 3.5, r, {
+      top: formatPaymentMethod(delivery.paymentMethod, "").toUpperCase(),
+      bottom: dateText(delivery.updatedAt || delivery.deliveryDate || delivery.createdAt),
+    });
+    y = Math.max(y, totalsTop + r * 2 - 2);
   }
 
   // Footer
