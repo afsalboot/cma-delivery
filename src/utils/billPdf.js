@@ -8,7 +8,7 @@ import { formatPaymentMethod } from "./paymentLabels";
 export const SHOP = {
   name: "CMA Chicken Stall",
   address: "Pavittappuram, Near Thrissur Bus Stop",
-  phone: "984634129",
+  phone: "9846344129",
   gpay: "8111949433",
 };
 
