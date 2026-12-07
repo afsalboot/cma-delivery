@@ -396,9 +396,16 @@ export const buildBillPdf = async (delivery) => {
   doc.setFillColor(...RED);
   doc.rect(0, end + 0.5, WIDTH, 1.5, "F");
 
-  const customer = delivery.customer && typeof delivery.customer === "object" ? delivery.customer : {};
-  const safeName = String(customer.name || "customer").replace(/[^\w-]+/g, "_").slice(0, 30);
-  const fileName = `Bill_${delivery.invoiceNumber || delivery._id}_${safeName}.pdf`;
+  // What the customer sees in WhatsApp, e.g.
+  // "CMA Chicken Stall - Bill INV-0375 - 8 Dec 2026.pdf"
+  const fileName = `${[
+    SHOP.name,
+    `Bill ${delivery.invoiceNumber || String(delivery._id).slice(-6)}`,
+    dateText(delivery.deliveryDate || delivery.createdAt),
+  ]
+    .filter(Boolean)
+    .join(" - ")
+    .replace(/[\\/:*?"<>|]+/g, "")}.pdf`;
 
   return { doc, fileName };
 };
