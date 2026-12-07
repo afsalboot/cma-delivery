@@ -1,15 +1,24 @@
 import { formatPaymentMethod } from "./paymentLabels";
 
-// Customer bill as a PDF (A5, one page per ~18 items). The delivery charge is
+// Customer bill as a compact PDF: fixed width, page height fits the content
+// (receipt style, easy to read on a phone in WhatsApp). The delivery charge is
 // never shown as its own line: it stays inside the item amount, so Total, Paid
 // and Balance match what the app records.
 
-const SHOP = "CMA Delivery";
+export const SHOP = {
+  name: "CMA Chicken Stall",
+  address: "Pavittappuram, Near Thrissur Bus Stop",
+  phone: "984634129",
+  gpay: "8111949433",
+};
+
+const WIDTH = 105; // mm (A6 width)
+const M = 7;
 const RED = [227, 38, 45];
 const INK = [24, 24, 27];
 const MUTED = [113, 113, 122];
 const LINE = [228, 228, 231];
-const SOFT = [250, 250, 250];
+const SOFT = [246, 246, 247];
 const GREEN = [5, 150, 105];
 const AMBER = [217, 119, 6];
 
@@ -17,19 +26,24 @@ const AMBER = [217, 119, 6];
 const money = (value) =>
   `Rs. ${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
-const dateText = (value) =>
-  value
-    ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-    : "";
+const dateTimeText = (value) => {
+  if (!value) {
+    return "";
+  }
 
-const timeText = (value) =>
-  value ? new Date(value).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "";
+  const date = new Date(value);
+
+  return `${date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, ${date.toLocaleTimeString(
+    "en-IN",
+    { hour: "numeric", minute: "2-digit" },
+  )}`;
+};
 
 const itemDetails = (item) =>
   [
     Number(item.kg || 0) > 0 ? `${item.kg} kg` : null,
     Number(item.pricePerKg || 0) > 0 ? `@ ${money(item.pricePerKg)}/kg` : null,
-    Number(item.quantity || 0) > 1 ? `Qty ${item.quantity}` : null,
+    Number(item.quantity || 0) > 1 ? `x ${item.quantity}` : null,
   ]
     .filter(Boolean)
     .join("  ");
@@ -41,9 +55,9 @@ const loadLogo = () =>
       const image = new Image();
       image.onload = () => {
         const canvas = document.createElement("canvas");
-        canvas.width = 160;
-        canvas.height = 160;
-        canvas.getContext("2d").drawImage(image, 0, 0, 160, 160);
+        canvas.width = 128;
+        canvas.height = 128;
+        canvas.getContext("2d").drawImage(image, 0, 0, 128, 128);
         resolve(canvas.toDataURL("image/png"));
       };
       image.onerror = () => resolve(null);
@@ -69,14 +83,9 @@ const statusOf = (delivery, due) => {
   return { label: "UNPAID", color: RED };
 };
 
-/** @returns {Promise<{ doc: import("jspdf").jsPDF, fileName: string }>} */
-export const buildBillPdf = async (delivery) => {
-  const [{ jsPDF }, logo] = await Promise.all([import("jspdf"), loadLogo()]);
-
-  const doc = new jsPDF({ unit: "mm", format: "a5" });
-  const W = doc.internal.pageSize.getWidth();
-  const H = doc.internal.pageSize.getHeight();
-  const M = 10;
+/** Draws the bill and returns the y where the content ends. */
+const drawBill = (doc, delivery, logo) => {
+  const W = WIDTH;
   const right = W - M;
 
   const total = Number(delivery.totalAmount || 0);
@@ -86,145 +95,138 @@ export const buildBillPdf = async (delivery) => {
   const customerCredit = Number(delivery.customerCredit || 0);
   const customer = delivery.customer && typeof delivery.customer === "object" ? delivery.customer : {};
 
-  const items =
-    delivery.items?.length > 0
-      ? delivery.items
-      : [{ name: "Delivery order", amount: total }];
+  const items = delivery.items?.length > 0 ? delivery.items : [{ name: "Order", amount: total }];
   const itemsSum = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const roundOff = total - itemsSum;
 
-  const setColor = (rgb) => doc.setTextColor(...rgb);
+  const color = (rgb) => doc.setTextColor(...rgb);
+  const font = (style, size) => {
+    doc.setFont("helvetica", style);
+    doc.setFontSize(size);
+  };
   const text = (value, x, y, options) => doc.text(String(value ?? ""), x, y, options);
+  const rule = (y, rgb = LINE, width = 0.2) => {
+    doc.setDrawColor(...rgb);
+    doc.setLineWidth(width);
+    doc.line(M, y, right, y);
+  };
 
-  // Header band
+  // Top accent
   doc.setFillColor(...RED);
-  doc.rect(0, 0, W, 30, "F");
+  doc.rect(0, 0, W, 1.5, "F");
 
+  // Shop
+  let y = 6;
+  const logoSize = 12;
   if (logo) {
-    doc.addImage(logo, "PNG", M, 7, 16, 16);
+    doc.addImage(logo, "PNG", M, y, logoSize, logoSize);
   }
+  const shopX = logo ? M + logoSize + 3 : M;
+  color(RED);
+  font("bold", 13);
+  text(SHOP.name, shopX, y + 4.5);
+  color(MUTED);
+  font("normal", 7.5);
+  text(SHOP.address, shopX, y + 8.5);
+  text(`Ph: ${SHOP.phone}`, shopX, y + 12);
 
-  const titleX = logo ? M + 20 : M;
-  setColor([255, 255, 255]);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  text(SHOP, titleX, 14);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  text("Fresh chicken, delivered", titleX, 20);
+  y += logoSize + 4;
+  rule(y);
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  text("BILL", right, 13, { align: "right" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  text(delivery.invoiceNumber || "", right, 19, { align: "right" });
-  text(`${dateText(delivery.deliveryDate || delivery.createdAt)}  ${timeText(delivery.deliveryDate || delivery.createdAt)}`, right, 24, {
-    align: "right",
-  });
-
-  // Billed to + status stamp
-  let y = 40;
-  setColor(MUTED);
-  doc.setFontSize(8);
-  text("BILLED TO", M, y);
-  setColor(INK);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  text(customer.name || "Customer", M, y + 6);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  setColor(MUTED);
-  const contact = [customer.phone, delivery.place || customer.place].filter(Boolean).join("  ·  ");
-  if (contact) {
-    text(contact, M, y + 11);
-  }
+  // Bill no / date + status
+  y += 5;
+  color(INK);
+  font("bold", 9);
+  text(`Bill ${delivery.invoiceNumber || ""}`, M, y);
+  color(MUTED);
+  font("normal", 7.5);
+  text(dateTimeText(delivery.deliveryDate || delivery.createdAt), M, y + 4);
 
   const status = statusOf(delivery, due);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  const stampW = doc.getTextWidth(status.label) + 8;
+  font("bold", 7.5);
+  const stampW = doc.getTextWidth(status.label) + 6;
   doc.setDrawColor(...status.color);
-  doc.setLineWidth(0.5);
-  doc.roundedRect(right - stampW, y - 1, stampW, 8, 2, 2, "S");
-  setColor(status.color);
-  text(status.label, right - stampW / 2, y + 4.4, { align: "center" });
+  doc.setLineWidth(0.4);
+  doc.roundedRect(right - stampW, y - 3.5, stampW, 6, 1.5, 1.5, "S");
+  color(status.color);
+  text(status.label, right - stampW / 2, y + 0.7, { align: "center" });
 
-  // Items table
-  y += 20;
+  // Customer
+  y += 10;
+  color(MUTED);
+  font("normal", 7);
+  text("TO", M, y);
+  color(INK);
+  font("bold", 10);
+  text(customer.name || "Customer", M + 6, y);
+  const contact = [customer.phone, delivery.place || customer.place].filter(Boolean).join("  ·  ");
+  if (contact) {
+    color(MUTED);
+    font("normal", 7.5);
+    text(contact, M + 6, y + 4);
+    y += 4;
+  }
+
+  // Items
+  y += 4;
   doc.setFillColor(...SOFT);
-  doc.rect(M, y, W - M * 2, 8, "F");
-  setColor(MUTED);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  text("#", M + 3, y + 5.3);
-  text("ITEM", M + 10, y + 5.3);
-  text("AMOUNT", right - 3, y + 5.3, { align: "right" });
-  y += 8;
+  doc.rect(M, y, W - M * 2, 6, "F");
+  color(MUTED);
+  font("bold", 7);
+  text("ITEM", M + 2, y + 4);
+  text("AMOUNT", right - 2, y + 4, { align: "right" });
+  y += 6;
 
-  items.forEach((item, index) => {
+  items.forEach((item) => {
     const details = itemDetails(item);
-    const rowH = details ? 12 : 8;
-
-    if (y + rowH > H - 60) {
-      doc.addPage();
-      y = M;
-    }
-
-    setColor(MUTED);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    text(index + 1, M + 3, y + 5.5);
-    setColor(INK);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    text(item.name || "Item", M + 10, y + 5.5);
-    text(money(item.amount), right - 3, y + 5.5, { align: "right" });
+    color(INK);
+    font("bold", 9);
+    text(item.name || "Item", M + 2, y + 4.5);
+    text(money(item.amount), right - 2, y + 4.5, { align: "right" });
 
     if (details) {
-      setColor(MUTED);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.5);
-      text(details, M + 10, y + 10);
+      color(MUTED);
+      font("normal", 7.5);
+      text(details, M + 2, y + 8.5);
     }
 
-    y += rowH;
-    doc.setDrawColor(...LINE);
-    doc.setLineWidth(0.2);
-    doc.line(M, y, right, y);
+    y += details ? 10.5 : 7;
+    rule(y);
   });
 
   // Totals
-  y += 6;
-  const labelX = W / 2;
-  const row = (label, value, { bold = false, color = INK, size = 9.5 } = {}) => {
-    doc.setFont("helvetica", bold ? "bold" : "normal");
-    doc.setFontSize(size);
-    setColor(bold ? color : MUTED);
+  y += 4.5;
+  const labelX = W * 0.45;
+  const row = (label, value, valueColor = INK, bold = false) => {
+    font(bold ? "bold" : "normal", 8.5);
+    color(bold ? valueColor : MUTED);
     text(label, labelX, y);
-    setColor(color);
-    text(value, right - 3, y, { align: "right" });
-    y += size >= 12 ? 8 : 6;
+    color(valueColor);
+    text(value, right - 2, y, { align: "right" });
+    y += 4.8;
   };
 
   if (Math.abs(roundOff) >= 0.01) {
     row("Subtotal", money(itemsSum));
     row("Round off", `${roundOff > 0 ? "+" : "-"} ${money(Math.abs(roundOff))}`);
+    y += 1.5;
   }
 
-  y += 2;
   doc.setFillColor(...SOFT);
-  doc.roundedRect(labelX - 3, y - 5.5, right - labelX + 3, 10, 2, 2, "F");
-  y += 1;
-  row("Total", money(total), { bold: true, size: 12 });
+  doc.roundedRect(labelX - 2, y - 4.2, right - labelX + 2, 7, 1.5, 1.5, "F");
+  font("bold", 10.5);
+  color(INK);
+  text("Total", labelX, y + 0.5);
+  text(money(total), right - 2, y + 0.5, { align: "right" });
+  y += 7;
 
   if (paid > 0) {
     const method = formatPaymentMethod(delivery.paymentMethod, "");
-    row(method ? `Paid (${method})` : "Paid", money(paid), { color: GREEN });
+    row(method ? `Paid (${method})` : "Paid", money(paid), GREEN);
   }
 
   if (due > 0) {
-    row(delivery.paymentStatus === "CREDIT" ? "On credit" : "Balance due", money(due), { bold: true, color: RED });
+    row(delivery.paymentStatus === "CREDIT" ? "On credit" : "Balance due", money(due), RED, true);
   }
 
   if (change > 0) {
@@ -232,19 +234,42 @@ export const buildBillPdf = async (delivery) => {
   }
 
   if (customerCredit > 0) {
-    row("Your credit with us", money(customerCredit), { color: GREEN });
+    row("Your credit with us", money(customerCredit), GREEN);
   }
 
   // Footer
-  setColor(MUTED);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  text("Thank you for your order!", W / 2, H - 14, { align: "center" });
-  doc.setFontSize(7.5);
-  text(`${SHOP}  ·  ${delivery.invoiceNumber || ""}`, W / 2, H - 9, { align: "center" });
-  doc.setFillColor(...RED);
-  doc.rect(0, H - 3, W, 3, "F");
+  y += 1;
+  rule(y);
+  y += 4.5;
+  color(INK);
+  font("bold", 8);
+  text(`GPay: ${SHOP.gpay}`, M, y);
+  color(MUTED);
+  font("normal", 8);
+  text("Thank you!", right, y, { align: "right" });
 
+  return y + 4;
+};
+
+/** @returns {Promise<{ doc: import("jspdf").jsPDF, fileName: string }>} */
+export const buildBillPdf = async (delivery) => {
+  const [{ jsPDF }, logo] = await Promise.all([import("jspdf"), loadLogo()]);
+
+  // Measure on a tall scratch page, then draw on a page cut to fit.
+  const height = drawBill(new jsPDF({ unit: "mm", format: [WIDTH, 2000] }), delivery, logo);
+  const pageHeight = Math.max(height + 2, 60);
+  // jsPDF swaps width/height to match the orientation, so set it explicitly.
+  const doc = new jsPDF({
+    unit: "mm",
+    format: [WIDTH, pageHeight],
+    orientation: pageHeight >= WIDTH ? "portrait" : "landscape",
+  });
+  const end = drawBill(doc, delivery, logo);
+
+  doc.setFillColor(...RED);
+  doc.rect(0, end + 0.5, WIDTH, 1.5, "F");
+
+  const customer = delivery.customer && typeof delivery.customer === "object" ? delivery.customer : {};
   const safeName = String(customer.name || "customer").replace(/[^\w-]+/g, "_").slice(0, 30);
   const fileName = `Bill_${delivery.invoiceNumber || delivery._id}_${safeName}.pdf`;
 
