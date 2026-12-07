@@ -55,6 +55,14 @@ export const getOrderItemsLabel = (order) => {
   const detail = Number(first.kg || 0) > 0 ? ` · ${first.kg} kg` : "";
 
   return items.length > 1
-    ? `${first.name || "Item"} +${items.length - 1} more`
-    : `${first.name || "Item"}${detail}`;
+    ? `${getItemName(first)} +${items.length - 1} more`
+    : `${getItemName(first)}${detail}`;
+};
+
+// Every purchase is chicken. Older multi-purchase orders saved plain amounts as
+// "Purchase 2", "Purchase 3"...; show those as "Chicken" too.
+export const getItemName = (item) => {
+  const name = String(item?.name || "").trim();
+
+  return !name || /^purchase\s*\d*$/i.test(name) ? "Chicken" : name;
 };

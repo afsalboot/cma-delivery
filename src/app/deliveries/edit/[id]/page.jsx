@@ -86,7 +86,7 @@ const toItems = (lines) => {
     return [];
   }
 
-  return lines.map((line, index) =>
+  return lines.map((line) =>
     line.mode === "chicken"
       ? {
           name: "Chicken",
@@ -97,7 +97,7 @@ const toItems = (lines) => {
           deliveryCharge: line.delivery ? DELIVERY_CHARGE : 0,
           amount: getLineSubtotal(line),
         }
-      : { name: `Purchase ${index + 1}`, amount: Number(line.amount) },
+      : { name: "Chicken", amount: Number(line.amount) },
   );
 };
 
@@ -114,10 +114,10 @@ function PurchaseLine({ line, index, count, onChange, onRemove }) {
     <div className={count > 1 ? "animate-rise space-y-3 rounded-xl border border-line p-3" : "space-y-4"}>
       {count > 1 && (
         <div className="flex items-center justify-between gap-2">
-          <p className="font-semibold text-ink">Purchase {index + 1}</p>
+          <p className="font-semibold text-ink">Chicken {index + 1}</p>
           <div className="flex items-center gap-1">
             <span className="tabular font-bold text-ink">{formatCurrency(getLineSubtotal(line))}</span>
-            <IconButton icon={FiTrash2} label={`Remove purchase ${index + 1}`} variant="ghost" size="sm" onClick={onRemove} />
+            <IconButton icon={FiTrash2} label={`Remove chicken ${index + 1}`} variant="ghost" size="sm" onClick={onRemove} />
           </div>
         </div>
       )}
@@ -323,7 +323,7 @@ function EditOrderForm({ delivery }) {
               <div className="divide-y divide-line rounded-xl bg-surface-2 px-4 py-1 text-[15px]">
                 {lines.length > 1 &&
                   lines.map((line, index) => (
-                    <Row key={line.id} label={`Purchase ${index + 1}`} value={formatCurrency(getLineSubtotal(line))} />
+                    <Row key={line.id} label={`Chicken ${index + 1}`} value={formatCurrency(getLineSubtotal(line))} />
                   ))}
                 {bill.rounding !== 0 && <Row label="Rounded" value={formatCurrency(bill.rounding)} tone="brand" />}
                 <Row label="Bill" value={formatCurrency(total)} strong />

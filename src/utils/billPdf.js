@@ -1,3 +1,4 @@
+import { getItemName } from "./orderStatus";
 import { formatPaymentMethod } from "./paymentLabels";
 
 // Customer bill as a compact PDF: fixed width, page height fits the content
@@ -167,19 +168,22 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
   color(MUTED);
   font("normal", 7.5);
   text(SHOP.address, shopX, y + 8.5);
-  // Phone icon centred over the GPay mark so both numbers line up.
-  const numberX = gpay ? shopX + GPAY_MARK.w + 2 : shopX + 4.2;
-  phoneIcon(doc, gpay ? shopX + (GPAY_MARK.w - 2.7) / 2 : shopX, y + 10.2);
-  text(SHOP.phone, numberX, y + 12.3);
-  if (gpay) {
-    doc.addImage(gpay, "PNG", shopX, y + 13.8, GPAY_MARK.w, GPAY_MARK.h, "gpay", "FAST");
-    text(SHOP.gpay, numberX, y + 16.1);
-  } else {
-    walletIcon(doc, shopX, y + 14);
-    text(`GPay  ${SHOP.gpay}`, shopX + 4.2, y + 16.1);
-  }
 
-  y += 20;
+  // Contact column on the right: numbers right-aligned, icons in one column
+  // (phone icon centred over the GPay mark).
+  const iconW = gpay ? GPAY_MARK.w : 2.8;
+  const numberW = Math.max(doc.getTextWidth(SHOP.phone), doc.getTextWidth(SHOP.gpay));
+  const iconX = right - numberW - 1.6 - iconW;
+  phoneIcon(doc, iconX + (iconW - 2.7) / 2, y + 2.4);
+  text(SHOP.phone, right, y + 4.5, { align: "right" });
+  if (gpay) {
+    doc.addImage(gpay, "PNG", iconX, y + 6.6, GPAY_MARK.w, GPAY_MARK.h, "gpay", "FAST");
+  } else {
+    walletIcon(doc, iconX, y + 6.8);
+  }
+  text(SHOP.gpay, right, y + 8.9, { align: "right" });
+
+  y += logoSize + 4;
   rule(y);
 
   // Bill no / date + status
@@ -230,7 +234,7 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
     const details = itemDetails(item);
     color(INK);
     font("bold", 9);
-    text(item.name || "Item", M + 2, y + 4.5);
+    text(getItemName(item), M + 2, y + 4.5);
     text(money(item.amount), right - 2, y + 4.5, { align: "right" });
 
     if (details) {

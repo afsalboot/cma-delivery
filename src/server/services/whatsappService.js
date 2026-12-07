@@ -1,4 +1,5 @@
 import { deliveries } from "../db";
+import { getItemName } from "../../utils/orderStatus";
 import {
   formatPaymentMethod,
   formatPaymentStatus,
@@ -28,7 +29,7 @@ const formatItem = (item, index) => {
 
   const detailText = details.length > 0 ? ` (${details.join(", ")})` : "";
 
-  return `${index + 1}. ${item.name || "Item"}${detailText} - ${formatMoney(
+  return `${index + 1}. ${getItemName(item)}${detailText} - ${formatMoney(
     item.amount,
   )}`;
 };

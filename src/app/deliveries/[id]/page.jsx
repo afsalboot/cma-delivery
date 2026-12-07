@@ -22,7 +22,7 @@ import { usePayment } from "@/context/PaymentContext";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency, formatDateTime } from "@/utils/format";
-import { getDueAmount, getOrderStatus } from "@/utils/orderStatus";
+import { getDueAmount, getItemName, getOrderStatus } from "@/utils/orderStatus";
 import { sendBillOnWhatsapp, shareBillPdf } from "@/utils/shareBill";
 
 import PaymentModal from "../../components/payments/PaymentModal";
@@ -228,7 +228,7 @@ export default function DeliveryDetailPage() {
             {delivery.items.map((item, index) => (
               <li key={`${item.name}-${index}`} className="flex items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-ink">{item.name || "Item"}</p>
+                  <p className="font-semibold text-ink">{getItemName(item)}</p>
                   <p className="text-sm text-muted">
                     {[
                       Number(item.kg) > 0 && `${item.kg} kg`,
