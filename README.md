@@ -17,7 +17,7 @@ The APK is written to:
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-For a signed Play Store bundle, copy
+For a signed release APK, copy
 `android/keystore.properties.example` to `android/keystore.properties` and
 replace the placeholder alias and passwords. The keystore properties file and
 all `.jks` files are ignored by Git.
@@ -26,10 +26,10 @@ all `.jks` files are ignored by Git.
 npm run android:release
 ```
 
-The signed bundle is written to:
+The signed APK is copied to:
 
 ```text
-android/app/build/outputs/bundle/release/app-release.aab
+release-app.apk
 ```
 
 ## Getting Started

@@ -1,6 +1,4 @@
-import Delivery from "../models/Delivery";
-import Customer from "../models/Customer";
-import Transaction from "../models/Transaction";
+import { customers, deliveries, transactions } from "../db";
 import {
   consumeCustomerCreditBalance,
   recalculateCustomerBalances,
@@ -23,14 +21,27 @@ const syncDeliveryPaymentState = (delivery) => {
 
   if (paidAmount <= 0) {
     delivery.paymentStatus = "PENDING";
-    delivery.isDelivered = false;
   } else if (paidAmount < totalAmount) {
     delivery.paymentStatus = "PARTIAL";
-    delivery.isDelivered = false;
   } else {
     delivery.paymentStatus = "PAID";
-    delivery.isDelivered = true;
   }
+};
+
+const loadDeliveryAndCustomer = async (deliveryId, customerId = null) => {
+  const delivery = await deliveries.findById(deliveryId);
+
+  if (!delivery) {
+    throw new Error("Delivery not found");
+  }
+
+  const customer = await customers.findById(customerId || delivery.customer);
+
+  if (!customer) {
+    throw new Error("Customer not found");
+  }
+
+  return { delivery, customer };
 };
 
 export const receivePaymentService = async ({
@@ -42,17 +53,7 @@ export const receivePaymentService = async ({
   changeGiven = 0,
   roundedTotalAmount = null,
 }) => {
-  const delivery = await Delivery.findById(deliveryId);
-
-  if (!delivery) {
-    throw new Error("Delivery not found");
-  }
-
-  const customer = await Customer.findById(delivery.customer);
-
-  if (!customer) {
-    throw new Error("Customer not found");
-  }
+  const { delivery, customer } = await loadDeliveryAndCustomer(deliveryId);
 
   applyRoundedTotal(delivery, roundedTotalAmount);
 
@@ -70,35 +71,35 @@ export const receivePaymentService = async ({
     method === "MIXED" && (splitCashAmount > 0 || splitGpayAmount > 0);
 
   if (hasSplitPayment) {
-    const splitTransactions = [
-      splitCashAmount > 0
-        ? {
-            delivery: delivery._id,
-            customer: customer._id,
-            amount: splitCashAmount,
-            method: "CASH",
-            type: "PAYMENT",
-            notes: paymentNotes || "Split payment: cash",
-          }
-        : null,
-      splitGpayAmount > 0
-        ? {
-            delivery: delivery._id,
-            customer: customer._id,
-            amount: splitGpayAmount,
-            method: "GPAY",
-            type: "PAYMENT",
-            notes: paymentNotes || "Split payment: GPay",
-          }
-        : null,
-    ].filter(Boolean);
-
-    await Transaction.create(splitTransactions);
+    await transactions.create(
+      [
+        splitCashAmount > 0
+          ? {
+              delivery: delivery._id,
+              customer: customer._id,
+              amount: splitCashAmount,
+              method: "CASH",
+              type: "PAYMENT",
+              notes: paymentNotes || "Split payment: cash",
+            }
+          : null,
+        splitGpayAmount > 0
+          ? {
+              delivery: delivery._id,
+              customer: customer._id,
+              amount: splitGpayAmount,
+              method: "GPAY",
+              type: "PAYMENT",
+              notes: paymentNotes || "Split payment: GPay",
+            }
+          : null,
+      ].filter(Boolean),
+    );
   } else {
-    await Transaction.create({
+    await transactions.create({
       delivery: delivery._id,
       customer: customer._id,
-      amount,
+      amount: Number(amount || 0),
       method,
       type: "PAYMENT",
       notes: paymentNotes,
@@ -111,10 +112,10 @@ export const receivePaymentService = async ({
     amount: delivery.creditAmount,
   });
 
-  await delivery.save();
+  const savedDelivery = await deliveries.save(delivery);
   await recalculateCustomerBalances(customer._id);
 
-  return delivery;
+  return savedDelivery;
 };
 
 export const addCustomerCreditService = async ({
@@ -123,17 +124,7 @@ export const addCustomerCreditService = async ({
   method,
   roundedTotalAmount = null,
 }) => {
-  const delivery = await Delivery.findById(deliveryId);
-
-  if (!delivery) {
-    throw new Error("Delivery not found");
-  }
-
-  const customer = await Customer.findById(delivery.customer);
-
-  if (!customer) {
-    throw new Error("Customer not found");
-  }
+  const { delivery, customer } = await loadDeliveryAndCustomer(deliveryId);
 
   applyRoundedTotal(delivery, roundedTotalAmount);
 
@@ -148,25 +139,25 @@ export const addCustomerCreditService = async ({
   delivery.creditAmount = 0;
   delivery.paymentStatus = "PAID";
   delivery.paymentMethod = method;
-  delivery.isDelivered = true;
 
-  await Transaction.create({
-    delivery: delivery._id,
-    customer: customer._id,
-    amount: paidAmount,
-    method,
-    type: "PAYMENT",
-    notes: `Received INR ${paidAmount}. Created INR ${extra} customer credit.`,
-  });
-
-  await Transaction.create({
-    delivery: delivery._id,
-    customer: customer._id,
-    amount: extra,
-    method: "CREDIT",
-    type: "CUSTOMER_CREDIT",
-    notes: "Customer advance balance created",
-  });
+  await transactions.create([
+    {
+      delivery: delivery._id,
+      customer: customer._id,
+      amount: Number(paidAmount || 0),
+      method,
+      type: "PAYMENT",
+      notes: `Received INR ${paidAmount}. Created INR ${extra} customer credit.`,
+    },
+    {
+      delivery: delivery._id,
+      customer: customer._id,
+      amount: extra,
+      method: "CREDIT",
+      type: "CUSTOMER_CREDIT",
+      notes: "Customer advance balance created",
+    },
+  ]);
 
   await syncShopCreditTransaction({
     delivery,
@@ -174,10 +165,10 @@ export const addCustomerCreditService = async ({
     amount: 0,
   });
 
-  await delivery.save();
+  const savedDelivery = await deliveries.save(delivery);
   await recalculateCustomerBalances(customer._id);
 
-  return delivery;
+  return savedDelivery;
 };
 
 export const customerCreditService = async ({
@@ -186,17 +177,10 @@ export const customerCreditService = async ({
   amount,
   roundedTotalAmount = null,
 }) => {
-  const customer = await Customer.findById(customerId);
-
-  if (!customer) {
-    throw new Error("Customer not found");
-  }
-
-  const delivery = await Delivery.findById(deliveryId);
-
-  if (!delivery) {
-    throw new Error("Delivery not found");
-  }
+  const { delivery, customer } = await loadDeliveryAndCustomer(
+    deliveryId,
+    customerId,
+  );
 
   const currentCustomer = await recalculateCustomerBalances(customer._id);
   const availableCredit = Number(
@@ -216,10 +200,10 @@ export const customerCreditService = async ({
 
   syncDeliveryPaymentState(delivery);
 
-  await Transaction.create({
+  await transactions.create({
     delivery: delivery._id,
     customer: customer._id,
-    amount,
+    amount: Number(amount || 0),
     method: "CREDIT",
     type: "CUSTOMER_CREDIT",
     notes: "Customer credit used",
@@ -231,12 +215,12 @@ export const customerCreditService = async ({
     amount: delivery.creditAmount,
   });
 
-  await delivery.save();
+  const savedDelivery = await deliveries.save(delivery);
   const updatedCustomer = await recalculateCustomerBalances(customer._id);
 
   return {
     customer: updatedCustomer || customer,
-    delivery,
+    delivery: savedDelivery,
   };
 };
 
@@ -245,17 +229,10 @@ export const settleCustomerCreditService = async ({
   deliveryId,
   amount,
 }) => {
-  const customer = await Customer.findById(customerId);
-
-  if (!customer) {
-    throw new Error("Customer not found");
-  }
-
-  const delivery = await Delivery.findById(deliveryId);
-
-  if (!delivery) {
-    throw new Error("Delivery not found");
-  }
+  const { delivery, customer } = await loadDeliveryAndCustomer(
+    deliveryId,
+    customerId,
+  );
 
   const currentCustomer = await recalculateCustomerBalances(customer._id);
   const deliveryCustomerCredit = Number(delivery.customerCredit || 0);
@@ -286,7 +263,7 @@ export const settleCustomerCreditService = async ({
 
   delivery.customerCredit = Math.max(0, deliveryCustomerCredit - settleAmount);
 
-  await Transaction.create({
+  await transactions.create({
     delivery: delivery._id,
     customer: customer._id,
     amount: settleAmount,
@@ -295,28 +272,21 @@ export const settleCustomerCreditService = async ({
     notes: "Customer credit settled and closed",
   });
 
-  await delivery.save();
+  const savedDelivery = await deliveries.save(delivery);
   const updatedCustomer = await recalculateCustomerBalances(customer._id);
 
   return {
     customer: updatedCustomer || customer,
-    delivery,
+    delivery: savedDelivery,
     settledAmount: settleAmount,
   };
 };
 
-export const markCreditService = async (deliveryId, roundedTotalAmount = null) => {
-  const delivery = await Delivery.findById(deliveryId);
-
-  if (!delivery) {
-    throw new Error("Delivery not found");
-  }
-
-  const customer = await Customer.findById(delivery.customer);
-
-  if (!customer) {
-    throw new Error("Customer not found");
-  }
+export const markCreditService = async (
+  deliveryId,
+  roundedTotalAmount = null,
+) => {
+  const { delivery, customer } = await loadDeliveryAndCustomer(deliveryId);
 
   applyRoundedTotal(delivery, roundedTotalAmount);
 
@@ -324,7 +294,6 @@ export const markCreditService = async (deliveryId, roundedTotalAmount = null) =
   delivery.creditAmount = delivery.totalAmount;
   delivery.paymentMethod = "SHOP_CREDIT";
   delivery.paymentStatus = "PENDING";
-  delivery.isDelivered = false;
 
   await syncShopCreditTransaction({
     delivery,
@@ -332,8 +301,8 @@ export const markCreditService = async (deliveryId, roundedTotalAmount = null) =
     amount: delivery.creditAmount,
   });
 
-  await delivery.save();
+  const savedDelivery = await deliveries.save(delivery);
   await recalculateCustomerBalances(customer._id);
 
-  return delivery;
+  return savedDelivery;
 };

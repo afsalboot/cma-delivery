@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import {
   getMonthlyRevenueChartService,
@@ -7,8 +6,6 @@ import {
 
 export const GET = async () => {
   try {
-    await connectDB();
-
     const chart =
       await getMonthlyRevenueChartService();
 

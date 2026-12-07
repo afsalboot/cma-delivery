@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import {
   createDeliveryService,
@@ -8,8 +7,6 @@ import {
 
 export const GET = async () => {
   try {
-    await connectDB();
-
     const deliveries =
       await getDeliveriesService();
 
@@ -32,8 +29,6 @@ export const POST = async (
   request
 ) => {
   try {
-    await connectDB();
-
     const body =
       await request.json();
 

@@ -1,4 +1,4 @@
-import Transaction from "../models/Transaction";
+import { transactions } from "../db";
 
 export const syncShopCreditTransaction = async ({
   delivery,
@@ -6,23 +6,24 @@ export const syncShopCreditTransaction = async ({
   amount,
 }) => {
   const creditAmount = Math.max(0, Number(amount || 0));
-  const query = {
-    delivery: delivery._id,
-    customer: customer._id,
-    type: "CREDIT",
-  };
+  const filter = (query) =>
+    query
+      .eq("delivery_id", delivery._id)
+      .eq("customer_id", customer._id)
+      .eq("type", "CREDIT");
 
   if (creditAmount <= 0) {
-    await Transaction.deleteMany(query);
+    await transactions.deleteWhere(filter);
     return;
   }
 
-  const existingTransactions = await Transaction.find(query).sort({
-    createdAt: 1,
+  const existingTransactions = await transactions.find({
+    filter,
+    ascending: true,
   });
 
   if (existingTransactions.length === 0) {
-    await Transaction.create({
+    await transactions.create({
       delivery: delivery._id,
       customer: customer._id,
       amount: creditAmount,
@@ -35,17 +36,18 @@ export const syncShopCreditTransaction = async ({
 
   const [primaryTransaction, ...duplicates] = existingTransactions;
 
-  primaryTransaction.amount = creditAmount;
-  primaryTransaction.method = "SHOP_CREDIT";
-  primaryTransaction.notes = "Remaining amount due";
-
-  await primaryTransaction.save();
+  await transactions.update(primaryTransaction._id, {
+    amount: creditAmount,
+    method: "SHOP_CREDIT",
+    notes: "Remaining amount due",
+  });
 
   if (duplicates.length > 0) {
-    await Transaction.deleteMany({
-      _id: {
-        $in: duplicates.map((transaction) => transaction._id),
-      },
-    });
+    await transactions.deleteWhere((query) =>
+      query.in(
+        "id",
+        duplicates.map((transaction) => transaction._id),
+      ),
+    );
   }
 };

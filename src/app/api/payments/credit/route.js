@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import { markCreditService } from "@/server/services/paymentService";
 
 export const POST = async (request) => {
   try {
-    await connectDB();
-
     const { deliveryId, roundedTotalAmount } = await request.json();
 
     if (!deliveryId) {

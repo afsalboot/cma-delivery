@@ -1,11 +1,10 @@
-import Delivery from "../models/Delivery";
+import { deliveries } from "../db";
 
 export const getInvoiceService = async (
   deliveryId
 ) => {
   const delivery =
-    await Delivery.findById(deliveryId)
-      .populate("customer");
+    await deliveries.findById(deliveryId, { withCustomer: true });
 
   if (!delivery) {
     throw new Error(

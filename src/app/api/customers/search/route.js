@@ -1,32 +1,21 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
-import Customer from "@/server/models/Customer";
+import { db, unwrap } from "@/server/lib/supabase";
+import { ilikeAny, toCustomer } from "@/server/db";
 
 export async function GET(request) {
   try {
-    await connectDB();
-
     const search =
       request.nextUrl.searchParams.get("q") || "";
 
-    const customers = await Customer.find({
-      $or: [
-        {
-          name: {
-            $regex: search,
-            $options: "i",
-          },
-        },
-        {
-          phone: {
-            $regex: search,
-            $options: "i",
-          },
-        },
-      ],
-    })
-      .limit(10)
-      .sort({ createdAt: -1 });
+    let query = db().from("customers").select("*");
+
+    if (search) {
+      query = query.or(ilikeAny(["name", "phone"], search));
+    }
+
+    const customers = unwrap(
+      await query.order("created_at", { ascending: false }).limit(10),
+    ).map(toCustomer);
 
     return NextResponse.json({
       success: true,

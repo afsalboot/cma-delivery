@@ -5,17 +5,33 @@ param(
 
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
+$portableJdkRoot = Join-Path $projectRoot ".jdk"
+$portableJdk = $null
+if (Test-Path -LiteralPath $portableJdkRoot) {
+    $portableJdk = Get-ChildItem -LiteralPath $portableJdkRoot -Directory -Filter "jdk-21*" |
+        Sort-Object Name -Descending |
+        Select-Object -First 1
+}
 $androidStudioJdk = "C:\Program Files\Android\Android Studio\jbr"
 
-if (Test-Path -LiteralPath $androidStudioJdk) {
+if ($portableJdk) {
+    $env:JAVA_HOME = $portableJdk.FullName
+    $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+}
+elseif (Test-Path -LiteralPath $androidStudioJdk) {
     $env:JAVA_HOME = $androidStudioJdk
     $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 }
 
-if (-not $env:ANDROID_HOME) {
+$portableSdk = Join-Path $projectRoot ".android-sdk"
+if (Test-Path -LiteralPath $portableSdk) {
+    $env:ANDROID_HOME = $portableSdk
+}
+elseif (-not $env:ANDROID_HOME) {
     $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA "Android\Sdk"
 }
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$env:GRADLE_USER_HOME = Join-Path $projectRoot ".gradle-home"
 
 Push-Location $projectRoot
 try {
@@ -26,7 +42,7 @@ try {
 
     Push-Location (Join-Path $projectRoot "android")
     try {
-        $task = if ($Mode -eq "release") { "bundleRelease" } else { "assembleDebug" }
+        $task = if ($Mode -eq "release") { "assembleRelease" } else { "assembleDebug" }
         & .\gradlew.bat $task --no-daemon --max-workers=2
         if ($LASTEXITCODE -ne 0) {
             throw "Android build failed with exit code $LASTEXITCODE."
@@ -34,6 +50,18 @@ try {
     }
     finally {
         Pop-Location
+    }
+
+    if ($Mode -eq "release") {
+        $releaseApk = Join-Path $projectRoot "android\app\build\outputs\apk\release\app-release.apk"
+        $targetApk = Join-Path $projectRoot "release-app.apk"
+
+        if (-not (Test-Path -LiteralPath $releaseApk)) {
+            throw "Release APK was not found at $releaseApk."
+        }
+
+        Copy-Item -LiteralPath $releaseApk -Destination $targetApk -Force
+        Write-Host "Release APK copied to $targetApk"
     }
 }
 finally {

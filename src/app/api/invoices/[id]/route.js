@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import {
   getInvoiceService,
@@ -11,8 +10,6 @@ export const GET = async (
 ) => {
   try {
     const { id } = await context.params;
-
-    await connectDB();
 
     const invoice =
       await getInvoiceService(

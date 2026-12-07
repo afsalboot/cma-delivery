@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import { takeDeliveryBoyPayoutService } from "@/server/services/reportService";
 
 export const POST = async (request) => {
   try {
-    await connectDB();
-
     const body = await request.json().catch(() => ({}));
     const result = await takeDeliveryBoyPayoutService({
       period: body.period,

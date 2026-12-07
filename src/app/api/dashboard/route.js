@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import {
   getDashboardStatsService,
@@ -10,8 +9,6 @@ import {
 
 export const GET = async () => {
   try {
-    await connectDB();
-
     const [stats, todayPending, todayCredit, customerCredits] =
       await Promise.all([
         getDashboardStatsService(),

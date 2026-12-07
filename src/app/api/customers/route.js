@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import {
   createCustomerService,
@@ -9,8 +8,6 @@ import {
 
 export const GET = async () => {
   try {
-    await connectDB();
-
     const customers = await getCustomersService();
 
     return NextResponse.json(customers);
@@ -21,8 +18,6 @@ export const GET = async () => {
 
 export const POST = async (request) => {
   try {
-    await connectDB();
-
     const body = await request.json();
 
     const customer = await createCustomerService(body);
@@ -35,8 +30,6 @@ export const POST = async (request) => {
 
 export const PATCH = async () => {
   try {
-    await connectDB();
-
     const result = await mergeDuplicateCustomersService();
 
     return NextResponse.json({

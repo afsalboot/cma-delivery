@@ -1,27 +1,39 @@
-import Transaction from "../models/Transaction";
-import Delivery from "../models/Delivery";
+import { deliveries, transactions as transactionsRepo } from "../db";
 
 const normalizeText = (value) => String(value || "").trim().toLowerCase();
 
 const getDateRange = ({ fromDate, toDate }) => {
-  const createdAt = {};
+  const range = {};
 
   if (fromDate) {
-    createdAt.$gte = new Date(`${fromDate}T00:00:00`);
+    range.gte = new Date(`${fromDate}T00:00:00`).toISOString();
   }
 
   if (toDate) {
-    createdAt.$lte = new Date(`${toDate}T23:59:59`);
+    range.lte = new Date(`${toDate}T23:59:59`).toISOString();
   }
 
-  return Object.keys(createdAt).length > 0 ? createdAt : null;
+  return Object.keys(range).length > 0 ? range : null;
+};
+
+const applyDateRange = (query, column, range) => {
+  let filtered = query;
+
+  if (range?.gte) {
+    filtered = filtered.gte(column, range.gte);
+  }
+
+  if (range?.lte) {
+    filtered = filtered.lte(column, range.lte);
+  }
+
+  return filtered;
 };
 
 const getDeliveryKey = (transaction) =>
   String(transaction.delivery?._id || transaction.delivery || "");
 
-const serializeTransaction = (transaction) =>
-  typeof transaction.toObject === "function" ? transaction.toObject() : transaction;
+const serializeTransaction = (transaction) => transaction;
 
 const mergeCustomerCreditTransactions = (transactions) => {
   const paymentDeliveryKeys = new Set(
@@ -86,34 +98,31 @@ export const getAccountsService = async ({
   page = 1,
   limit = 0,
 } = {}) => {
-  const query = {};
   const dateRange = getDateRange({
     fromDate,
     toDate,
   });
 
-  if (type) {
-    query.type = type;
-  }
+  let transactions = await transactionsRepo.find({
+    withRefs: true,
+    filter: (query) => {
+      let filtered = query;
 
-  if (method) {
-    query.method = method;
-  }
+      if (type) {
+        filtered = filtered.eq("type", type);
+      }
 
-  if (customerId) {
-    query.customer = customerId;
-  }
+      if (method) {
+        filtered = filtered.eq("method", method);
+      }
 
-  if (dateRange) {
-    query.createdAt = dateRange;
-  }
+      if (customerId) {
+        filtered = filtered.eq("customer_id", customerId);
+      }
 
-  let transactions = await Transaction.find(query)
-    .populate("customer")
-    .populate("delivery")
-    .sort({
-      createdAt: -1,
-    });
+      return applyDateRange(filtered, "created_at", dateRange);
+    },
+  });
 
   transactions = transactions.filter((transaction) => {
     if (transaction.type !== "CREDIT") {
@@ -128,37 +137,30 @@ export const getAccountsService = async ({
     (!method || method === "SHOP_CREDIT" || method === "CREDIT");
 
   if (shouldIncludeOpenCredits) {
-    const creditTransactionDeliveryIds = transactions
-      .filter((transaction) => transaction.type === "CREDIT")
-      .map((transaction) => transaction.delivery?._id || transaction.delivery)
-      .filter(Boolean);
-    const openCreditQuery = {
-      ...(customerId
-        ? {
-            customer: customerId,
-          }
-        : {}),
-      creditAmount: {
-        $gt: 0,
-      },
-      ...(creditTransactionDeliveryIds.length > 0
-        ? {
-            _id: {
-              $nin: creditTransactionDeliveryIds,
-            },
-          }
-        : {}),
-    };
+    const creditTransactionDeliveryIds = new Set(
+      transactions
+        .filter((transaction) => transaction.type === "CREDIT")
+        .map(getDeliveryKey)
+        .filter(Boolean),
+    );
 
-    if (dateRange) {
-      openCreditQuery.updatedAt = dateRange;
-    }
+    const openCreditDeliveries = (
+      await deliveries.find({
+        withCustomer: true,
+        orderBy: "updated_at",
+        filter: (query) => {
+          let filtered = query.gt("credit_amount", 0);
 
-    const openCreditDeliveries = await Delivery.find(openCreditQuery)
-      .populate("customer")
-      .sort({
-        updatedAt: -1,
-      });
+          if (customerId) {
+            filtered = filtered.eq("customer_id", customerId);
+          }
+
+          return applyDateRange(filtered, "updated_at", dateRange);
+        },
+      })
+    ).filter(
+      (delivery) => !creditTransactionDeliveryIds.has(String(delivery._id)),
+    );
 
     transactions = [
       ...transactions,

@@ -1,73 +1,16 @@
-import Delivery from "../models/Delivery";
+import { deliveries } from "../db";
 
 const DELIVERY_BOY_PAYOUT_PER_ORDER = 10;
 
-const getDeliveryBoyPayoutSummary = async () => {
-  const payoutSummary = await Delivery.aggregate([
-    {
-      $group: {
-        _id: null,
-        totalOrders: {
-          $sum: 1,
-        },
-        paidOrders: {
-          $sum: {
-            $cond: ["$deliveryBoyPayoutPaid", 1, 0],
-          },
-        },
-        pendingOrders: {
-          $sum: {
-            $cond: ["$deliveryBoyPayoutPaid", 0, 1],
-          },
-        },
-        paidPayout: {
-          $sum: {
-            $cond: [
-              "$deliveryBoyPayoutPaid",
-              {
-                $ifNull: [
-                  "$deliveryBoyPayoutAmount",
-                  DELIVERY_BOY_PAYOUT_PER_ORDER,
-                ],
-              },
-              0,
-            ],
-          },
-        },
-        pendingPayout: {
-          $sum: {
-            $cond: [
-              "$deliveryBoyPayoutPaid",
-              0,
-              {
-                $ifNull: [
-                  "$deliveryBoyPayoutAmount",
-                  DELIVERY_BOY_PAYOUT_PER_ORDER,
-                ],
-              },
-            ],
-          },
-        },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        totalOrders: 1,
-        paidOrders: 1,
-        pendingOrders: 1,
-        payoutPerOrder: {
-          $literal: DELIVERY_BOY_PAYOUT_PER_ORDER,
-        },
-        totalPayout: "$pendingPayout",
-        paidPayout: 1,
-        pendingPayout: 1,
-      },
-    },
-  ]);
+const REPORT_COLUMNS =
+  "id, created_at, total_amount, paid_amount, credit_amount, payment_method, delivery_boy_payout_amount, delivery_boy_payout_paid";
 
-  return payoutSummary[0] || {
-    totalOrders: 0,
+const sumBy = (items, key) =>
+  items.reduce((acc, item) => acc + Number(item[key] || 0), 0);
+
+const getDeliveryBoyPayoutSummary = (allDeliveries) => {
+  const summary = {
+    totalOrders: allDeliveries.length,
     paidOrders: 0,
     pendingOrders: 0,
     payoutPerOrder: DELIVERY_BOY_PAYOUT_PER_ORDER,
@@ -75,98 +18,65 @@ const getDeliveryBoyPayoutSummary = async () => {
     paidPayout: 0,
     pendingPayout: 0,
   };
+
+  for (const delivery of allDeliveries) {
+    const payout = Number(
+      delivery.deliveryBoyPayoutAmount ?? DELIVERY_BOY_PAYOUT_PER_ORDER,
+    );
+
+    if (delivery.deliveryBoyPayoutPaid) {
+      summary.paidOrders += 1;
+      summary.paidPayout += payout;
+    } else {
+      summary.pendingOrders += 1;
+      summary.pendingPayout += payout;
+    }
+  }
+
+  summary.totalPayout = summary.pendingPayout;
+
+  return summary;
 };
 
 const generateReport = async (startDate) => {
-  const matchPeriod = {
-    createdAt: {
-      $gte: startDate,
-    },
-  };
-  const [report, paymentBreakdown, deliveryBoyPayout] = await Promise.all([
-    Delivery.aggregate([
-      {
-        $match: matchPeriod,
-      },
-      {
-        $group: {
-          _id: null,
-          totalOrders: {
-            $sum: 1,
-          },
-          totalRevenue: {
-            $sum: "$totalAmount",
-          },
-          totalCollected: {
-            $sum: "$paidAmount",
-          },
-          totalCredit: {
-            $sum: "$creditAmount",
-          },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          totalOrders: 1,
-          totalRevenue: 1,
-          totalCollected: 1,
-          totalCredit: 1,
-        },
-      },
-    ]),
-    Delivery.aggregate([
-      {
-        $match: matchPeriod,
-      },
-      {
-        $group: {
-          _id: {
-            $ifNull: ["$paymentMethod", "PENDING"],
-          },
-          orders: {
-            $sum: 1,
-          },
-          billed: {
-            $sum: "$totalAmount",
-          },
-          collected: {
-            $sum: "$paidAmount",
-          },
-          credit: {
-            $sum: "$creditAmount",
-          },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          method: "$_id",
-          orders: 1,
-          billed: 1,
-          collected: 1,
-          credit: 1,
-        },
-      },
-      {
-        $sort: {
-          collected: -1,
-          billed: -1,
-        },
-      },
-    ]),
-    getDeliveryBoyPayoutSummary(),
-  ]);
+  const allDeliveries = await deliveries.find({ columns: REPORT_COLUMNS });
+  const periodDeliveries = allDeliveries.filter(
+    (delivery) => new Date(delivery.createdAt) >= startDate,
+  );
+
+  const breakdown = new Map();
+
+  for (const delivery of periodDeliveries) {
+    const method = delivery.paymentMethod ?? "PENDING";
+
+    if (!breakdown.has(method)) {
+      breakdown.set(method, {
+        method,
+        orders: 0,
+        billed: 0,
+        collected: 0,
+        credit: 0,
+      });
+    }
+
+    const entry = breakdown.get(method);
+
+    entry.orders += 1;
+    entry.billed += Number(delivery.totalAmount || 0);
+    entry.collected += Number(delivery.paidAmount || 0);
+    entry.credit += Number(delivery.creditAmount || 0);
+  }
 
   return {
-    ...(report[0] || {
-      totalOrders: 0,
-      totalRevenue: 0,
-      totalCollected: 0,
-      totalCredit: 0,
-    }),
-    paymentBreakdown,
-    deliveryBoyPayout,
+    totalOrders: periodDeliveries.length,
+    totalRevenue: sumBy(periodDeliveries, "totalAmount"),
+    totalCollected: sumBy(periodDeliveries, "paidAmount"),
+    totalCredit: sumBy(periodDeliveries, "creditAmount"),
+    paymentBreakdown: [...breakdown.values()].sort(
+      (first, second) =>
+        second.collected - first.collected || second.billed - first.billed,
+    ),
+    deliveryBoyPayout: getDeliveryBoyPayoutSummary(allDeliveries),
   };
 };
 
@@ -181,113 +91,52 @@ export const getDailyReportService = async () => {
 export const getMonthlyReportService = async () => {
   const now = new Date();
 
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-
-  return generateReport(start);
+  return generateReport(new Date(now.getFullYear(), now.getMonth(), 1));
 };
 
 export const takeDeliveryBoyPayoutService = async () => {
-  const match = {
-    deliveryBoyPayoutPaid: {
-      $ne: true,
-    },
-  };
-
-  const pendingOrders = await Delivery.countDocuments(match);
-
-  if (pendingOrders <= 0) {
-    return {
-      paidOrders: 0,
-      paidAmount: 0,
-    };
-  }
-
-  await Delivery.updateMany(match, {
-    $set: {
+  const paidOrders = await deliveries.updateWhere(
+    {
       deliveryBoyPayoutAmount: DELIVERY_BOY_PAYOUT_PER_ORDER,
       deliveryBoyPayoutPaid: true,
-      deliveryBoyPayoutPaidAt: new Date(),
+      deliveryBoyPayoutPaidAt: new Date().toISOString(),
     },
-  });
+    (query) => query.eq("delivery_boy_payout_paid", false),
+  );
 
   return {
-    paidOrders: pendingOrders,
-    paidAmount: pendingOrders * DELIVERY_BOY_PAYOUT_PER_ORDER,
+    paidOrders,
+    paidAmount: paidOrders * DELIVERY_BOY_PAYOUT_PER_ORDER,
   };
 };
 
-export const getDailyRevenueChartService = async () => {
-  return await Delivery.aggregate([
-    {
-      $group: {
-        _id: {
-          $dateToString: {
-            format: "%Y-%m-%d",
-            date: "$createdAt",
-          },
-        },
-        revenue: {
-          $sum: "$totalAmount",
-        },
-        collected: {
-          $sum: "$paidAmount",
-        },
-        credit: {
-          $sum: "$creditAmount",
-        },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        date: "$_id",
-        revenue: 1,
-        collected: 1,
-        credit: 1,
-      },
-    },
-    {
-      $sort: {
-        date: 1,
-      },
-    },
-  ]);
+// Groups by UTC date prefix, matching Mongo's $dateToString default.
+const getRevenueChart = async (keyLength, keyName) => {
+  const allDeliveries = await deliveries.find({
+    columns: "id, created_at, total_amount, paid_amount, credit_amount",
+    ascending: true,
+  });
+  const groups = new Map();
+
+  for (const delivery of allDeliveries) {
+    const key = delivery.createdAt.slice(0, keyLength);
+
+    if (!groups.has(key)) {
+      groups.set(key, { [keyName]: key, revenue: 0, collected: 0, credit: 0 });
+    }
+
+    const entry = groups.get(key);
+
+    entry.revenue += Number(delivery.totalAmount || 0);
+    entry.collected += Number(delivery.paidAmount || 0);
+    entry.credit += Number(delivery.creditAmount || 0);
+  }
+
+  return [...groups.values()].sort((first, second) =>
+    first[keyName].localeCompare(second[keyName]),
+  );
 };
 
-export const getMonthlyRevenueChartService = async () => {
-  return await Delivery.aggregate([
-    {
-      $group: {
-        _id: {
-          $dateToString: {
-            format: "%Y-%m",
-            date: "$createdAt",
-          },
-        },
-        revenue: {
-          $sum: "$totalAmount",
-        },
-        collected: {
-          $sum: "$paidAmount",
-        },
-        credit: {
-          $sum: "$creditAmount",
-        },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        month: "$_id",
-        revenue: 1,
-        collected: 1,
-        credit: 1,
-      },
-    },
-    {
-      $sort: {
-        month: 1,
-      },
-    },
-  ]);
-};
+export const getDailyRevenueChartService = () => getRevenueChart(10, "date");
+
+export const getMonthlyRevenueChartService = () => getRevenueChart(7, "month");

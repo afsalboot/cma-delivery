@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import { getDailyReportService } from "@/server/services/reportService";
 
 export const GET = async () => {
   try {
-    await connectDB();
-
     const report = await getDailyReportService();
 
     return NextResponse.json({

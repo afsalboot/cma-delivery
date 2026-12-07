@@ -1,94 +1,62 @@
-import Delivery from "../models/Delivery";
+import { deliveries } from "../db";
+
+const startOfToday = () => {
+  const startOfDay = new Date();
+
+  startOfDay.setHours(0, 0, 0, 0);
+
+  return startOfDay.toISOString();
+};
 
 export const getDashboardStatsService = async () => {
-  const deliveries = await Delivery.find();
+  const allDeliveries = await deliveries.find({
+    columns: "id, total_amount, paid_amount, credit_amount, payment_method",
+  });
 
-  const totalDeliveries = deliveries.length;
-
-  const totalAmount = deliveries.reduce(
-    (acc, item) => acc + item.totalAmount,
-    0,
-  );
-
-  const totalCollected = deliveries.reduce(
-    (acc, item) => acc + item.paidAmount,
-    0,
-  );
-
-  const totalCredit = deliveries.reduce(
-    (acc, item) => acc + item.creditAmount,
-    0,
-  );
-
-  const cashCollection = deliveries
-    .filter((item) => item.paymentMethod === "CASH")
-    .reduce((acc, item) => acc + item.paidAmount, 0);
-
-  const gpayCollection = deliveries
-    .filter((item) => item.paymentMethod === "GPAY")
-    .reduce((acc, item) => acc + item.paidAmount, 0);
+  const sum = (items, key) =>
+    items.reduce((acc, item) => acc + Number(item[key] || 0), 0);
 
   return {
-    totalDeliveries,
-    totalAmount,
-    totalCollected,
-    totalCredit,
-    cashCollection,
-    gpayCollection,
+    totalDeliveries: allDeliveries.length,
+    totalAmount: sum(allDeliveries, "totalAmount"),
+    totalCollected: sum(allDeliveries, "paidAmount"),
+    totalCredit: sum(allDeliveries, "creditAmount"),
+    cashCollection: sum(
+      allDeliveries.filter((item) => item.paymentMethod === "CASH"),
+      "paidAmount",
+    ),
+    gpayCollection: sum(
+      allDeliveries.filter((item) => item.paymentMethod === "GPAY"),
+      "paidAmount",
+    ),
   };
 };
 
+export const getTodayPendingOrdersService = async () => {
+  return await deliveries.find({
+    withCustomer: true,
+    filter: (query) =>
+      query
+        .gte("created_at", startOfToday())
+        .eq("payment_status", "PENDING")
+        // Mongo's $ne also matched documents with no payment method.
+        .or("payment_method.is.null,payment_method.neq.SHOP_CREDIT"),
+  });
+};
 
-export const getTodayPendingOrdersService =
-  async () => {
-    const startOfDay = new Date();
+export const getTodayCreditOrdersService = async () => {
+  return await deliveries.find({
+    withCustomer: true,
+    filter: (query) =>
+      query
+        .gte("created_at", startOfToday())
+        .eq("payment_method", "SHOP_CREDIT"),
+  });
+};
 
-    startOfDay.setHours(0, 0, 0, 0);
-
-    return await Delivery.find({
-      createdAt: {
-        $gte: startOfDay,
-      },
-      paymentStatus: "PENDING",
-      paymentMethod: {
-        $ne: "SHOP_CREDIT",
-      },
-    })
-      .populate("customer")
-      .sort({
-        createdAt: -1,
-      });
-  };
-
-
-  export const getTodayCreditOrdersService =
-  async () => {
-    const startOfDay = new Date();
-
-    startOfDay.setHours(0, 0, 0, 0);
-
-    return await Delivery.find({
-      createdAt: {
-        $gte: startOfDay,
-      },
-      paymentMethod: "SHOP_CREDIT",
-    })
-      .populate("customer")
-      .sort({
-        createdAt: -1,
-      });
-  };
-
-
-  export const getCustomerCreditOrdersService =
-  async () => {
-    return await Delivery.find({
-      customerCredit: {
-        $gt: 0,
-      },
-    })
-      .populate("customer")
-      .sort({
-        createdAt: -1,
-      });
-  };
+export const getCustomerCreditOrdersService = async () => {
+  return await deliveries.find({
+    withCustomer: true,
+    filter: (query) => query.gt("customer_credit", 0),
+  });
+};

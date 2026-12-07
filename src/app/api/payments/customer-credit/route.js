@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import {
   addCustomerCreditService,
@@ -9,8 +8,6 @@ export const POST = async (
   request
 ) => {
   try {
-    await connectDB();
-
     const {
       deliveryId,
       paidAmount,

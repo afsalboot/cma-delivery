@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import {
   getCustomerByIdService,
@@ -10,8 +9,6 @@ import {
 export const GET = async (_, context) => {
   try {
     const { id } = await context.params;
-
-    await connectDB();
 
     const customer = await getCustomerByIdService(id);
 
@@ -24,8 +21,6 @@ export const GET = async (_, context) => {
 export const PUT = async (request, context) => {
   try {
     const { id } = await context.params;
-
-    await connectDB();
 
     const body = await request.json();
 
@@ -40,8 +35,6 @@ export const PUT = async (request, context) => {
 export const DELETE = async (_, context) => {
   try {
     const { id } = await context.params;
-
-    await connectDB();
 
     await deleteCustomerService(id);
 

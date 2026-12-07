@@ -24,6 +24,10 @@
 /android/keystore.properties
 *.jks
 *.keystore
+/release-app.apk
+/.android-sdk/
+/.jdk/
+/.gradle-home/
 
 # misc
 .DS_Store
@@ -44,3 +48,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local database backups (contain customer data)
+/backups/

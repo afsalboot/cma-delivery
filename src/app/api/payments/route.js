@@ -1,27 +1,20 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import {
   receivePaymentService,
   customerCreditService,
 } from "@/server/services/paymentService";
 
-import Delivery from "@/server/models/Delivery";
+import { deliveries } from "@/server/db";
 
 export const POST = async (request) => {
   try {
-    await connectDB();
-
     const body = await request.json();
-
-    console.log("PAYMENT BODY:", body);
 
     let payment;
 
     if (body.method === "CUSTOMER_CREDIT") {
-      const delivery = await Delivery.findById(
-        body.deliveryId
-      );
+      const delivery = await deliveries.findById(body.deliveryId);
 
       if (!delivery) {
         throw new Error("Delivery not found");

@@ -1,4 +1,4 @@
-import Delivery from "../models/Delivery";
+import { deliveries } from "../db";
 import {
   formatPaymentMethod,
   formatPaymentStatus,
@@ -52,7 +52,7 @@ const getStatusLine = (delivery, balanceDue) => {
 };
 
 export const generateWhatsappMessage = async (deliveryId) => {
-  const delivery = await Delivery.findById(deliveryId).populate("customer");
+  const delivery = await deliveries.findById(deliveryId, { withCustomer: true });
 
   if (!delivery) {
     throw new Error("Delivery not found");

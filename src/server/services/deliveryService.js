@@ -1,9 +1,8 @@
-import Delivery from "../models/Delivery";
-import Customer from "../models/Customer";
-import Transaction from "../models/Transaction";
+import { customers, deliveries, ilikeAny, transactions } from "../db";
 import generateInvoiceNumber from "../utils/generateInvoice";
 import { recalculateCustomerBalances } from "./customerBalanceService";
 import { syncShopCreditTransaction } from "./creditSyncService";
+import { findExistingCustomer } from "./customerService";
 
 const toNumber = (value) => Number(value || 0);
 
@@ -49,16 +48,8 @@ const updatePaymentTransactionMethod = async (delivery, paymentMethod) => {
     return;
   }
 
-  await Transaction.updateMany(
-    {
-      delivery: delivery._id,
-      type: "PAYMENT",
-    },
-    {
-      $set: {
-        method: paymentMethod,
-      },
-    },
+  await transactions.updateWhere({ method: paymentMethod }, (query) =>
+    query.eq("delivery_id", delivery._id).eq("type", "PAYMENT"),
   );
 };
 
@@ -70,45 +61,25 @@ const syncDeliveryPaymentState = (delivery) => {
 
   if (paidAmount <= 0) {
     delivery.paymentStatus = "PENDING";
-    delivery.isDelivered = false;
   } else if (paidAmount < totalAmount) {
     delivery.paymentStatus = "PARTIAL";
-    delivery.isDelivered = false;
   } else {
     delivery.paymentStatus = "PAID";
-    delivery.isDelivered = true;
   }
 };
 
 export const createDeliveryService = async (payload) => {
-  let customer = null;
   const phone = payload.phone?.trim();
   const customerName = payload.customerName?.trim();
-  const place = payload.place?.trim();
+  const place = payload.place?.trim() || "";
   const normalizedName = normalizeText(customerName);
   const normalizedPlace = normalizeText(place);
 
-  if (phone) {
-    customer = await Customer.findOne({
-      phone,
-    });
-  } else {
-    customer = await Customer.findOne({
-      normalizedName,
-      normalizedPlace,
-      phone: { $exists: false },
-    });
-  }
-
-  if (!customer) {
-    customer = await Customer.create({
-      name: customerName,
-      ...(phone ? { phone } : {}),
-      place,
-      normalizedName,
-      normalizedPlace,
-    });
-  }
+  let customer = await findExistingCustomer({
+    phone,
+    normalizedName,
+    normalizedPlace,
+  });
 
   const items = normalizeItems(payload.items);
   const totalAmount =
@@ -118,6 +89,20 @@ export const createDeliveryService = async (payload) => {
 
   if (totalAmount <= 0) {
     throw new Error("Total amount is required");
+  }
+
+  if (!customer) {
+    if (!customerName) {
+      throw new Error("Customer name is required");
+    }
+
+    customer = await customers.create({
+      name: customerName,
+      phone: phone || null,
+      place,
+      normalizedName,
+      normalizedPlace,
+    });
   }
 
   const paymentMode = ["DIRECT", "CREDIT"].includes(payload.paymentMode)
@@ -130,7 +115,7 @@ export const createDeliveryService = async (payload) => {
   const isShopCredit = paymentMode === "CREDIT";
   const invoiceNumber = await generateInvoiceNumber();
 
-  const delivery = await Delivery.create({
+  const delivery = await deliveries.create({
     invoiceNumber,
     customer: customer._id,
     place,
@@ -143,19 +128,11 @@ export const createDeliveryService = async (payload) => {
       : isShopCredit
         ? "SHOP_CREDIT"
         : null,
-    isDelivered: isDirectPayment,
     items,
   });
 
-  customer.totalOrders += 1;
-  customer.totalSpent += totalAmount;
-
-  if (isShopCredit) {
-    customer.totalCredit = (customer.totalCredit || 0) + totalAmount;
-  }
-
   if (isDirectPayment) {
-    await Transaction.create({
+    await transactions.create({
       delivery: delivery._id,
       customer: customer._id,
       amount: totalAmount,
@@ -166,7 +143,7 @@ export const createDeliveryService = async (payload) => {
   }
 
   if (isShopCredit) {
-    await Transaction.create({
+    await transactions.create({
       delivery: delivery._id,
       customer: customer._id,
       amount: totalAmount,
@@ -176,20 +153,20 @@ export const createDeliveryService = async (payload) => {
     });
   }
 
-  await customer.save();
-  await recalculateCustomerBalances(customer._id);
+  const updatedCustomer = await recalculateCustomerBalances(customer._id);
 
-  return delivery.populate("customer");
+  return {
+    ...delivery,
+    customer: updatedCustomer || delivery.customer,
+  };
 };
 
 export const getDeliveriesService = async () => {
-  return await Delivery.find().populate("customer").sort({
-    createdAt: -1,
-  });
+  return await deliveries.find({ withCustomer: true });
 };
 
 export const getDeliveryByIdService = async (id) => {
-  const delivery = await Delivery.findById(id).populate("customer");
+  const delivery = await deliveries.findById(id, { withCustomer: true });
 
   if (!delivery) {
     throw new Error("Delivery not found");
@@ -198,12 +175,8 @@ export const getDeliveryByIdService = async (id) => {
   return delivery;
 };
 
-export const updateDeliveryService = async (
-  id,
-  payload
-) => {
-  const delivery =
-    await Delivery.findById(id);
+export const updateDeliveryService = async (id, payload) => {
+  const delivery = await deliveries.findById(id);
 
   if (!delivery) {
     return null;
@@ -233,9 +206,9 @@ export const updateDeliveryService = async (
 
   syncDeliveryPaymentState(delivery);
 
-  await delivery.save();
+  await deliveries.save(delivery);
 
-  const customer = await Customer.findById(delivery.customer);
+  const customer = await customers.findById(delivery.customer);
 
   if (customer) {
     await syncShopCreditTransaction({
@@ -248,19 +221,14 @@ export const updateDeliveryService = async (
   await updatePaymentTransactionMethod(delivery, delivery.paymentMethod);
   await recalculateCustomerBalances(delivery.customer);
 
-  return await Delivery.findById(
-    id
-  ).populate("customer");
+  return await deliveries.findById(id, { withCustomer: true });
 };
 
 export const deleteDeliveryService = async (id) => {
-  const delivery = await Delivery.findByIdAndDelete(id);
+  // Transactions are removed by ON DELETE CASCADE.
+  const delivery = await deliveries.remove(id);
 
   if (delivery) {
-    await Transaction.deleteMany({
-      delivery: id,
-    });
-
     await recalculateCustomerBalances(delivery.customer);
   }
 
@@ -273,32 +241,28 @@ export const searchDeliveriesService = async ({
   method,
   place,
 }) => {
-  const query = {};
+  return await deliveries.find({
+    withCustomer: true,
+    filter: (query) => {
+      let filtered = query;
 
-  if (status) {
-    query.paymentStatus = status;
-  }
+      if (status) {
+        filtered = filtered.eq("payment_status", status);
+      }
 
-  if (method) {
-    query.paymentMethod = method;
-  }
+      if (method) {
+        filtered = filtered.eq("payment_method", method);
+      }
 
-  if (place) {
-    query.place = place;
-  }
+      if (place) {
+        filtered = filtered.eq("place", place);
+      }
 
-  if (search) {
-    query.$or = [
-      {
-        invoiceNumber: {
-          $regex: search,
-          $options: "i",
-        },
-      },
-    ];
-  }
+      if (search) {
+        filtered = filtered.or(ilikeAny(["invoice_number"], search));
+      }
 
-  return await Delivery.find(query).populate("customer").sort({
-    createdAt: -1,
+      return filtered;
+    },
   });
 };

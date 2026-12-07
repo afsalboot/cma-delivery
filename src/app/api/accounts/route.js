@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
-import connectDB from "@/server/lib/mongodb";
 
 import { getAccountsService } from "@/server/services/accountService";
 
 export const GET = async (request) => {
   try {
-    await connectDB();
-
     const { searchParams } = new URL(request.url);
     const accounts = await getAccountsService({
       search: searchParams.get("search") || "",
