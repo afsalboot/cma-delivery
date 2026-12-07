@@ -2,88 +2,101 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
 import {
+  FiBarChart2,
   FiHome,
   FiPackage,
   FiPlus,
-  FiBarChart2,
   FiUsers,
 } from "react-icons/fi";
 
-export default function BottomBar() {
-  const pathname =
-    usePathname();
+import { cn } from "../ui/kit";
 
-  const menus = [
-    {
-      label: "Home",
-      href: "/",
-      icon: FiHome,
-    },
-    {
-      label: "Orders",
-      href: "/deliveries",
-      icon: FiPackage,
-    },
-    {
-      label: "New",
-      href: "/deliveries/new",
-      icon: FiPlus,
-      featured: true,
-    },
-    {
-      label: "Customers",
-      href: "/customers",
-      icon: FiUsers,
-    },
-    {
-      label: "Reports",
-      href: "/reports",
-      icon: FiBarChart2,
-    },
-  ];
+const menus = [
+  { label: "Home", href: "/", icon: FiHome },
+  { label: "Orders", href: "/deliveries", icon: FiPackage },
+  { label: "New order", href: "/deliveries/new", icon: FiPlus, featured: true },
+  { label: "Customers", href: "/customers", icon: FiUsers },
+  { label: "Reports", href: "/reports", icon: FiBarChart2, also: ["/accounts"] },
+];
+
+const isActive = (pathname, menu) => {
+  if (menu.href === "/") {
+    return pathname === "/";
+  }
+
+  if (menu.href === "/deliveries") {
+    return (
+      pathname === "/deliveries" ||
+      (pathname?.startsWith("/deliveries/") && pathname !== "/deliveries/new")
+    );
+  }
 
   return (
-    <nav className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-4 right-4 z-50 sm:bottom-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-      <div className="mx-auto max-w-md">
-        <div className="flex items-center justify-around rounded-3xl border border-white/10 bg-white/5 backdrop-blur-xl px-2 py-2 shadow-2xl">
-          {menus.map((menu) => {
-            const Icon =
-              menu.icon;
+    pathname === menu.href ||
+    pathname?.startsWith(`${menu.href}/`) ||
+    menu.also?.some((path) => pathname?.startsWith(path))
+  );
+};
 
-            const active =
-              pathname ===
-                menu.href ||
-              (menu.href !== "/" && pathname?.startsWith(`${menu.href}/`));
+export default function BottomBar() {
+  const pathname = usePathname();
 
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg"
+    >
+      <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-1">
+        {menus.map((menu) => {
+          const Icon = menu.icon;
+          const active = isActive(pathname, menu);
+
+          if (menu.featured) {
             return (
               <Link
                 key={menu.href}
                 href={menu.href}
-                className={`flex flex-col items-center justify-center gap-1 rounded-2xl transition-all ${
-                  menu.featured
-                    ? `-mt-7 size-16 border border-emerald-300/40 bg-emerald-400 text-zinc-950 shadow-xl shadow-emerald-500/25 ${
-                        active ? "scale-105" : "hover:scale-105"
-                      }`
-                    : `px-2.5 py-2 sm:px-4 ${
-                        active
-                    ? "bg-white/10 text-white"
-                    : "text-zinc-500 hover:text-zinc-300"
-                      }`
-                }`}
+                aria-label={menu.label}
+                className="flex flex-col items-center justify-center gap-0.5"
               >
-                <Icon
-                  size={menu.featured ? 24 : 20}
-                />
-
-                <span className={`font-medium ${menu.featured ? "text-[10px]" : "text-[11px]"}`}>
-                  {menu.label}
+                <span
+                  className={cn(
+                    "grid h-10 w-14 place-items-center rounded-2xl bg-brand text-on-brand shadow-card transition active:scale-95",
+                    active && "ring-4 ring-brand/25",
+                  )}
+                >
+                  <Icon size={22} strokeWidth={2.5} />
                 </span>
+                <span className="text-[11px] font-semibold text-brand-text">New</span>
               </Link>
             );
-          })}
-        </div>
+          }
+
+          return (
+            <Link
+              key={menu.href}
+              href={menu.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex h-full flex-col items-center justify-center gap-1 transition",
+                active ? "text-brand-text" : "text-subtle hover:text-ink",
+              )}
+            >
+              <span
+                className={cn(
+                  "grid h-7 w-12 place-items-center rounded-full transition",
+                  active && "bg-brand-soft",
+                )}
+              >
+                <Icon size={20} strokeWidth={active ? 2.5 : 2} />
+              </span>
+              <span className={cn("text-[11px]", active ? "font-bold" : "font-medium")}>
+                {menu.label}
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </nav>
   );

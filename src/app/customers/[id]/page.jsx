@@ -1,95 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
-import {
-  FiArrowLeft,
-  FiBox,
-  FiCreditCard,
-  FiFileText,
-  FiMapPin,
-  FiPhone,
-} from "react-icons/fi";
+import { FiFileText, FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
 
 import { getAccounts } from "@/service/accountApi";
 import { getCustomer } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatPaymentMethod } from "@/utils/paymentLabels";
+import { formatCurrency, formatDateHeading, getDateKey } from "@/utils/format";
+import TransactionRow from "../../components/accounts/TransactionRow";
 import PageLoader from "../../components/ui/Loader";
-
-const currencyFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-const typeLabels = {
-  PAYMENT: "Paid",
-  PAYMENT_RECEIVED: "Paid",
-  CREDIT: "Shop Credit",
-  CUSTOMER_CREDIT: "Customer Credit",
-  CHANGE_GIVEN: "Change Given",
-};
-
-const typeColors = {
-  PAYMENT: "bg-emerald-500/15 text-emerald-300",
-  PAYMENT_RECEIVED: "bg-emerald-500/15 text-emerald-300",
-  CREDIT: "bg-amber-500/15 text-amber-300",
-  CUSTOMER_CREDIT: "bg-violet-500/15 text-violet-300",
-  CHANGE_GIVEN: "bg-rose-500/15 text-rose-300",
-};
-
-const formatCurrency = (value) => currencyFormatter.format(Number(value || 0));
-
-const formatDateTime = (value) => {
-  if (!value) {
-    return "-";
-  }
-
-  return new Date(value).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-const getDateKey = (value) => {
-  const date = new Date(value);
-
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-};
-
-const formatDateHeading = (value) => {
-  const date = new Date(value);
-  const today = new Date();
-  const yesterday = new Date();
-
-  yesterday.setDate(today.getDate() - 1);
-
-  if (getDateKey(date) === getDateKey(today)) {
-    return "Today";
-  }
-
-  if (getDateKey(date) === getDateKey(yesterday)) {
-    return "Yesterday";
-  }
-
-  return date.toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  });
-};
+import {
+  Avatar,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  Page,
+  PageHeader,
+} from "../../components/ui/kit";
 
 export default function CustomerDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const customerId = params?.id;
   const [customer, setCustomer] = useState(null);
   const [transactions, setTransactions] = useState([]);
@@ -104,10 +37,7 @@ export default function CustomerDetailPage() {
       setLoading(true);
       const [customerData, accountsData] = await Promise.all([
         getCustomer(customerId),
-        getAccounts({
-          customerId,
-          limit: 0,
-        }),
+        getAccounts({ customerId, limit: 0 }),
       ]);
 
       setCustomer(customerData);
@@ -126,204 +56,107 @@ export default function CustomerDetailPage() {
     return () => window.clearTimeout(timeoutId);
   }, [loadCustomerHistory]);
 
-  const groupedTransactions = useMemo(() => {
-    return transactions.reduce((groups, transaction) => {
-      const key = getDateKey(transaction.createdAt);
-      const currentGroup = groups.at(-1);
+  const groupedTransactions = useMemo(
+    () =>
+      transactions.reduce((groups, transaction) => {
+        const key = getDateKey(transaction.createdAt);
+        const current = groups.at(-1);
 
-      if (!currentGroup || currentGroup.key !== key) {
-        groups.push({
-          key,
-          label: formatDateHeading(transaction.createdAt),
-          transactions: [transaction],
-        });
-      } else {
-        currentGroup.transactions.push(transaction);
-      }
-
-      return groups;
-    }, []);
-  }, [transactions]);
-
-  const totals = useMemo(() => {
-    return transactions.reduce(
-      (acc, transaction) => {
-        const amount = Number(transaction.amount || 0);
-
-        acc.total += amount;
-
-        if (["PAYMENT", "PAYMENT_RECEIVED"].includes(transaction.type)) {
-          acc.paid += amount;
+        if (!current || current.key !== key) {
+          groups.push({ key, label: formatDateHeading(transaction.createdAt), transactions: [transaction] });
+        } else {
+          current.transactions.push(transaction);
         }
 
-        if (transaction.type === "CREDIT") {
-          acc.credit += amount;
-        }
+        return groups;
+      }, []),
+    [transactions],
+  );
 
-        return acc;
-      },
-      {
-        total: 0,
-        paid: 0,
-        credit: 0,
-      },
-    );
-  }, [transactions]);
+  const totalPaid = useMemo(
+    () =>
+      transactions
+        .filter((transaction) => ["PAYMENT", "PAYMENT_RECEIVED"].includes(transaction.type))
+        .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0),
+    [transactions],
+  );
 
   if (loading && !customer) {
-    return <PageLoader label="Loading customer history" />;
+    return <PageLoader label="Loading customer" />;
   }
 
+  const due = Number(customer?.totalCredit || 0);
+  const balance = Number(customer?.customerCreditBalance || 0);
+
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-4 px-3 pb-24 text-white sm:space-y-5 sm:px-4 md:px-0 md:pb-0">
-      <button
-        type="button"
-        onClick={() => router.back()}
-        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
-      >
-        <FiArrowLeft />
-        Back
-      </button>
+    <Page>
+      <PageHeader title="Customer" back />
 
-      <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl sm:p-5">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-          <div className="min-w-0">
-            <h1 className="truncate text-3xl font-bold text-white sm:text-4xl">
-              {customer?.name || "Customer"}
-            </h1>
-            <div className="mt-3 flex flex-wrap gap-4 text-sm text-zinc-400">
-              <span className="inline-flex items-center gap-2">
-                <FiPhone />
-                {customer?.phone || "-"}
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <FiMapPin />
-                {customer?.place || "-"}
-              </span>
-            </div>
-            <Link
-              href={`/deliveries/customer/${customerId}`}
-              className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-3 text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
-            >
-              <FiBox size={15} />
-              View deliveries
-            </Link>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3 lg:min-w-[460px]">
-            <div className="rounded-xl bg-zinc-950/70 p-4">
-              <p className="text-xs text-zinc-500">Transactions</p>
-              <p className="mt-1 text-xl font-bold text-white">
-                {transactions.length}
+      <Card className="p-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={customer?.name} className="size-13 text-base" tone={due > 0 ? "danger" : "brand"} />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-xl font-bold text-ink">{customer?.name || "Customer"}</h2>
+            {customer?.place && (
+              <p className="flex items-center gap-1 truncate text-sm text-muted">
+                <FiMapPin size={13} className="shrink-0" /> {customer.place}
               </p>
-            </div>
-            <div className="rounded-xl bg-zinc-950/70 p-4">
-              <p className="text-xs text-zinc-500">Paid</p>
-              <p className="mt-1 break-words text-xl font-bold text-emerald-300">
-                {formatCurrency(totals.paid)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-zinc-950/70 p-4">
-              <p className="text-xs text-zinc-500">Credit</p>
-              <p className="mt-1 break-words text-xl font-bold text-amber-300">
-                {formatCurrency(totals.credit)}
-              </p>
-            </div>
+            )}
           </div>
         </div>
-      </section>
 
-      <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl">
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-4 sm:px-5">
+        <div className="mt-4 grid grid-cols-3 divide-x divide-line rounded-xl bg-surface-2 py-3 text-center">
           <div>
-            <h2 className="font-semibold text-white">Transaction History</h2>
-            <p className="mt-1 text-xs text-zinc-500">
-              Paid, credit, and change entries for this customer.
+            <p className="text-xs font-medium text-subtle">Orders</p>
+            <p className="tabular mt-0.5 font-bold text-ink">{customer?.totalOrders || 0}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-subtle">Owes you</p>
+            <p className={`tabular mt-0.5 font-bold ${due > 0 ? "text-danger" : "text-ink"}`}>{formatCurrency(due)}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-subtle">{balance > 0 ? "Their balance" : "Total paid"}</p>
+            <p className={`tabular mt-0.5 font-bold ${balance > 0 ? "text-accent" : "text-success"}`}>
+              {formatCurrency(balance > 0 ? balance : totalPaid)}
             </p>
           </div>
-          <FiFileText className="text-emerald-300" />
         </div>
 
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button href={`/deliveries/customer/${customerId}`} variant="secondary" icon={FiPackage}>
+            Orders
+          </Button>
+          {customer?.phone ? (
+            <Button href={`tel:${customer.phone}`} variant="soft" icon={FiPhone}>
+              Call
+            </Button>
+          ) : (
+            <Button variant="secondary" icon={FiPhone} disabled>
+              No phone
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <CardHeader title="Payment history" subtitle={`${transactions.length} entries`} icon={FiFileText} />
         {transactions.length === 0 ? (
-          <div className="px-4 py-12 text-center text-sm text-zinc-500 sm:px-5">
-            No transaction history found
-          </div>
+          <EmptyState title="No payments yet" text="Payments and credit for this customer will appear here." />
         ) : (
           groupedTransactions.map((group) => (
             <div key={group.key}>
-              <div className="border-b border-white/10 bg-zinc-950/70 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-300 sm:px-5">
+              <p className="border-y border-line bg-surface-2 px-4 py-1.5 text-sm font-semibold text-muted first:border-t-0">
                 {group.label}
+              </p>
+              <div className="divide-y divide-line">
+                {group.transactions.map((transaction) => (
+                  <TransactionRow key={transaction._id} transaction={transaction} />
+                ))}
               </div>
-
-              {group.transactions.map((transaction) => (
-                <button
-                  key={transaction._id}
-                  type="button"
-                  onClick={() =>
-                    transaction.delivery?._id &&
-                    router.push(`/deliveries/${transaction.delivery._id}`)
-                  }
-                  className="grid w-full gap-3 border-b border-white/5 px-4 py-4 text-left text-sm transition last:border-b-0 hover:bg-white/5 sm:px-5 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-center"
-                >
-                  <div className="flex justify-between gap-4 lg:block">
-                    <span className="text-xs text-zinc-500 lg:hidden">Date</span>
-                    <span className="text-right text-zinc-300 lg:block lg:text-left">
-                      {formatDateTime(transaction.createdAt)}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between gap-4 lg:block">
-                    <span className="text-xs text-zinc-500 lg:hidden">
-                      Invoice
-                    </span>
-                    <span className="text-right text-zinc-400 lg:block lg:text-left">
-                      {transaction.delivery?.invoiceNumber || "-"}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between gap-4 lg:block">
-                    <span className="text-xs text-zinc-500 lg:hidden">Type</span>
-                    <span className="inline-flex flex-wrap justify-end gap-1.5 lg:justify-start">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs ${
-                          typeColors[transaction.type] ||
-                          "bg-white/10 text-zinc-300"
-                        }`}
-                      >
-                        {typeLabels[transaction.type] || transaction.type}
-                      </span>
-                      {Number(transaction.customerCreditCreated || 0) > 0 && (
-                        <span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-xs text-violet-300">
-                          Credit +{formatCurrency(transaction.customerCreditCreated)}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between gap-4 lg:block">
-                    <span className="text-xs text-zinc-500 lg:hidden">
-                      Method
-                    </span>
-                    <span className="inline-flex items-center gap-2 text-zinc-400">
-                      <FiCreditCard size={14} />
-                      {formatPaymentMethod(transaction.method)}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between gap-4 lg:block lg:text-right">
-                    <span className="text-xs text-zinc-500 lg:hidden">
-                      Amount
-                    </span>
-                    <span className="font-bold text-white">
-                      {formatCurrency(transaction.amount)}
-                    </span>
-                  </div>
-                </button>
-              ))}
             </div>
           ))
         )}
-      </section>
-    </main>
+      </Card>
+    </Page>
   );
 }

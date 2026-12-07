@@ -1,22 +1,30 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
-import { FiArrowLeft, FiRefreshCcw } from "react-icons/fi";
+import { useParams, useRouter } from "next/navigation";
+import toast from "react-hot-toast";
+import { FiCheck, FiCreditCard, FiMapPin } from "react-icons/fi";
 
 import { useDeliveries } from "@/context/DeliveryContext";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { roundCashAmount } from "@/utils/paymentMath";
-import PageLoader, { ButtonLoader } from "../../../components/ui/Loader";
+import { getErrorMessage } from "@/utils/errorMessage";
+import { formatCurrency } from "@/utils/format";
+import PageLoader from "../../../components/ui/Loader";
+import {
+  Button,
+  Card,
+  CardHeader,
+  Field,
+  Input,
+  Page,
+  PageHeader,
+  Select,
+} from "../../../components/ui/kit";
 
-const paymentMethodOptions = [
-  "",
-  "CASH",
-  "GPAY",
-  "MIXED",
-  "SHOP_CREDIT",
-  "CUSTOMER_CREDIT",
-];
+const paymentMethodOptions = ["", "CASH", "GPAY", "MIXED", "SHOP_CREDIT", "CUSTOMER_CREDIT"];
+
+const moneyProps = { type: "text", inputMode: "decimal", autoComplete: "off" };
 
 export default function UpdateDelivery() {
   const router = useRouter();
@@ -35,8 +43,7 @@ export default function UpdateDelivery() {
   const delivery = deliveries.find((item) => item._id === id);
   const roundedTotalAmount = roundCashAmount(form.totalAmount);
   const canRoundTotal =
-    Number(form.totalAmount || 0) > 0 &&
-    roundedTotalAmount !== Number(form.totalAmount || 0);
+    Number(form.totalAmount || 0) > 0 && roundedTotalAmount !== Number(form.totalAmount || 0);
 
   useEffect(() => {
     if (!delivery || initialized.current) {
@@ -45,6 +52,7 @@ export default function UpdateDelivery() {
 
     initialized.current = true;
 
+    // One-time copy of the loaded order into the editable form.
     setForm({
       place: delivery.place || "",
       totalAmount: String(delivery.totalAmount || ""),
@@ -55,25 +63,13 @@ export default function UpdateDelivery() {
   }, [delivery]);
 
   const handleChange = (event) => {
-    setForm((current) => ({
-      ...current,
-      [event.target.name]: event.target.value,
-    }));
+    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
   const handleMoneyChange = (event) => {
-    const nextValue = event.target.value;
-
-    if (/^\d*\.?\d*$/.test(nextValue)) {
+    if (/^\d*\.?\d*$/.test(event.target.value)) {
       handleChange(event);
     }
-  };
-
-  const handleRoundTotal = () => {
-    setForm((current) => ({
-      ...current,
-      totalAmount: String(roundedTotalAmount),
-    }));
   };
 
   const handleSubmit = async (event) => {
@@ -90,163 +86,97 @@ export default function UpdateDelivery() {
         customerCredit: Number(form.customerCredit || 0),
       });
 
+      toast.success("Order updated");
       router.push(`/deliveries/${id}`);
     } catch (error) {
       console.error(error);
+      toast.error(getErrorMessage(error, "Could not save changes"));
     } finally {
       setSaving(false);
     }
   };
 
   if (!delivery) {
-    return <PageLoader label="Loading delivery" />;
+    return <PageLoader label="Loading order" />;
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5">
-      <button
-        type="button"
-        onClick={() => router.back()}
-        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
-      >
-        <FiArrowLeft />
-        Back
-      </button>
+    <Page width="max-w-xl">
+      <PageHeader
+        title="Edit order"
+        subtitle={`${delivery.invoiceNumber} · ${delivery.customer?.name || "Unknown customer"}`}
+        back
+      />
 
-      <header>
-        <h1 className="text-3xl font-bold text-white">Update Delivery</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Edit amount, payment method, change, and customer credit.
-        </p>
-      </header>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Card>
+          <CardHeader title="Order" icon={FiMapPin} />
+          <div className="space-y-4 p-4">
+            <Field label="Place">
+              <Input name="place" value={form.place} onChange={handleChange} required />
+            </Field>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl sm:p-5"
-      >
-        <section className="grid gap-4 sm:grid-cols-2">
-          <label className="block sm:col-span-2">
-            <span className="mb-2 block text-sm font-medium text-zinc-400">
-              Place
-            </span>
-            <input
-              name="place"
-              value={form.place}
-              onChange={handleChange}
-              required
-              className="h-12 w-full rounded-xl border border-white/10 bg-zinc-950 px-3 text-sm text-white outline-none transition focus:border-emerald-400"
-            />
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-medium text-zinc-400">
-              Total Amount
-            </span>
-            <input
-              name="totalAmount"
-              inputMode="decimal"
-              value={form.totalAmount}
-              onChange={handleMoneyChange}
-              required
-              className="h-12 w-full rounded-xl border border-white/10 bg-zinc-950 px-3 text-sm font-bold text-white outline-none transition focus:border-emerald-400"
-            />
-          </label>
-
-          <div className="flex items-end">
-            <button
-              type="button"
-              onClick={handleRoundTotal}
-              disabled={!canRoundTotal}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-sm font-semibold text-zinc-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+            <Field
+              label="Bill amount"
+              hint={canRoundTotal ? undefined : "Rounding: 591–594 → 590, 595 stays, 596–599 → 600"}
             >
-              <FiRefreshCcw />
-              {canRoundTotal ? `Round to ${roundedTotalAmount}` : "Rounded"}
-            </button>
+              <span className="relative block">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-subtle">₹</span>
+                <Input
+                  name="totalAmount"
+                  {...moneyProps}
+                  value={form.totalAmount}
+                  onChange={handleMoneyChange}
+                  required
+                  className="tabular pl-8 text-lg font-bold"
+                />
+              </span>
+            </Field>
+            {canRoundTotal && (
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={() => setForm((current) => ({ ...current, totalAmount: String(roundedTotalAmount) }))}
+              >
+                Round to {formatCurrency(roundedTotalAmount)}
+              </Button>
+            )}
           </div>
-        </section>
+        </Card>
 
-        <section className="grid gap-4 sm:grid-cols-3">
-          <label className="block sm:col-span-3">
-            <span className="mb-2 block text-sm font-medium text-zinc-400">
-              Payment Method
-            </span>
-            <select
-              name="paymentMethod"
-              value={form.paymentMethod}
-              onChange={handleChange}
-              className="h-12 w-full rounded-xl border border-white/10 bg-zinc-950 px-3 text-sm text-white outline-none transition focus:border-emerald-400"
-            >
-              {paymentMethodOptions.map((method) => (
-                <option key={method || "NONE"} value={method}>
-                  {method ? formatPaymentMethod(method) : "Not paid"}
-                </option>
-              ))}
-            </select>
-          </label>
+        <Card>
+          <CardHeader title="Payment" icon={FiCreditCard} subtitle={`Already paid ${formatCurrency(delivery.paidAmount)}`} />
+          <div className="space-y-4 p-4">
+            <Field label="Paid by">
+              <Select name="paymentMethod" value={form.paymentMethod} onChange={handleChange}>
+                {paymentMethodOptions.map((method) => (
+                  <option key={method || "NONE"} value={method}>
+                    {method ? formatPaymentMethod(method) : "Not paid yet"}
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
-          <label className="block">
-            <span className="mb-2 block text-sm font-medium text-zinc-400">
-              Paid Amount
-            </span>
-            <input
-              value={delivery.paidAmount || 0}
-              disabled
-              className="h-12 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-zinc-500 outline-none"
-            />
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-medium text-zinc-400">
-              Change Given
-            </span>
-            <input
-              name="changeGiven"
-              inputMode="decimal"
-              value={form.changeGiven}
-              onChange={handleMoneyChange}
-              className="h-12 w-full rounded-xl border border-white/10 bg-zinc-950 px-3 text-sm text-white outline-none transition focus:border-emerald-400"
-              placeholder="0"
-            />
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-medium text-zinc-400">
-              Customer Credit
-            </span>
-            <input
-              name="customerCredit"
-              inputMode="decimal"
-              value={form.customerCredit}
-              onChange={handleMoneyChange}
-              className="h-12 w-full rounded-xl border border-white/10 bg-zinc-950 px-3 text-sm text-white outline-none transition focus:border-emerald-400"
-              placeholder="0"
-            />
-          </label>
-        </section>
-
-        <div className="rounded-xl border border-white/10 bg-zinc-950 p-3 text-xs text-zinc-500">
-          Round rule: 591-594 to 590, 595 stays 595, 596-599 to 600.
-        </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Change given">
+                <Input name="changeGiven" {...moneyProps} value={form.changeGiven} onChange={handleMoneyChange} placeholder="0" className="tabular" />
+              </Field>
+              <Field label="Change to give back">
+                <Input name="customerCredit" {...moneyProps} value={form.customerCredit} onChange={handleMoneyChange} placeholder="0" className="tabular" />
+              </Field>
+            </div>
+          </div>
+        </Card>
 
         <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            disabled={saving}
-            className="h-12 rounded-xl border border-white/10 text-sm font-semibold text-zinc-300 transition hover:bg-white/10 disabled:opacity-50"
-          >
+          <Button variant="secondary" size="lg" onClick={() => router.back()} disabled={saving}>
             Cancel
-          </button>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="h-12 rounded-xl bg-emerald-400 text-sm font-bold text-zinc-950 transition hover:bg-emerald-300 disabled:opacity-70"
-          >
-            {saving ? <ButtonLoader label="Updating" /> : "Update Delivery"}
-          </button>
+          </Button>
+          <Button type="submit" size="lg" icon={FiCheck} loading={saving}>
+            Save changes
+          </Button>
         </div>
       </form>
-    </main>
+    </Page>
   );
 }

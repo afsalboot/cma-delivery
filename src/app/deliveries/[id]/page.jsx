@@ -1,101 +1,49 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
 import {
-  FiArrowLeft,
-  FiCalendar,
+  FiChevronRight,
+  FiCornerUpLeft,
   FiCreditCard,
   FiEdit3,
   FiMapPin,
+  FiPackage,
   FiPhone,
   FiShoppingBag,
-  FiUser,
 } from "react-icons/fi";
 import { SiWhatsapp } from "react-icons/si";
 
-import { useDashboard } from "@/context/DashboardContext";
 import { useDeliveries } from "@/context/DeliveryContext";
 import { usePayment } from "@/context/PaymentContext";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
+import { formatCurrency, formatDateTime } from "@/utils/format";
+import { getDueAmount, getOrderStatus } from "@/utils/orderStatus";
 import api from "@/utils/api";
 
 import PaymentModal from "../../components/payments/PaymentModal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PageLoader from "../../components/ui/Loader";
-
-const currencyFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 2,
-});
-
-const formatCurrency = (value) => currencyFormatter.format(Number(value || 0));
-
-const formatDateTime = (value) => {
-  if (!value) {
-    return "-";
-  }
-
-  return new Date(value).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-const SummaryRow = ({ label, value, valueClassName = "text-white" }) => (
-  <div className="flex items-center justify-between gap-4 border-b border-white/5 py-3 text-sm last:border-b-0">
-    <span className="text-zinc-500">{label}</span>
-    <span className={`font-semibold ${valueClassName}`}>{value}</span>
-  </div>
-);
-
-const getStatusMeta = (delivery) => {
-  if (delivery.paymentMethod === "SHOP_CREDIT") {
-    return {
-      label: "Credit",
-      className: "bg-yellow-500/15 text-yellow-400",
-    };
-  }
-
-  if (delivery.paymentStatus === "PAID") {
-    return {
-      label: "Paid",
-      className: "bg-emerald-500/15 text-emerald-400",
-    };
-  }
-
-  if (delivery.paymentStatus === "PARTIAL") {
-    return {
-      label: "Partial",
-      className: "bg-amber-500/15 text-amber-400",
-    };
-  }
-
-  return {
-    label: "Pending",
-    className: "bg-blue-500/15 text-blue-400",
-  };
-};
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  IconButton,
+  Page,
+  PageHeader,
+  Row,
+} from "../../components/ui/kit";
 
 export default function DeliveryDetailPage() {
   const { id } = useParams();
-  const router = useRouter();
-  const { deliveries, loading, loadDeliveries } = useDeliveries();
-  const { loadDashboard } = useDashboard();
-  const {
-    receivePayment,
-    createCustomerCredit,
-    applyCustomerCredit,
-    markCredit,
-    settleCustomerCredit,
-    loading: paymentLoading,
-  } = usePayment();
+  const { deliveries, loading } = useDeliveries();
+  const { submitPayment, settleCustomerCredit, loading: paymentLoading } = usePayment();
 
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [settleDialogOpen, setSettleDialogOpen] = useState(false);
@@ -103,34 +51,40 @@ export default function DeliveryDetailPage() {
 
   const delivery = deliveries.find((item) => item._id === id);
 
-  const totals = useMemo(() => {
-    const totalAmount = Number(delivery?.totalAmount || 0);
-    const paidAmount = Number(delivery?.paidAmount || 0);
-    const dueAmount = Math.max(
-      0,
-      Number(delivery?.creditAmount || totalAmount - paidAmount),
+  if (loading) {
+    return <PageLoader label="Loading order" />;
+  }
+
+  if (!delivery) {
+    return (
+      <Page>
+        <PageHeader title="Order" back />
+        <Card>
+          <EmptyState
+            icon={FiPackage}
+            title="Order not found"
+            text="It may have been deleted."
+            action={<Button href="/deliveries" variant="secondary">Go to orders</Button>}
+          />
+        </Card>
+      </Page>
     );
+  }
 
-    return {
-      totalAmount,
-      paidAmount,
-      dueAmount,
-      customerCredit: Number(delivery?.customerCredit || 0),
-      changeGiven: Number(delivery?.changeGiven || 0),
-    };
-  }, [delivery]);
-
-  const status = delivery ? getStatusMeta(delivery) : null;
-  const canCollectPayment =
-    delivery && delivery.paymentStatus !== "PAID";
-  const canGiveChange =
-    delivery && Number(delivery.customerCredit || 0) > 0;
+  const status = getOrderStatus(delivery);
+  const totalAmount = Number(delivery.totalAmount || 0);
+  const paidAmount = Number(delivery.paidAmount || 0);
+  const dueAmount = delivery.paymentStatus === "PAID" ? 0 : getDueAmount(delivery);
+  const customerCredit = Number(delivery.customerCredit || 0);
+  const changeGiven = Number(delivery.changeGiven || 0);
+  const canCollectPayment = delivery.paymentStatus !== "PAID";
+  const canGiveChange = customerCredit > 0;
+  const paidPercent = totalAmount > 0 ? Math.min(100, Math.round((paidAmount / totalAmount) * 100)) : 0;
+  const phone = String(delivery.customer?.phone || "").replace(/\D/g, "");
 
   const handleWhatsapp = async () => {
-    const phone = String(delivery?.customer?.phone || "").replace(/\D/g, "");
-
     if (!phone) {
-      toast.error("Customer phone number is missing");
+      toast.error("This customer has no phone number saved");
       return;
     }
 
@@ -138,10 +92,7 @@ export default function DeliveryDetailPage() {
 
     try {
       const { data } = await api.get(`/whatsapp/${delivery._id}`);
-      const message = data?.message || "";
-      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(
-        message,
-      )}`;
+      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(data?.message || "")}`;
 
       if (whatsappWindow) {
         whatsappWindow.location.href = whatsappUrl;
@@ -149,27 +100,10 @@ export default function DeliveryDetailPage() {
         window.location.href = whatsappUrl;
       }
     } catch (error) {
-      if (whatsappWindow) {
-        whatsappWindow.close();
-      }
-
+      whatsappWindow?.close();
       console.error(error);
       toast.error(getErrorMessage(error, "Failed to open WhatsApp bill"));
     }
-  };
-
-  const handleSettleCustomerCredit = async () => {
-    if (!delivery?.customer?._id || !delivery?._id) {
-      return;
-    }
-
-    const orderCredit = Number(delivery.customerCredit || 0);
-
-    if (orderCredit <= 0) {
-      return;
-    }
-
-    setSettleDialogOpen(true);
   };
 
   const confirmSettleCustomerCredit = async () => {
@@ -178,11 +112,9 @@ export default function DeliveryDetailPage() {
       await settleCustomerCredit({
         customerId: delivery.customer._id,
         deliveryId: delivery._id,
-        amount: Number(delivery.customerCredit || 0),
+        amount: customerCredit,
       });
-
-      await Promise.all([loadDeliveries(), loadDashboard()]);
-      toast.success("Customer credit closed");
+      toast.success("Change given and closed");
       setSettleDialogOpen(false);
     } catch (error) {
       console.error(error);
@@ -192,71 +124,10 @@ export default function DeliveryDetailPage() {
     }
   };
 
-  const handlePayment = async ({
-    deliveryId,
-    customerId,
-    method,
-    receivedAmount,
-    totalAmount,
-    extraAction,
-    creditAmount,
-    cashAmount,
-    gpayAmount,
-    roundedTotalAmount,
-  }) => {
+  const handlePayment = async (payment) => {
     try {
-      if (method === "SHOP_CREDIT") {
-        await markCredit(deliveryId, {
-          roundedTotalAmount,
-        });
-      } else if (method === "CUSTOMER_CREDIT") {
-        await applyCustomerCredit({
-          customerId,
-          deliveryId,
-          amount: creditAmount,
-          roundedTotalAmount,
-        });
-      } else if (receivedAmount === totalAmount) {
-        await receivePayment({
-          deliveryId,
-          amount: totalAmount,
-          method,
-          cashAmount,
-          gpayAmount,
-          roundedTotalAmount,
-        });
-      } else if (receivedAmount < totalAmount) {
-        await receivePayment({
-          deliveryId,
-          amount: receivedAmount,
-          method,
-          cashAmount,
-          gpayAmount,
-          roundedTotalAmount,
-        });
-      } else if (extraAction === "CHANGE") {
-        await receivePayment({
-          deliveryId,
-          amount: totalAmount,
-          method,
-          cashAmount,
-          gpayAmount,
-          changeGiven: receivedAmount - totalAmount,
-          roundedTotalAmount,
-        });
-      } else {
-        await createCustomerCredit({
-          deliveryId,
-          paidAmount: receivedAmount,
-          method,
-          cashAmount,
-          gpayAmount,
-          roundedTotalAmount,
-        });
-      }
-
-      await Promise.all([loadDeliveries(), loadDashboard()]);
-
+      await submitPayment(payment);
+      toast.success("Payment saved");
       setPaymentModalOpen(false);
     } catch (error) {
       console.error(error);
@@ -264,236 +135,133 @@ export default function DeliveryDetailPage() {
     }
   };
 
-  if (loading) {
-    return <PageLoader label="Loading delivery" />;
-  }
-
-  if (!delivery) {
-    return (
-      <main className="mx-auto max-w-4xl space-y-5">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
-        >
-          <FiArrowLeft />
-          Back
-        </button>
-
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-10 text-center text-zinc-500">
-          Delivery not found
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <main className="mx-auto max-w-7xl space-y-5">
-      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="inline-flex w-fit items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
-        >
-          <FiArrowLeft />
-          Back
-        </button>
+    <Page>
+      <PageHeader
+        title={delivery.invoiceNumber}
+        subtitle={formatDateTime(delivery.deliveryDate || delivery.createdAt)}
+        back
+        actions={
+          <IconButton icon={FiEdit3} label="Edit order" href={`/deliveries/edit/${delivery._id}`} />
+        }
+      />
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => router.push(`/deliveries/edit/${delivery._id}`)}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <FiEdit3 />
-            Edit
-          </button>
-
-          <button
-            type="button"
-            onClick={handleWhatsapp}
-            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-300 transition hover:bg-emerald-500/20"
-          >
-            <SiWhatsapp />
-            WhatsApp
-          </button>
-        </div>
-      </div>
-
-      <section className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-        <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
+      {/* Money first */}
+      <Card className="p-4">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-3xl font-bold text-white">
-                {delivery.invoiceNumber}
-              </h1>
-              <span className={`rounded-full px-3 py-1 text-xs ${status.className}`}>
-                {status.label}
-              </span>
-            </div>
-
-            <div className="mt-4 grid gap-3 text-sm text-zinc-400 sm:grid-cols-2">
-              <span className="inline-flex items-center gap-2">
-                <FiCalendar />
-                {formatDateTime(delivery.deliveryDate || delivery.createdAt)}
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <FiMapPin />
-                {delivery.place || "-"}
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <FiUser />
-                {delivery.customer?.name || "Unknown Customer"}
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <FiPhone />
-                {delivery.customer?.phone || "-"}
-              </span>
-            </div>
+            <p className="text-sm font-medium text-muted">
+              {canCollectPayment ? "Amount due" : "Bill amount"}
+            </p>
+            <p className="tabular mt-1 text-3xl font-bold text-ink">
+              {formatCurrency(canCollectPayment ? dueAmount : totalAmount)}
+            </p>
           </div>
-
-          <div className="grid min-w-full grid-cols-3 gap-3 md:min-w-[360px]">
-            <div className="rounded-xl bg-zinc-950 px-4 py-3">
-              <p className="text-xs text-zinc-500">Total</p>
-              <p className="mt-1 font-bold text-white">
-                {formatCurrency(totals.totalAmount)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-zinc-950 px-4 py-3">
-              <p className="text-xs text-zinc-500">Paid</p>
-              <p className="mt-1 font-bold text-emerald-400">
-                {formatCurrency(totals.paidAmount)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-zinc-950 px-4 py-3">
-              <p className="text-xs text-zinc-500">Due</p>
-              <p className="mt-1 font-bold text-amber-400">
-                {formatCurrency(totals.dueAmount)}
-              </p>
-            </div>
-          </div>
+          <Badge tone={status.tone} className="mt-1 px-3 py-1 text-sm">{status.label}</Badge>
         </div>
-      </section>
 
-      <div className="grid gap-5 lg:grid-cols-[1.25fr_0.75fr]">
-        <section className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
-          <div className="flex items-center gap-2 border-b border-white/10 px-5 py-4">
-            <FiShoppingBag className="text-emerald-400" />
-            <h2 className="font-semibold text-white">Order Details</h2>
-          </div>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-3">
+          <div className="h-full rounded-full bg-success" style={{ width: `${paidPercent}%` }} />
+        </div>
+        <p className="mt-2 text-sm text-muted">
+          Paid <span className="tabular font-semibold text-success">{formatCurrency(paidAmount)}</span> of{" "}
+          <span className="tabular font-semibold text-ink">{formatCurrency(totalAmount)}</span>
+        </p>
 
-          {delivery.items?.length > 0 ? (
-            <div>
-              <div className="grid grid-cols-5 border-b border-white/10 px-5 py-3 text-xs font-medium text-zinc-500">
-                <div>Item</div>
-                <div>Kg</div>
-                <div>Qty</div>
-                <div>Rate</div>
-                <div className="text-right">Amount</div>
-              </div>
-
-              {delivery.items.map((item, index) => (
-                <div
-                  key={`${item.name}-${index}`}
-                  className="grid grid-cols-5 border-b border-white/5 px-5 py-4 text-sm last:border-b-0"
-                >
-                  <div className="font-medium text-white">
-                    {item.name || "Item"}
-                  </div>
-                  <div className="text-zinc-400">{item.kg || "-"}</div>
-                  <div className="text-zinc-400">{item.quantity || "-"}</div>
-                  <div className="text-zinc-400">
-                    {item.pricePerKg ? formatCurrency(item.pricePerKg) : "-"}
-                  </div>
-                  <div className="text-right font-semibold text-white">
-                    {formatCurrency(item.amount)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="p-5 text-sm text-zinc-500">
-              No item rows were added. Total amount is recorded for this
-              delivery.
-            </div>
+        <div className="mt-4 grid gap-2">
+          {canCollectPayment && (
+            <Button size="lg" block icon={FiCreditCard} onClick={() => setPaymentModalOpen(true)}>
+              Collect {formatCurrency(dueAmount || totalAmount)}
+            </Button>
           )}
-        </section>
+          {canGiveChange && (
+            <Button size="lg" block variant="accent-soft" icon={FiCornerUpLeft} onClick={() => setSettleDialogOpen(true)}>
+              Give back {formatCurrency(customerCredit)}
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            block
+            icon={SiWhatsapp}
+            onClick={handleWhatsapp}
+            disabled={!phone}
+          >
+            {phone ? "Send bill on WhatsApp" : "No phone number for WhatsApp"}
+          </Button>
+        </div>
+      </Card>
 
-        <aside className="space-y-5">
-          <section className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-            <div className="mb-3 flex items-center gap-2">
-              <FiCreditCard className="text-sky-400" />
-              <h2 className="font-semibold text-white">Payment Summary</h2>
-            </div>
+      {/* Customer */}
+      <Card className="overflow-hidden">
+        <Link
+          href={delivery.customer?._id ? `/deliveries/customer/${delivery.customer._id}` : "#"}
+          className="flex items-center gap-3 p-4 transition hover:bg-surface-2"
+        >
+          <Avatar name={delivery.customer?.name} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-ink">{delivery.customer?.name || "Unknown customer"}</p>
+            {delivery.place && (
+              <p className="flex items-center gap-1 truncate text-sm text-muted">
+                <FiMapPin size={13} className="shrink-0" /> {delivery.place}
+              </p>
+            )}
+          </div>
+          <FiChevronRight className="shrink-0 text-subtle" />
+        </Link>
+        {phone && (
+          <a
+            href={`tel:${delivery.customer.phone}`}
+            className="flex items-center gap-3 border-t border-line px-4 py-3 text-[15px] font-medium text-brand-text transition hover:bg-surface-2"
+          >
+            <FiPhone size={17} /> Call {delivery.customer.phone}
+          </a>
+        )}
+      </Card>
 
-            <SummaryRow
-              label="Method"
-              value={formatPaymentMethod(delivery.paymentMethod)}
-            />
-            <SummaryRow label="Status" value={status.label} />
-            <SummaryRow
-              label="Total amount"
-              value={formatCurrency(totals.totalAmount)}
-            />
-            <SummaryRow
-              label="Paid amount"
-              value={formatCurrency(totals.paidAmount)}
-              valueClassName="text-emerald-400"
-            />
-            <SummaryRow
-              label="Due amount"
-              value={formatCurrency(totals.dueAmount)}
-              valueClassName={totals.dueAmount > 0 ? "text-amber-400" : "text-white"}
-            />
-            <SummaryRow
-              label="Customer credit"
-              value={formatCurrency(totals.customerCredit)}
-              valueClassName={
-                totals.customerCredit > 0 ? "text-purple-400" : "text-white"
-              }
-            />
-            <SummaryRow
-              label="Change given"
-              value={formatCurrency(totals.changeGiven)}
-              valueClassName={
-                totals.changeGiven > 0 ? "text-emerald-400" : "text-white"
-              }
-            />
-          </section>
-
-          <section className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-            <h2 className="font-semibold text-white">Payment Options</h2>
-
-            <div className="mt-4 grid gap-3">
-              {canCollectPayment && (
-                <button
-                  type="button"
-                  onClick={() => setPaymentModalOpen(true)}
-                  className="rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400"
-                >
-                  Collect Payment
-                </button>
-              )}
-
-              {canGiveChange && (
-                <button
-                  type="button"
-                  onClick={handleSettleCustomerCredit}
-                  className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/20"
-                >
-                  Give Change {formatCurrency(totals.customerCredit)}
-                </button>
-              )}
-
-              {!canCollectPayment && !canGiveChange && (
-                <div className="rounded-xl border border-white/10 bg-zinc-950 p-4 text-sm text-zinc-500">
-                  No pending payment action for this order.
+      {/* Items */}
+      <Card>
+        <CardHeader title="What was delivered" icon={FiShoppingBag} />
+        {delivery.items?.length > 0 ? (
+          <ul className="divide-y divide-line">
+            {delivery.items.map((item, index) => (
+              <li key={`${item.name}-${index}`} className="flex items-start justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">{item.name || "Item"}</p>
+                  <p className="text-sm text-muted">
+                    {[
+                      Number(item.kg) > 0 && `${item.kg} kg`,
+                      Number(item.pricePerKg) > 0 && `${formatCurrency(item.pricePerKg)}/kg`,
+                      Number(item.quantity) > 0 && `${item.quantity} pc`,
+                      Number(item.cuttingCharge) > 0 && `cutting ${formatCurrency(item.cuttingCharge)}`,
+                      Number(item.deliveryCharge) > 0 && `delivery ${formatCurrency(item.deliveryCharge)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
                 </div>
-              )}
-            </div>
-          </section>
-        </aside>
-      </div>
+                <p className="tabular shrink-0 font-semibold text-ink">{formatCurrency(item.amount)}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-4 py-4 text-[15px] text-muted">
+            Only the total amount was entered for this order.
+          </p>
+        )}
+      </Card>
+
+      {/* Payment details */}
+      <Card>
+        <CardHeader title="Payment details" icon={FiCreditCard} />
+        <div className="divide-y divide-line px-4 py-1 text-[15px]">
+          <Row label="Paid by" value={formatPaymentMethod(delivery.paymentMethod)} />
+          <Row label="Bill amount" value={formatCurrency(totalAmount)} />
+          <Row label="Paid" value={formatCurrency(paidAmount)} tone="success" />
+          <Row label="Still due" value={formatCurrency(dueAmount)} tone={dueAmount > 0 ? "warning" : undefined} />
+          {customerCredit > 0 && <Row label="Change to give back" value={formatCurrency(customerCredit)} tone="accent" />}
+          {changeGiven > 0 && <Row label="Change given" value={formatCurrency(changeGiven)} />}
+        </div>
+      </Card>
 
       <PaymentModal
         key={`${delivery._id}-${paymentModalOpen}`}
@@ -506,14 +274,14 @@ export default function DeliveryDetailPage() {
 
       <ConfirmDialog
         open={settleDialogOpen}
-        title="Give change?"
-        description={`Give change ${formatCurrency(totals.customerCredit)} and close this order customer credit.`}
-        tone="warning"
-        confirmLabel="Close Credit"
+        title={`Give back ${formatCurrency(customerCredit)}?`}
+        description={`Confirm you returned ${formatCurrency(customerCredit)} in cash to ${delivery.customer?.name || "the customer"}. This closes the extra amount on this order.`}
+        tone="success"
+        confirmLabel="Yes, given back"
         loading={settleLoading}
         onClose={() => setSettleDialogOpen(false)}
         onConfirm={confirmSettleCustomerCredit}
       />
-    </main>
+    </Page>
   );
 }

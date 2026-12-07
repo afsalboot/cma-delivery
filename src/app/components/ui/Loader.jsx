@@ -1,5 +1,4 @@
 const dotDelays = ["0ms", "120ms", "240ms"];
-const barDelays = ["0ms", "110ms", "220ms", "330ms"];
 
 export function Spinner({ className = "" }) {
   return (
@@ -7,7 +6,7 @@ export function Spinner({ className = "" }) {
       {dotDelays.map((delay) => (
         <span
           key={delay}
-          className="h-1.5 w-1.5 rounded-full bg-current opacity-80 loader-dot"
+          className="loader-dot h-1.5 w-1.5 rounded-full bg-current opacity-80"
           style={{ animationDelay: delay }}
         />
       ))}
@@ -23,39 +22,29 @@ export function ButtonLoader() {
   );
 }
 
+// Skeleton shaped like a typical page: header, a couple of tiles, a list.
 export default function PageLoader({ label = "Loading" }) {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center px-4">
-      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/80 p-6 shadow-2xl backdrop-blur-xl">
-        <div className="absolute left-0 right-0 top-0 h-px overflow-hidden bg-white/10">
-          <span className="block h-full w-1/2 bg-emerald-300 loader-sweep" />
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl border border-emerald-300/20 bg-emerald-300/10">
-            <div className="flex h-9 items-end gap-1.5 text-emerald-300">
-              {barDelays.map((delay, index) => (
-                <span
-                  key={delay}
-                  className="w-2 rounded-full bg-current loader-bar"
-                  style={{
-                    animationDelay: delay,
-                    height: `${18 + index * 5}px`,
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="min-w-0 flex-1 text-left">
-            <p className="text-sm font-semibold text-white">{label}</p>
-            <div className="mt-3 space-y-2">
-              <span className="block h-2.5 w-full rounded-full bg-white/10 loader-shimmer" />
-              <span className="block h-2.5 w-2/3 rounded-full bg-white/10 loader-shimmer" />
-            </div>
-          </div>
-        </div>
+    <div className="mx-auto w-full max-w-3xl space-y-4 pt-1" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <span className="skeleton block h-8 w-44 rounded-lg" />
+      <div className="grid grid-cols-2 gap-3">
+        <span className="skeleton block h-24 rounded-2xl" />
+        <span className="skeleton block h-24 rounded-2xl" />
       </div>
+      {[0, 1, 2, 3].map((row) => (
+        <div
+          key={row}
+          className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4"
+        >
+          <span className="skeleton block size-11 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <span className="skeleton block h-4 w-2/5 rounded" />
+            <span className="skeleton block h-3 w-3/5 rounded" />
+          </div>
+          <span className="skeleton block h-5 w-16 rounded" />
+        </div>
+      ))}
     </div>
   );
 }

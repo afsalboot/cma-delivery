@@ -1,53 +1,56 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import toast from "react-hot-toast";
-import {
-  FiEdit2,
-  FiMapPin,
-  FiPhone,
-  FiRefreshCcw,
-  FiSearch,
-  FiUser,
-} from "react-icons/fi";
+import { FiEdit2, FiSearch, FiUsers } from "react-icons/fi";
 
-import {
-  getCustomers,
-  updateCustomer,
-} from "@/service/customerApi";
+import { getCustomers, updateCustomer } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
-import PageLoader, { ButtonLoader } from "../components/ui/Loader";
+import { formatCurrency } from "@/utils/format";
+import PageLoader from "../components/ui/Loader";
+import {
+  Avatar,
+  Button,
+  Card,
+  ChipGroup,
+  EmptyState,
+  Field,
+  IconButton,
+  Input,
+  Page,
+  PageHeader,
+  Select,
+  Sheet,
+  cn,
+  inputClass,
+} from "../components/ui/kit";
 
-const currencyFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
+const PAGE_SIZE = 30;
+const emptyForm = { name: "", phone: "", place: "" };
 
-const formatCurrency = (value) => currencyFormatter.format(Number(value || 0));
-
-const emptyForm = {
-  name: "",
-  phone: "",
-  place: "",
+const sorters = {
+  recent: (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0),
+  due: (a, b) => Number(b.totalCredit || 0) - Number(a.totalCredit || 0),
+  name: (a, b) => String(a.name || "").localeCompare(String(b.name || "")),
+  orders: (a, b) => Number(b.totalOrders || 0) - Number(a.totalOrders || 0),
 };
 
 export default function CustomersPage() {
-  const router = useRouter();
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [show, setShow] = useState("all");
+  const [sort, setSort] = useState("recent");
+  const [visible, setVisible] = useState(PAGE_SIZE);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
   const loadCustomers = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getCustomers();
-      setCustomers(data || []);
+      setCustomers((await getCustomers()) || []);
     } catch (error) {
       console.error(error);
       toast.error(getErrorMessage(error, "Failed to load customers"));
@@ -62,33 +65,39 @@ export default function CustomersPage() {
     return () => window.clearTimeout(timeoutId);
   }, [loadCustomers]);
 
+  const counts = useMemo(
+    () => ({
+      all: customers.length,
+      due: customers.filter((customer) => Number(customer.totalCredit || 0) > 0).length,
+      balance: customers.filter((customer) => Number(customer.customerCreditBalance || 0) > 0).length,
+    }),
+    [customers],
+  );
+
   const filteredCustomers = useMemo(() => {
     const term = search.trim().toLowerCase();
 
-    if (!term) {
-      return customers;
-    }
+    return customers
+      .filter((customer) => {
+        if (show === "due" && Number(customer.totalCredit || 0) <= 0) return false;
+        if (show === "balance" && Number(customer.customerCreditBalance || 0) <= 0) return false;
 
-    return customers.filter((customer) => {
-      return [
-        customer.name,
-        customer.phone,
-        customer.place,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(term);
-    });
-  }, [customers, search]);
+        return (
+          !term ||
+          [customer.name, customer.phone, customer.place].filter(Boolean).join(" ").toLowerCase().includes(term)
+        );
+      })
+      .sort(sorters[sort]);
+  }, [customers, search, show, sort]);
+
+  const totalDue = useMemo(
+    () => customers.reduce((sum, customer) => sum + Number(customer.totalCredit || 0), 0),
+    [customers],
+  );
 
   const openEdit = (customer) => {
     setEditingCustomer(customer);
-    setForm({
-      name: customer.name || "",
-      phone: customer.phone || "",
-      place: customer.place || "",
-    });
+    setForm({ name: customer.name || "", phone: customer.phone || "", place: customer.place || "" });
   };
 
   const closeEdit = () => {
@@ -101,7 +110,7 @@ export default function CustomersPage() {
   };
 
   const handleSave = async (event) => {
-    event.preventDefault();
+    event?.preventDefault();
 
     if (!editingCustomer?._id) {
       return;
@@ -121,12 +130,11 @@ export default function CustomersPage() {
       });
 
       setCustomers((current) =>
-        current.map((customer) =>
-          customer._id === updatedCustomer._id ? updatedCustomer : customer,
-        ),
+        current.map((customer) => (customer._id === updatedCustomer._id ? updatedCustomer : customer)),
       );
       toast.success("Customer updated");
-      closeEdit();
+      setEditingCustomer(null);
+      setForm(emptyForm);
     } catch (error) {
       console.error(error);
       toast.error(getErrorMessage(error, "Failed to update customer"));
@@ -135,204 +143,170 @@ export default function CustomersPage() {
     }
   };
 
+  const updateList = (setter) => (value) => {
+    setter(value);
+    setVisible(PAGE_SIZE);
+  };
+
   if (loading && customers.length === 0) {
     return <PageLoader label="Loading customers" />;
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-4 px-3 pb-24 text-white sm:space-y-5 sm:px-4 md:px-0 md:pb-0">
-      <header className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl sm:p-5">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-300">
-              <FiUser />
-              Customer module
-            </div>
-            <h1 className="mt-4 text-2xl font-bold text-white sm:text-4xl">
-              Customers
-            </h1>
-            <p className="mt-2 text-sm text-zinc-500">
-              Edit customer name/mobile and open each customer transaction history.
-            </p>
-          </div>
+    <Page>
+      <PageHeader
+        title="Customers"
+        subtitle={`${customers.length} customers · ${formatCurrency(totalDue)} to collect`}
+      />
 
-          <button
-            type="button"
-            onClick={loadCustomers}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-medium text-zinc-300 transition hover:bg-white/10"
+      <label className="relative block">
+        <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => updateList(setSearch)(event.target.value)}
+          placeholder="Search name, phone or place"
+          className={cn(inputClass, "pl-10")}
+        />
+      </label>
+
+      <div className="flex items-center gap-2">
+        <ChipGroup
+          className="min-w-0 flex-1"
+          value={show}
+          onChange={updateList(setShow)}
+          options={[
+            { value: "all", label: "All", count: counts.all },
+            { value: "due", label: "Owes money", count: counts.due },
+            { value: "balance", label: "Has balance", count: counts.balance },
+          ]}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 px-1">
+        <span className="text-sm text-muted">{filteredCustomers.length} shown</span>
+        <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm text-muted">
+          Sort
+          <Select
+            value={sort}
+            onChange={(event) => updateList(setSort)(event.target.value)}
+            className="h-9 w-auto rounded-lg py-0 text-sm"
           >
-            <FiRefreshCcw size={16} />
-            Refresh
-          </button>
-        </div>
-      </header>
-
-      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur-xl">
-        <label className="relative block">
-          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name, mobile, or place"
-            className="h-11 w-full rounded-xl border border-white/10 bg-zinc-950/80 pl-10 pr-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500"
-          />
+            <option value="recent">Newest first</option>
+            <option value="due">Most due</option>
+            <option value="orders">Most orders</option>
+            <option value="name">Name A–Z</option>
+          </Select>
         </label>
-      </section>
+      </div>
 
       {filteredCustomers.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-10 text-center text-sm text-zinc-500">
-          No customers found
-        </div>
+        <Card>
+          <EmptyState
+            icon={FiUsers}
+            title="No customers found"
+            text={search ? "Try a different name, phone or place." : "Customers are added when you create a delivery."}
+          />
+        </Card>
       ) : (
-        <section className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {filteredCustomers.map((customer) => (
-            <div
-              key={customer._id}
-              className="rounded-xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-xl transition hover:border-emerald-400/30 hover:bg-white/[0.07]"
-            >
-              <button
-                type="button"
-                onClick={() => router.push(`/customers/${customer._id}`)}
-                className="block w-full text-left"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-base font-semibold text-white">
-                      {customer.name || "Unknown Customer"}
-                    </h2>
-                    <div className="mt-1.5 space-y-1 text-xs text-zinc-400">
-                      <p className="flex items-center gap-2">
-                        <FiPhone className="shrink-0 text-zinc-500" size={13} />
-                        <span className="truncate">{customer.phone || "-"}</span>
-                      </p>
-                      <p className="flex items-center gap-2">
-                        <FiMapPin className="shrink-0 text-zinc-500" size={13} />
-                        <span className="truncate">{customer.place || "-"}</span>
-                      </p>
-                    </div>
-                  </div>
+        <Card as="ul" className="divide-y divide-line overflow-hidden">
+          {filteredCustomers.slice(0, visible).map((customer) => {
+            const due = Number(customer.totalCredit || 0);
+            const balance = Number(customer.customerCreditBalance || 0);
 
-                  <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-300">
-                    {customer.totalOrders || 0} orders
-                  </span>
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-2 text-xs">
-                  <div className="min-w-0">
-                    <p className="text-xs text-zinc-500">Spent</p>
-                    <p className="mt-0.5 truncate font-bold text-white">
-                      {formatCurrency(customer.totalSpent)}
+            return (
+              <li key={customer._id} className="flex items-center">
+                <Link
+                  href={`/customers/${customer._id}`}
+                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 transition hover:bg-surface-2"
+                >
+                  <Avatar name={customer.name} tone={due > 0 ? "danger" : balance > 0 ? "accent" : "brand"} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-ink">{customer.name || "Unknown customer"}</p>
+                    <p className="truncate text-sm text-muted">
+                      {[customer.place, customer.phone, `${customer.totalOrders || 0} order${Number(customer.totalOrders) === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  <div className="min-w-0 text-right">
-                    <p className="text-xs text-zinc-500">Due</p>
-                    <p className="mt-0.5 truncate font-bold text-amber-300">
-                      {formatCurrency(customer.totalCredit)}
-                    </p>
+                  <div className="min-w-22 shrink-0 pr-1 text-right">
+                    {due > 0 ? (
+                      <>
+                        <p className="tabular font-bold text-danger">{formatCurrency(due)}</p>
+                        <p className="text-xs text-subtle">due</p>
+                      </>
+                    ) : balance > 0 ? (
+                      <>
+                        <p className="tabular font-bold text-accent">{formatCurrency(balance)}</p>
+                        <p className="text-xs text-subtle">balance</p>
+                      </>
+                    ) : (
+                      <p className="text-sm text-subtle">No due</p>
+                    )}
                   </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openEdit(customer)}
-                className="mt-3 inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-white/10 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <FiEdit2 size={15} />
-                Edit
-              </button>
-            </div>
-          ))}
-        </section>
+                </Link>
+                <IconButton
+                  icon={FiEdit2}
+                  label={`Edit ${customer.name || "customer"}`}
+                  variant="ghost"
+                  size="sm"
+                  className="mx-2"
+                  onClick={() => openEdit(customer)}
+                />
+              </li>
+            );
+          })}
+        </Card>
       )}
 
-      {editingCustomer && (
-        <div className="fixed inset-0 z-[80] flex items-end bg-black/70 px-3 pb-3 backdrop-blur-sm sm:items-center sm:justify-center sm:p-4">
-          <form
-            onSubmit={handleSave}
-            className="w-full rounded-3xl border border-white/10 bg-zinc-950 p-4 shadow-2xl sm:max-w-md sm:p-5"
-          >
-            <div className="mb-4">
-              <h2 className="text-xl font-bold text-white">Edit Customer</h2>
-              <p className="mt-1 text-sm text-zinc-500">
-                Update customer name, mobile, and place.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-400">
-                  Name
-                </span>
-                <input
-                  value={form.name}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-sm text-white outline-none transition focus:border-emerald-500"
-                  placeholder="Customer name"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-400">
-                  Mobile
-                </span>
-                <input
-                  value={form.phone}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      phone: event.target.value,
-                    }))
-                  }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-sm text-white outline-none transition focus:border-emerald-500"
-                  placeholder="Mobile number"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-400">
-                  Place
-                </span>
-                <input
-                  value={form.place}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      place: event.target.value,
-                    }))
-                  }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-sm text-white outline-none transition focus:border-emerald-500"
-                  placeholder="Place"
-                />
-              </label>
-            </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={closeEdit}
-                disabled={saving}
-                className="h-11 rounded-xl border border-white/10 text-sm font-medium text-zinc-300 transition hover:bg-white/10 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="h-11 rounded-xl bg-emerald-400 text-sm font-bold text-zinc-950 transition hover:bg-emerald-300 disabled:opacity-70"
-              >
-                {saving ? <ButtonLoader label="Saving" /> : "Save"}
-              </button>
-            </div>
-          </form>
-        </div>
+      {visible < filteredCustomers.length && (
+        <Button variant="secondary" block onClick={() => setVisible((count) => count + PAGE_SIZE)}>
+          Show more ({filteredCustomers.length - visible} left)
+        </Button>
       )}
-    </main>
+
+      <Sheet
+        open={Boolean(editingCustomer)}
+        onClose={closeEdit}
+        dismissable={!saving}
+        title="Edit customer"
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="secondary" size="lg" onClick={closeEdit} disabled={saving}>
+              Cancel
+            </Button>
+            <Button size="lg" onClick={handleSave} loading={saving}>
+              Save
+            </Button>
+          </div>
+        }
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <Field label="Name">
+            <Input
+              value={form.name}
+              onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+              placeholder="Customer name"
+              required
+            />
+          </Field>
+          <Field label="Phone" optional>
+            <Input
+              type="tel"
+              inputMode="tel"
+              value={form.phone}
+              onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
+              placeholder="Mobile number"
+            />
+          </Field>
+          <Field label="Place" optional>
+            <Input
+              value={form.place}
+              onChange={(event) => setForm((current) => ({ ...current, place: event.target.value }))}
+              placeholder="Place"
+            />
+          </Field>
+          <button type="submit" hidden />
+        </form>
+      </Sheet>
+    </Page>
   );
 }

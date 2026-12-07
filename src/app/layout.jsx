@@ -1,17 +1,11 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-import {
-  DashboardProvider,
-} from "@/context/DashboardContext";
+import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider, themeInitScript } from "@/context/ThemeContext";
 
-import {
-  DeliveryProvider,
-} from "@/context/DeliveryContext";
-
-import AppLayout from "./components/layout/AppLayout";
+import AuthGate from "./components/auth/AuthGate";
 import AppToaster from "./components/ui/AppToaster";
-import { PaymentProvider } from "../context/PaymentContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,12 +19,11 @@ const geistMono = Geist_Mono({
 
 export const metadata = {
   title: "CMA Delivery",
-  description:
-    "Delivery tracking and revenue management dashboard",
+  description: "Delivery tracking and revenue management dashboard",
   applicationName: "CMA Delivery",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "CMA Delivery",
   },
   icons: {
@@ -48,34 +41,30 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#09090b",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#15181d" },
+  ],
 };
 
-export default function RootLayout({
-  children,
-}) {
+export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <body className="min-h-screen overflow-x-hidden bg-black text-white">
-        <div className="fixed inset-0 -z-10 overflow-hidden">
-          <div className="absolute top-0 left-1/2 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-white/5 blur-3xl" />
-
-          <div className="absolute bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-white/[0.03] blur-3xl" />
-        </div>
-
-        <DashboardProvider>
-          <DeliveryProvider>
-            <PaymentProvider>
-            <AppLayout>
-              {children}
-            </AppLayout>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-screen overflow-x-hidden bg-app text-ink">
+        <ThemeProvider>
+          <AuthProvider>
+            {/* Login screen until signed in; then the data providers + app shell. */}
+            <AuthGate>{children}</AuthGate>
             <AppToaster />
-            </PaymentProvider>
-          </DeliveryProvider>
-        </DashboardProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

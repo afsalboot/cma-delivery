@@ -5,27 +5,24 @@ import { Toaster } from "react-hot-toast";
 export default function AppToaster() {
   return (
     <Toaster
-      position="top-right"
+      position="top-center"
+      containerStyle={{ top: "calc(env(safe-area-inset-top) + 64px)" }}
       toastOptions={{
         duration: 3500,
         style: {
-          background: "#09090b",
-          border: "1px solid rgba(255,255,255,0.10)",
-          borderRadius: "16px",
-          color: "#f4f4f5",
-          boxShadow: "0 24px 80px rgba(0,0,0,0.45)",
+          background: "var(--surface)",
+          border: "1px solid var(--line)",
+          borderRadius: "14px",
+          color: "var(--ink)",
+          boxShadow: "var(--shadow-lg)",
+          fontSize: "15px",
+          fontWeight: 500,
         },
         success: {
-          iconTheme: {
-            primary: "#34d399",
-            secondary: "#09090b",
-          },
+          iconTheme: { primary: "var(--brand)", secondary: "var(--surface)" },
         },
         error: {
-          iconTheme: {
-            primary: "#fb7185",
-            secondary: "#09090b",
-          },
+          iconTheme: { primary: "var(--danger-solid)", secondary: "var(--surface)" },
         },
       }}
     />

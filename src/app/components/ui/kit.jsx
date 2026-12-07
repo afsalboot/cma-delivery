@@ -1,0 +1,558 @@
+"use client";
+
+import { useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import clsx from "clsx";
+import { FiArrowLeft, FiInbox, FiX } from "react-icons/fi";
+
+import { Spinner } from "./Loader";
+
+export const cn = (...classes) => clsx(classes);
+
+// Buttons ----------------------------------------------------------------------
+
+const buttonVariants = {
+  primary: "bg-brand text-on-brand shadow-card hover:bg-brand-hover",
+  secondary: "border border-line bg-surface text-ink hover:bg-surface-2",
+  soft: "bg-brand-soft text-brand-text hover:brightness-95",
+  ghost: "text-muted hover:bg-surface-2 hover:text-ink",
+  danger: "bg-danger-solid text-white hover:brightness-110",
+  "danger-soft": "bg-danger-soft text-danger hover:brightness-95",
+  "warning-soft": "bg-warning-soft text-warning hover:brightness-95",
+  "accent-soft": "bg-accent-soft text-accent hover:brightness-95",
+};
+
+const buttonSizes = {
+  sm: "h-9 gap-1.5 rounded-lg px-3 text-sm",
+  md: "h-11 gap-2 rounded-xl px-4 text-[15px]",
+  lg: "h-13 gap-2 rounded-xl px-5 text-base",
+};
+
+export function Button({
+  variant = "primary",
+  size = "md",
+  href,
+  loading = false,
+  disabled = false,
+  icon: Icon,
+  block = false,
+  className,
+  children,
+  type = "button",
+  ...props
+}) {
+  const classes = cn(
+    "inline-flex max-w-full shrink-0 items-center justify-center font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
+    buttonVariants[variant],
+    buttonSizes[size],
+    block && "w-full",
+    className,
+  );
+  const content = (
+    <>
+      {loading ? (
+        <Spinner />
+      ) : (
+        Icon && <Icon className="shrink-0" size={size === "sm" ? 15 : 18} />
+      )}
+      {children != null && children !== false && <span className="min-w-0 truncate">{children}</span>}
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link href={href} className={classes} {...props}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type={type}
+      disabled={disabled || loading}
+      className={classes}
+      {...props}
+    >
+      {content}
+    </button>
+  );
+}
+
+const iconButtonSizes = {
+  sm: "size-9 rounded-lg",
+  md: "size-11 rounded-xl",
+};
+
+export function IconButton({
+  icon: Icon,
+  label,
+  variant = "secondary",
+  size = "md",
+  href,
+  className,
+  ...props
+}) {
+  const classes = cn(
+    "inline-flex shrink-0 items-center justify-center transition active:scale-95 disabled:pointer-events-none disabled:opacity-50",
+    buttonVariants[variant],
+    iconButtonSizes[size],
+    className,
+  );
+
+  if (href) {
+    return (
+      <Link href={href} aria-label={label} title={label} className={classes} {...props}>
+        <Icon size={18} />
+      </Link>
+    );
+  }
+
+  return (
+    <button type="button" aria-label={label} title={label} className={classes} {...props}>
+      <Icon size={18} />
+    </button>
+  );
+}
+
+// Surfaces -----------------------------------------------------------------------
+
+export function Card({ as: Tag = "section", className, children, ...props }) {
+  return (
+    <Tag
+      className={cn(
+        "rounded-2xl border border-line bg-surface shadow-card",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+export function CardHeader({ title, subtitle, icon: Icon, action, className }) {
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3 border-b border-line px-4 py-3.5",
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        {Icon && (
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
+            <Icon size={17} />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-semibold text-ink">{title}</h2>
+          {subtitle && <p className="truncate text-sm text-subtle">{subtitle}</p>}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+const badgeTones = {
+  neutral: "bg-surface-3 text-muted",
+  brand: "bg-brand-soft text-brand-text",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
+  info: "bg-info-soft text-info",
+  accent: "bg-accent-soft text-accent",
+};
+
+export function Badge({ tone = "neutral", icon: Icon, className, children }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+        badgeTones[tone],
+        className,
+      )}
+    >
+      {Icon && <Icon size={12} />}
+      {children}
+    </span>
+  );
+}
+
+const toneText = {
+  neutral: "text-ink",
+  brand: "text-brand-text",
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+  info: "text-info",
+  accent: "text-accent",
+  muted: "text-muted",
+};
+
+export const toneTextClass = (tone) => toneText[tone] || toneText.neutral;
+
+const toneIcon = {
+  neutral: "bg-surface-2 text-muted",
+  brand: "bg-brand-soft text-brand-text",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
+  info: "bg-info-soft text-info",
+  accent: "bg-accent-soft text-accent",
+};
+
+export function StatTile({ label, value, hint, icon: Icon, tone = "neutral", className }) {
+  return (
+    <Card className={cn("p-4", className)}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="truncate text-sm font-medium text-muted">{label}</p>
+        {Icon && (
+          <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", toneIcon[tone])}>
+            <Icon size={15} />
+          </span>
+        )}
+      </div>
+      <p className={cn("tabular mt-2 truncate text-2xl font-bold", toneText[tone] && tone !== "neutral" ? toneText[tone] : "text-ink")}>
+        {value}
+      </p>
+      {hint && <p className="mt-1 truncate text-sm text-subtle">{hint}</p>}
+    </Card>
+  );
+}
+
+export function Row({ label, value, tone, strong = false, className }) {
+  return (
+    <div className={cn("flex items-center justify-between gap-4 py-2", className)}>
+      <span className={cn("min-w-0 text-muted", strong && "font-semibold text-ink")}>
+        {label}
+      </span>
+      <span
+        className={cn(
+          "tabular shrink-0 text-right font-semibold",
+          tone ? toneText[tone] : "text-ink",
+          strong && "text-lg font-bold",
+        )}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+export function Avatar({ name, tone = "brand", className }) {
+  const initials = String(name || "?")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold",
+        toneIcon[tone],
+        className,
+      )}
+    >
+      {initials || "?"}
+    </span>
+  );
+}
+
+// Page structure --------------------------------------------------------------------
+
+export function Page({ className, children, width = "max-w-3xl" }) {
+  return (
+    <div className={cn("mx-auto w-full space-y-4 pb-6", width, className)}>
+      {children}
+    </div>
+  );
+}
+
+export function PageHeader({ title, subtitle, back = false, backHref, actions }) {
+  const router = useRouter();
+
+  return (
+    <header className="flex items-start gap-3 pt-1">
+      {(back || backHref) && (
+        <IconButton
+          icon={FiArrowLeft}
+          label="Go back"
+          variant="secondary"
+          onClick={backHref ? undefined : () => router.back()}
+          href={backHref}
+        />
+      )}
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-2xl font-bold tracking-tight text-ink">{title}</h1>
+        {subtitle && <p className="mt-0.5 truncate text-[15px] text-muted">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+export function SectionTitle({ children, action, className }) {
+  return (
+    <div className={cn("flex items-center justify-between gap-3 px-1", className)}>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-subtle">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+export function EmptyState({ icon: Icon = FiInbox, title, text, action, className }) {
+  return (
+    <div className={cn("flex flex-col items-center px-6 py-10 text-center", className)}>
+      <span className="grid size-12 place-items-center rounded-full bg-surface-2 text-subtle">
+        <Icon size={22} />
+      </span>
+      <p className="mt-3 font-semibold text-ink">{title}</p>
+      {text && <p className="mt-1 max-w-xs text-sm text-muted">{text}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+// Forms -------------------------------------------------------------------------------
+
+export const inputClass =
+  "h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:opacity-60";
+
+export function Field({ label, hint, optional = false, className, children }) {
+  return (
+    <label className={cn("block", className)}>
+      <span className="mb-1.5 block text-sm font-semibold text-ink">
+        {label}
+        {optional && <span className="ml-1 font-normal text-subtle">(optional)</span>}
+      </span>
+      {children}
+      {hint && <span className="mt-1.5 block text-sm text-subtle">{hint}</span>}
+    </label>
+  );
+}
+
+export function Input({ className, ...props }) {
+  return <input className={cn(inputClass, className)} {...props} />;
+}
+
+export function Select({ className, children, ...props }) {
+  return (
+    <select className={cn(inputClass, "pr-8", className)} {...props}>
+      {children}
+    </select>
+  );
+}
+
+export function Segmented({ options, value, onChange, className, size = "md" }) {
+  return (
+    <div
+      role="tablist"
+      className={cn(
+        "grid gap-1 rounded-xl bg-surface-2 p-1",
+        className,
+      )}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      {options.map((option) => {
+        const active = option.value === value;
+        const Icon = option.icon;
+
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 font-semibold transition",
+              size === "sm" ? "h-9 text-sm" : "h-10 text-[15px]",
+              active
+                ? "bg-surface text-ink shadow-card"
+                : "text-muted hover:text-ink",
+            )}
+          >
+            {Icon && <Icon size={16} className="shrink-0" />}
+            <span className="truncate">{option.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Overlays ------------------------------------------------------------------------------
+
+// Bottom sheet on phones, centred dialog on larger screens.
+export function Sheet({ open, onClose, title, subtitle, children, footer, size = "md", dismissable = true }) {
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    const previous = document.body.style.overflow;
+    const onKey = (event) => {
+      if (event.key === "Escape" && dismissable) {
+        onClose?.();
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, onClose, dismissable]);
+
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4">
+      <button
+        type="button"
+        aria-label="Close"
+        tabIndex={-1}
+        onClick={dismissable ? onClose : undefined}
+        className="animate-fade absolute inset-0 bg-overlay backdrop-blur-[2px]"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        className={cn(
+          "animate-sheet relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop sm:rounded-3xl",
+          size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md",
+        )}
+      >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />
+        {(title || onClose) && (
+          <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-3 sm:pt-5">
+            <div className="min-w-0 flex-1">
+              {title && <h2 className="truncate text-lg font-bold text-ink">{title}</h2>}
+              {subtitle && <p className="mt-0.5 truncate text-sm text-muted">{subtitle}</p>}
+            </div>
+            {onClose && dismissable && (
+              <IconButton icon={FiX} label="Close" variant="ghost" size="sm" onClick={onClose} />
+            )}
+          </div>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+        {footer && (
+          <div className="shrink-0 border-t border-line bg-surface px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 sm:pb-5">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// A list of actions shown as a bottom sheet (never clipped by cards, easy to tap).
+// items: [{ label, icon, onClick, tone: "danger" | undefined, hint }]
+export function ActionSheet({ open, onClose, title, subtitle, items = [] }) {
+  return (
+    <Sheet open={open} onClose={onClose} title={title} subtitle={subtitle}>
+      <div className="-mx-2 space-y-1">
+        {items.filter(Boolean).map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => {
+                onClose?.();
+                item.onClick?.();
+              }}
+              className={cn(
+                "flex min-h-13 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium transition hover:bg-surface-2",
+                item.tone === "danger" ? "text-danger" : "text-ink",
+              )}
+            >
+              {Icon && (
+                <span
+                  className={cn(
+                    "grid size-9 shrink-0 place-items-center rounded-lg",
+                    item.tone === "danger" ? "bg-danger-soft" : "bg-surface-2",
+                  )}
+                >
+                  <Icon size={17} />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                {item.label}
+                {item.hint && <span className="block text-sm font-normal text-subtle">{item.hint}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Sheet>
+  );
+}
+
+// Horizontal, scrollable filter chips.
+export function ChipGroup({ options, value, onChange, className }) {
+  return (
+    <div className={cn("-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]", className)}>
+      {options.map((option) => {
+        const active = option.value === value;
+
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition",
+              active
+                ? "border-ink bg-ink text-surface"
+                : "border-line bg-surface text-muted hover:text-ink",
+            )}
+          >
+            {option.label}
+            {option.count !== undefined && (
+              <span className={cn("tabular text-xs", active ? "opacity-70" : "text-subtle")}>
+                {option.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Skeletons ---------------------------------------------------------------------------------
+
+export function Skeleton({ className }) {
+  return <span className={cn("skeleton block rounded-lg", className)} />;
+}
+
+export function ListSkeleton({ rows = 4 }) {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: rows }).map((_, index) => (
+        <Card key={index} className="flex items-center gap-3 p-4">
+          <Skeleton className="size-11 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3 w-3/5" />
+          </div>
+          <Skeleton className="h-5 w-16" />
+        </Card>
+      ))}
+    </div>
+  );
+}

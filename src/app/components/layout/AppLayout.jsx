@@ -3,14 +3,12 @@
 import Navbar from "./Navbar";
 import BottomBar from "./BottomBar";
 
-export default function AppLayout({
-  children,
-}) {
+export default function AppLayout({ children }) {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-zinc-950 via-black to-zinc-950 text-white">
+    <div className="min-h-screen bg-app text-ink">
       <Navbar />
 
-      <main className="px-4 pb-32 sm:pb-36">
+      <main className="px-4 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] pt-3">
         {children}
       </main>
 

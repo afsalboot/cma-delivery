@@ -1,29 +1,148 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Theme ----------------------------------------------------------------------
+   Semantic colour tokens. Components use these (bg-surface, text-ink, ...)
+   instead of raw palette colours, so Light / Dark / System all work from one
+   set of markup. The active theme is set on <html data-theme="..."> by the
+   inline script in layout.jsx before first paint. */
+
+:root,
+[data-theme="light"] {
+  --app: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f3f5f8;
+  --surface-3: #e8ebf0;
+  --line: #e2e5ea;
+  --line-strong: #cbd1da;
+  --ink: #111827;
+  --muted: #4b5563;
+  --subtle: #6b7280;
+
+  --brand: #059669;
+  --brand-hover: #047857;
+  --on-brand: #ffffff;
+  --brand-soft: #e1f5ec;
+  --brand-text: #047857;
+
+  --success: #047857;
+  --success-soft: #dcfce7;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --danger-solid: #dc2626;
+  --info: #1d4ed8;
+  --info-soft: #dbeafe;
+  --accent: #6d28d9;
+  --accent-soft: #ede9fe;
+
+  --overlay: rgb(17 24 39 / 0.45);
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.06);
+  --shadow-lg: 0 12px 32px rgb(16 24 40 / 0.14);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --app: #0b0d10;
+  --surface: #15181d;
+  --surface-2: #1c2027;
+  --surface-3: #262b33;
+  --line: #272c34;
+  --line-strong: #39404b;
+  --ink: #f3f4f6;
+  --muted: #b6bfcb;
+  --subtle: #8b95a3;
+
+  --brand: #34d399;
+  --brand-hover: #6ee7b7;
+  --on-brand: #04261a;
+  --brand-soft: rgb(52 211 153 / 0.14);
+  --brand-text: #6ee7b7;
+
+  --success: #4ade80;
+  --success-soft: rgb(74 222 128 / 0.14);
+  --warning: #fbbf24;
+  --warning-soft: rgb(251 191 36 / 0.14);
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.14);
+  --danger-solid: #ef4444;
+  --info: #60a5fa;
+  --info-soft: rgb(96 165 250 / 0.14);
+  --accent: #a78bfa;
+  --accent-soft: rgb(167 139 250 / 0.16);
+
+  --overlay: rgb(0 0 0 / 0.65);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-app: var(--app);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-text: var(--brand-text);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-solid: var(--danger-solid);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-overlay: var(--overlay);
+
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--app);
 }
 
 body {
-  font-family: var(--font-geist-sans);
+  background: var(--app);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 15px;
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
+  -webkit-font-smoothing: antialiased;
+  /* Long names without spaces wrap instead of widening the page. */
+  overflow-wrap: anywhere;
+  overflow-x: clip;
+}
+
+/* Flex/grid children may shrink below their text width, so cards stay the
+   same width as the screen however long a name is. */
+@layer base {
+  main :where(div, section, article, li, a) {
+    min-width: 0;
+  }
+}
+
+/* Amounts line up when stacked. */
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 input[type="number"] {
@@ -37,8 +156,17 @@ input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
 }
 
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+}
+
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
 ::-webkit-scrollbar {
-  width: 4px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -46,9 +174,11 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--line-strong);
   border-radius: 9999px;
 }
+
+/* Loaders ------------------------------------------------------------------ */
 
 @keyframes loader-dot {
   0%,
@@ -58,38 +188,38 @@ input[type="number"]::-webkit-outer-spin-button {
     opacity: 0.45;
   }
   40% {
-    transform: translateY(-5px);
+    transform: translateY(-4px);
     opacity: 1;
   }
 }
 
-@keyframes loader-bar {
+@keyframes skeleton-pulse {
   0%,
   100% {
-    transform: scaleY(0.45);
-    opacity: 0.45;
+    opacity: 1;
   }
   50% {
-    transform: scaleY(1);
+    opacity: 0.55;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
     opacity: 1;
   }
 }
 
-@keyframes loader-sweep {
-  0% {
-    transform: translateX(-110%);
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
-  100% {
-    transform: translateX(230%);
-  }
-}
-
-@keyframes loader-shimmer {
-  0% {
-    background-position: 180% 0;
-  }
-  100% {
-    background-position: -180% 0;
+  to {
+    opacity: 1;
   }
 }
 
@@ -97,22 +227,24 @@ input[type="number"]::-webkit-outer-spin-button {
   animation: loader-dot 0.9s ease-in-out infinite;
 }
 
-.loader-bar {
-  animation: loader-bar 0.9s ease-in-out infinite;
-  transform-origin: bottom;
+.skeleton {
+  background: var(--surface-3);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
 
-.loader-sweep {
-  animation: loader-sweep 1.4s ease-in-out infinite;
+.animate-sheet {
+  animation: sheet-in 0.22s ease-out;
 }
 
-.loader-shimmer {
-  background-image: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.06),
-    rgba(110, 231, 183, 0.28),
-    rgba(255, 255, 255, 0.06)
-  );
-  background-size: 220% 100%;
-  animation: loader-shimmer 1.5s ease-in-out infinite;
+.animate-fade {
+  animation: fade-in 0.18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-dot,
+  .skeleton,
+  .animate-sheet,
+  .animate-fade {
+    animation: none;
+  }
 }

@@ -39,11 +39,11 @@ export const PaymentProvider = ({ children }) => {
     }
   };
 
-  const handleMarkCredit = async (deliveryId) => {
+  const handleMarkCredit = async (deliveryId, payload = {}) => {
     try {
       setLoading(true);
 
-      const response = await markCredit(deliveryId);
+      const response = await markCredit(deliveryId, payload);
 
       await refreshAppData();
 
@@ -95,6 +95,65 @@ export const PaymentProvider = ({ children }) => {
     }
   };
 
+  // Turns the PaymentModal result into the right API call.
+  const submitPayment = async ({
+    deliveryId,
+    customerId,
+    method,
+    receivedAmount,
+    totalAmount,
+    extraAction,
+    creditAmount,
+    cashAmount,
+    gpayAmount,
+    roundedTotalAmount,
+  }) => {
+    if (method === "SHOP_CREDIT") {
+      return handleMarkCredit(deliveryId, { roundedTotalAmount });
+    }
+
+    if (method === "CUSTOMER_CREDIT") {
+      return handleUseCustomerCredit({
+        customerId,
+        deliveryId,
+        amount: creditAmount,
+        roundedTotalAmount,
+      });
+    }
+
+    if (receivedAmount <= totalAmount) {
+      return handleReceivePayment({
+        deliveryId,
+        amount: receivedAmount,
+        method,
+        cashAmount,
+        gpayAmount,
+        roundedTotalAmount,
+      });
+    }
+
+    if (extraAction === "CHANGE") {
+      return handleReceivePayment({
+        deliveryId,
+        amount: totalAmount,
+        method,
+        cashAmount,
+        gpayAmount,
+        changeGiven: receivedAmount - totalAmount,
+        roundedTotalAmount,
+      });
+    }
+
+    return handleCreateCustomerCredit({
+      deliveryId,
+      paidAmount: receivedAmount,
+      method,
+      cashAmount,
+      gpayAmount,
+      roundedTotalAmount,
+    });
+  };
+
   return (
     <PaymentContext.Provider
       value={{
@@ -104,6 +163,7 @@ export const PaymentProvider = ({ children }) => {
         createCustomerCredit: handleCreateCustomerCredit,
         applyCustomerCredit: handleUseCustomerCredit,
         settleCustomerCredit: handleSettleCustomerCredit,
+        submitPayment,
       }}
     >
       {children}

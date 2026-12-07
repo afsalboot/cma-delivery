@@ -3,21 +3,14 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import {
-  FiChevronLeft,
-  FiChevronRight,
-  FiFilter,
-  FiRefreshCcw,
-  FiSearch,
-} from "react-icons/fi";
+import { FiPackage, FiPlus, FiSearch, FiSliders, FiX } from "react-icons/fi";
 
 import { useDeliveries } from "@/context/DeliveryContext";
 import { usePayment } from "@/context/PaymentContext";
-import {
-  formatPaymentMethod,
-  formatPaymentStatus,
-} from "@/utils/paymentLabels";
+import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { getErrorMessage } from "@/utils/errorMessage";
+import { formatCurrency, formatDateHeading, getDateKey } from "@/utils/format";
+import { getOrderStatus } from "@/utils/orderStatus";
 import { deleteCustomer } from "@/service/customerApi";
 import api from "@/utils/api";
 
@@ -25,101 +18,61 @@ import CustomerCard from "../components/deliveries/CustomerCard";
 import PaymentModal from "../components/payments/PaymentModal";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PageLoader from "../components/ui/Loader";
+import {
+  Button,
+  Card,
+  ChipGroup,
+  EmptyState,
+  Field,
+  Input,
+  Page,
+  PageHeader,
+  Select,
+  Sheet,
+  cn,
+  inputClass,
+} from "../components/ui/kit";
 
-const CUSTOMERS_PER_PAGE = 10;
+const GROUPS_PER_PAGE = 15;
+
+const emptyFilters = {
+  search: "",
+  place: "",
+  status: "",
+  method: "",
+  fromDate: "",
+  toDate: "",
+};
 
 const getDeliveryDate = (order) => order.deliveryDate || order.createdAt;
 
-const getDateKey = (value) => {
-  const date = new Date(value);
-
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-};
-
-const formatDateHeading = (value) => {
-  const date = new Date(value);
-  const today = new Date();
-  const yesterday = new Date();
-
-  yesterday.setDate(today.getDate() - 1);
-
-  if (getDateKey(date) === getDateKey(today)) {
-    return "Today";
-  }
-
-  if (getDateKey(date) === getDateKey(yesterday)) {
-    return "Yesterday";
-  }
-
-  return date.toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  });
-};
+const statusChips = [
+  { value: "", label: "All" },
+  { value: "pending", label: "Not paid" },
+  { value: "partial", label: "Part paid" },
+  { value: "credit", label: "On credit" },
+  { value: "paid", label: "Paid" },
+];
 
 export default function DeliveriesPage() {
   const router = useRouter();
-
-  const { deliveries, loading, removeDelivery, loadDeliveries } =
-    useDeliveries();
-
-  const {
-  receivePayment,
-  createCustomerCredit,
-  applyCustomerCredit,
-  markCredit,
-  settleCustomerCredit,
-  loading: paymentLoading,
-} = usePayment();
+  const { deliveries, loading, removeDelivery, loadDeliveries } = useDeliveries();
+  const { submitPayment, settleCustomerCredit, loading: paymentLoading } = usePayment();
 
   const [selectedOrder, setSelectedOrder] = useState(null);
-
-  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
-  const [confirmDialog, setConfirmDialog] = useState({
-    type: null,
-    loading: false,
-    typedName: "",
-  });
-
-  const [filters, setFilters] = useState({
-    search: "",
-    place: "",
-    status: "",
-    method: "",
-    fromDate: "",
-    toDate: "",
-  });
-  const [currentPage, setCurrentPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState({ type: null, loading: false, typedName: "" });
+  const [filters, setFilters] = useState(emptyFilters);
+  const [visibleGroups, setVisibleGroups] = useState(GROUPS_PER_PAGE);
 
   const updateFilter = (name, value) => {
-    setCurrentPage(1);
-    setFilters((current) => ({
-      ...current,
-      [name]: value,
-    }));
+    setVisibleGroups(GROUPS_PER_PAGE);
+    setFilters((current) => ({ ...current, [name]: value }));
   };
 
   const resetFilters = () => {
-    setCurrentPage(1);
-    setFilters({
-      search: "",
-      place: "",
-      status: "",
-      method: "",
-      fromDate: "",
-      toDate: "",
-    });
-  };
-
-  const handleDelete = async (id) => {
-    setConfirmDialog({
-      type: "delivery",
-      deliveryId: id,
-      loading: false,
-      typedName: "",
-    });
+    setVisibleGroups(GROUPS_PER_PAGE);
+    setFilters(emptyFilters);
   };
 
   const closeConfirmDialog = () => {
@@ -127,64 +80,73 @@ export default function DeliveriesPage() {
       return;
     }
 
-    setConfirmDialog({
-      type: null,
-      loading: false,
-      typedName: "",
-    });
+    setConfirmDialog({ type: null, loading: false, typedName: "" });
   };
 
-  const handlePaymentClick = (order) => {
-    setSelectedOrder(order);
-    setPaymentModalOpen(true);
-  };
+  const handleDelete = (id) =>
+    setConfirmDialog({ type: "delivery", deliveryId: id, loading: false, typedName: "" });
 
-  const handleCustomerDelete = async (customer, orders = []) => {
+  const handleCustomerDelete = (customer, orders = []) => {
     if (!customer?._id) {
       return;
     }
 
-    setConfirmDialog({
-      type: "customer",
-      customer,
-      orders,
-      loading: false,
-      typedName: "",
-    });
+    setConfirmDialog({ type: "customer", customer, orders, loading: false, typedName: "" });
   };
 
-  const confirmDeliveryDelete = async () => {
+  const handleSettleCustomerCredit = (customer, order) => {
+    const orderCredit = Number(order?.customerCredit || 0);
+
+    if (!customer?._id || !order?._id || orderCredit <= 0) {
+      return;
+    }
+
+    setConfirmDialog({ type: "settle", customer, order, amount: orderCredit, loading: false, typedName: "" });
+  };
+
+  const runConfirmed = async (action, successMessage, failMessage) => {
     try {
       setConfirmDialog((current) => ({ ...current, loading: true }));
-      await removeDelivery(confirmDialog.deliveryId);
-      toast.success("Delivery deleted");
-      closeConfirmDialog();
+      await action();
+      toast.success(successMessage);
+      setConfirmDialog({ type: null, loading: false, typedName: "" });
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Delete failed"));
+      toast.error(getErrorMessage(error, failMessage));
       setConfirmDialog((current) => ({ ...current, loading: false }));
     }
   };
 
-  const confirmCustomerDelete = async () => {
-    try {
-      setConfirmDialog((current) => ({ ...current, loading: true }));
-      await deleteCustomer(confirmDialog.customer._id);
-      await loadDeliveries();
-      toast.success("Customer deleted");
-      closeConfirmDialog();
-    } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error, "Customer delete failed"));
-      setConfirmDialog((current) => ({ ...current, loading: false }));
-    }
-  };
+  const confirmDeliveryDelete = () =>
+    runConfirmed(() => removeDelivery(confirmDialog.deliveryId), "Order deleted", "Delete failed");
+
+  const confirmCustomerDelete = () =>
+    runConfirmed(
+      async () => {
+        await deleteCustomer(confirmDialog.customer._id);
+        await loadDeliveries();
+      },
+      "Customer deleted",
+      "Customer delete failed",
+    );
+
+  const confirmSettleCustomerCredit = () =>
+    runConfirmed(
+      () =>
+        settleCustomerCredit({
+          customerId: confirmDialog.customer._id,
+          deliveryId: confirmDialog.order._id,
+          amount: confirmDialog.amount,
+        }),
+      "Change given and closed",
+      "Failed to close customer credit",
+    );
 
   const handleWhatsapp = async (order) => {
     const phone = String(order?.customer?.phone || "").replace(/\D/g, "");
 
     if (!phone) {
-      toast.error("Customer phone number is missing");
+      toast.error("This customer has no phone number saved");
       return;
     }
 
@@ -192,8 +154,7 @@ export default function DeliveriesPage() {
 
     try {
       const { data } = await api.get(`/whatsapp/${order._id}`);
-      const message = data?.message || "";
-      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(data?.message || "")}`;
 
       if (whatsappWindow) {
         whatsappWindow.location.href = whatsappUrl;
@@ -201,189 +162,49 @@ export default function DeliveriesPage() {
         window.location.href = whatsappUrl;
       }
     } catch (error) {
-      if (whatsappWindow) {
-        whatsappWindow.close();
-      }
-
+      whatsappWindow?.close();
       console.error(error);
       toast.error(getErrorMessage(error, "Failed to open WhatsApp bill"));
     }
   };
 
-  const handleSettleCustomerCredit = async (customer, order) => {
-    if (!customer?._id || !order?._id) {
-      return;
-    }
-
-    const orderCredit = Number(order.customerCredit || 0);
-
-    if (orderCredit <= 0) {
-      return;
-    }
-
-    setConfirmDialog({
-      type: "settle",
-      customer,
-      order,
-      amount: orderCredit,
-      loading: false,
-      typedName: "",
-    });
-  };
-
-  const confirmSettleCustomerCredit = async () => {
+  const handlePayment = async (payment) => {
     try {
-      setConfirmDialog((current) => ({ ...current, loading: true }));
-      await settleCustomerCredit({
-        customerId: confirmDialog.customer._id,
-        deliveryId: confirmDialog.order._id,
-        amount: confirmDialog.amount,
-      });
-
-      await loadDeliveries();
-      toast.success("Customer credit closed");
-      closeConfirmDialog();
+      await submitPayment(payment);
+      toast.success("Payment saved");
+      setSelectedOrder(null);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Failed to close customer credit"));
-      setConfirmDialog((current) => ({ ...current, loading: false }));
+      toast.error(getErrorMessage(error, "Payment failed"));
     }
   };
-
-  const handlePayment = async ({
-  deliveryId,
-  customerId,
-  method,
-  receivedAmount,
-  totalAmount,
-  extraAction,
-  creditAmount,
-  cashAmount,
-  gpayAmount,
-  roundedTotalAmount,
-}) => {
-  try {
-    // Shop Credit (Pay Later)
-    if (method === "SHOP_CREDIT") {
-      await markCredit(deliveryId, {
-        roundedTotalAmount,
-      });
-    }
-
-    // Customer uses existing credit balance
-    else if (method === "CUSTOMER_CREDIT") {
-      await applyCustomerCredit({
-        customerId,
-        deliveryId,
-        amount: creditAmount,
-        roundedTotalAmount,
-      });
-    }
-
-    // Exact payment
-    else if (receivedAmount === totalAmount) {
-      await receivePayment({
-        deliveryId,
-        amount: totalAmount,
-        method,
-        cashAmount,
-        gpayAmount,
-        roundedTotalAmount,
-      });
-    }
-
-    // Partial payment
-    else if (receivedAmount < totalAmount) {
-      await receivePayment({
-        deliveryId,
-        amount: receivedAmount,
-        method,
-        cashAmount,
-        gpayAmount,
-        roundedTotalAmount,
-      });
-    }
-
-    // Extra payment
-    else {
-      if (extraAction === "CHANGE") {
-        await receivePayment({
-          deliveryId,
-          amount: totalAmount,
-          method,
-          cashAmount,
-          gpayAmount,
-          changeGiven:
-            receivedAmount - totalAmount,
-          roundedTotalAmount,
-        });
-      } else {
-        console.log("CREATE CUSTOMER CREDIT");
-        await createCustomerCredit({
-          deliveryId,
-          paidAmount: receivedAmount,
-          method,
-          cashAmount,
-          gpayAmount,
-          roundedTotalAmount,
-        });
-      }
-    }
-
-    await loadDeliveries();
-
-    setPaymentModalOpen(false);
-    setSelectedOrder(null);
-    } catch (error) {
-      console.error(error);
-
-    toast.error(getErrorMessage(error, "Payment failed"));
-  }
-};
 
   const filterOptions = useMemo(() => {
     const places = new Set();
-    const statuses = new Set();
     const methods = new Set();
 
     deliveries.forEach((order) => {
-      if (order.place) {
-        places.add(order.place);
-      }
-
-      if (order.paymentStatus) {
-        statuses.add(order.paymentStatus);
-      }
-
-      if (order.paymentMethod) {
-        methods.add(order.paymentMethod);
-      }
+      if (order.place) places.add(order.place);
+      if (order.paymentMethod) methods.add(order.paymentMethod);
     });
 
     return {
       places: [...places].sort((a, b) => a.localeCompare(b)),
-      statuses: [...statuses].sort((a, b) => a.localeCompare(b)),
       methods: [...methods].sort((a, b) => a.localeCompare(b)),
     };
   }, [deliveries]);
 
-  const filteredDeliveries = useMemo(() => {
+  // Everything except the status chip, so chip counts reflect the other filters.
+  const baseFiltered = useMemo(() => {
     const search = filters.search.trim().toLowerCase();
-    const fromTime = filters.fromDate
-      ? new Date(`${filters.fromDate}T00:00:00`).getTime()
-      : null;
-    const toTime = filters.toDate
-      ? new Date(`${filters.toDate}T23:59:59`).getTime()
-      : null;
+    const fromTime = filters.fromDate ? new Date(`${filters.fromDate}T00:00:00`).getTime() : null;
+    const toTime = filters.toDate ? new Date(`${filters.toDate}T23:59:59`).getTime() : null;
 
     return deliveries.filter((order) => {
-      const orderDate = new Date(getDeliveryDate(order));
-      const orderTime = orderDate.getTime();
+      const orderTime = new Date(getDeliveryDate(order)).getTime();
       const searchableText = [
         order.invoiceNumber,
         order.place,
-        order.paymentStatus,
-        order.paymentMethod,
         order.customer?.name,
         order.customer?.phone,
         ...(order.items || []).map((item) => item.name),
@@ -392,45 +213,44 @@ export default function DeliveriesPage() {
         .join(" ")
         .toLowerCase();
 
-      if (search && !searchableText.includes(search)) {
-        return false;
-      }
-
-      if (filters.place && order.place !== filters.place) {
-        return false;
-      }
-
-      if (filters.status && order.paymentStatus !== filters.status) {
-        return false;
-      }
-
-      if (filters.method && order.paymentMethod !== filters.method) {
-        return false;
-      }
-
-      if (fromTime && orderTime < fromTime) {
-        return false;
-      }
-
-      if (toTime && orderTime > toTime) {
-        return false;
-      }
+      if (search && !searchableText.includes(search)) return false;
+      if (filters.place && order.place !== filters.place) return false;
+      if (filters.method && order.paymentMethod !== filters.method) return false;
+      if (fromTime && orderTime < fromTime) return false;
+      if (toTime && orderTime > toTime) return false;
 
       return true;
     });
-  }, [deliveries, filters]);
+  }, [deliveries, filters.search, filters.place, filters.method, filters.fromDate, filters.toDate]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { "": baseFiltered.length };
+
+    baseFiltered.forEach((order) => {
+      const key = getOrderStatus(order).key;
+      counts[key] = (counts[key] || 0) + 1;
+    });
+
+    return counts;
+  }, [baseFiltered]);
+
+  const filteredDeliveries = useMemo(
+    () =>
+      filters.status
+        ? baseFiltered.filter((order) => getOrderStatus(order).key === filters.status)
+        : baseFiltered,
+    [baseFiltered, filters.status],
+  );
 
   const dateCustomerGroups = useMemo(() => {
     const groups = [];
     const groupMap = new Map();
 
     [...filteredDeliveries]
-      .sort((first, second) => {
-        return new Date(getDeliveryDate(second)) - new Date(getDeliveryDate(first));
-      })
+      .sort((first, second) => new Date(getDeliveryDate(second)) - new Date(getDeliveryDate(first)))
       .forEach((order, index) => {
         const dateKey = getDateKey(getDeliveryDate(order));
-      const customerId = order?.customer?._id || `unknown-${index}`;
+        const customerId = order?.customer?._id || `unknown-${index}`;
         const groupKey = `${dateKey}:${customerId}`;
 
         if (!groupMap.has(groupKey)) {
@@ -438,12 +258,8 @@ export default function DeliveriesPage() {
             key: groupKey,
             dateKey,
             dateLabel: formatDateHeading(getDeliveryDate(order)),
-          customer: order?.customer || {
-            _id: customerId,
-            name: "Unknown Customer",
-            phone: "-",
-          },
-          orders: [],
+            customer: order?.customer || { _id: customerId, name: "Unknown customer" },
+            orders: [],
           };
 
           groupMap.set(groupKey, group);
@@ -456,169 +272,115 @@ export default function DeliveriesPage() {
     return groups;
   }, [filteredDeliveries]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(dateCustomerGroups.length / CUSTOMERS_PER_PAGE),
-  );
-  const activePage = Math.min(currentPage, totalPages);
-  const pageStart = (activePage - 1) * CUSTOMERS_PER_PAGE;
-  const paginatedGroups = dateCustomerGroups.slice(
-    pageStart,
-    pageStart + CUSTOMERS_PER_PAGE,
-  );
-  const paginatedDateGroups = paginatedGroups.reduce((groups, group) => {
-    const currentGroup = groups.at(-1);
+  const visibleDateGroups = useMemo(
+    () =>
+      dateCustomerGroups.slice(0, visibleGroups).reduce((groups, group) => {
+        const current = groups.at(-1);
 
-    if (!currentGroup || currentGroup.key !== group.dateKey) {
-      groups.push({
-        key: group.dateKey,
-        label: group.dateLabel,
-        groups: [group],
-      });
-    } else {
-      currentGroup.groups.push(group);
-    }
+        if (!current || current.key !== group.dateKey) {
+          groups.push({ key: group.dateKey, label: group.dateLabel, groups: [group], total: 0 });
+        } else {
+          current.groups.push(group);
+        }
 
-    return groups;
-  }, []);
-  const pageFirstItem = dateCustomerGroups.length === 0 ? 0 : pageStart + 1;
-  const pageLastItem = Math.min(
-    pageStart + CUSTOMERS_PER_PAGE,
-    dateCustomerGroups.length,
+        groups.at(-1).total += group.orders.reduce(
+          (sum, order) => sum + Number(order.totalAmount || 0),
+          0,
+        );
+
+        return groups;
+      }, []),
+    [dateCustomerGroups, visibleGroups],
   );
 
+  const extraFilterCount = [filters.place, filters.method, filters.fromDate, filters.toDate].filter(Boolean).length;
   const hasActiveFilters = Object.values(filters).some(Boolean);
-  const dialogCustomerName =
-    confirmDialog.customer?.name || "Unknown Customer";
-  const customerNameMatches =
-    confirmDialog.typedName.trim() === dialogCustomerName;
+  const dialogCustomerName = confirmDialog.customer?.name || "Unknown customer";
+  const customerNameMatches = confirmDialog.typedName.trim() === dialogCustomerName;
 
   if (loading) {
-    return <PageLoader label="Loading deliveries" />;
+    return <PageLoader label="Loading orders" />;
   }
 
   return (
     <>
-      <div className="mx-auto w-full max-w-7xl space-y-4 px-3 pb-24 sm:space-y-5 sm:px-4 md:px-0 md:pb-0">
-        <div className="mb-5 sm:mb-8">
-          <h1 className="text-2xl font-bold text-white sm:text-3xl">Deliveries</h1>
+      <Page>
+        <PageHeader
+          title="Orders"
+          subtitle={`${deliveries.length} orders in total`}
+          actions={<Button href="/deliveries/new" icon={FiPlus} size="md">New</Button>}
+        />
 
-          <p className="mt-1 text-zinc-500">
-            Manage delivery orders and collect payments.
-          </p>
+        <div className="flex gap-2">
+          <label className="relative min-w-0 flex-1">
+            <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+            <input
+              type="search"
+              value={filters.search}
+              onChange={(event) => updateFilter("search", event.target.value)}
+              placeholder="Search name, phone, invoice, place"
+              className={cn(inputClass, "pl-10")}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            aria-label="More filters"
+            className={cn(
+              "relative grid size-12 shrink-0 place-items-center rounded-xl border transition",
+              extraFilterCount > 0
+                ? "border-brand bg-brand-soft text-brand-text"
+                : "border-line bg-surface text-muted hover:bg-surface-2",
+            )}
+          >
+            <FiSliders size={19} />
+            {extraFilterCount > 0 && (
+              <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-brand text-[11px] font-bold text-on-brand">
+                {extraFilterCount}
+              </span>
+            )}
+          </button>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur-xl">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="inline-flex h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-white">
-              <FiFilter className="text-emerald-400" />
-              Filters
-            </div>
+        <ChipGroup
+          value={filters.status}
+          onChange={(value) => updateFilter("status", value)}
+          options={statusChips.map((chip) => ({ ...chip, count: statusCounts[chip.value] || 0 }))}
+        />
 
-            <div className="shrink-0 rounded-full bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-500">
-              {filteredDeliveries.length}/{deliveries.length}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1fr_auto]">
-            <label className="relative">
-              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-              <input
-                type="search"
-                value={filters.search}
-                onChange={(event) => updateFilter("search", event.target.value)}
-                placeholder="Search"
-                className="h-10 w-full rounded-lg border border-white/10 bg-zinc-950/80 pl-9 pr-2 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 sm:pl-10 sm:pr-3"
-              />
-            </label>
-
-            <select
-              value={filters.status}
-              onChange={(event) => updateFilter("status", event.target.value)}
-              className="h-10 min-w-0 rounded-lg border border-white/10 bg-zinc-950/80 px-2 text-sm text-white outline-none transition focus:border-emerald-500 sm:px-3"
-            >
-              <option value="">All status</option>
-              {filterOptions.statuses.map((status) => (
-                <option key={status} value={status}>
-                  {formatPaymentStatus(status)}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={filters.place}
-              onChange={(event) => updateFilter("place", event.target.value)}
-              className="h-10 min-w-0 rounded-lg border border-white/10 bg-zinc-950/80 px-2 text-sm text-white outline-none transition focus:border-emerald-500 sm:px-3"
-            >
-              <option value="">All places</option>
-              {filterOptions.places.map((place) => (
-                <option key={place} value={place}>
-                  {place}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={filters.method}
-              onChange={(event) => updateFilter("method", event.target.value)}
-              className="h-10 min-w-0 rounded-lg border border-white/10 bg-zinc-950/80 px-2 text-sm text-white outline-none transition focus:border-emerald-500 sm:px-3"
-            >
-              <option value="">All methods</option>
-              {filterOptions.methods.map((method) => (
-                <option key={method} value={method}>
-                  {formatPaymentMethod(method)}
-                </option>
-              ))}
-            </select>
-
-            <label className="min-w-0">
-              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                From
-              </span>
-              <input
-                type="date"
-                value={filters.fromDate}
-                onChange={(event) => updateFilter("fromDate", event.target.value)}
-                className="h-10 w-full min-w-0 rounded-lg border border-white/10 bg-zinc-950/80 px-2 text-sm text-white outline-none transition focus:border-emerald-500 sm:px-3"
-                aria-label="From date"
-              />
-            </label>
-
-            <label className="min-w-0">
-              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                To
-              </span>
-              <input
-                type="date"
-                value={filters.toDate}
-                onChange={(event) => updateFilter("toDate", event.target.value)}
-                className="h-10 w-full min-w-0 rounded-lg border border-white/10 bg-zinc-950/80 px-2 text-sm text-white outline-none transition focus:border-emerald-500 sm:px-3"
-                aria-label="To date"
-              />
-            </label>
-
-            <button
-              type="button"
-              onClick={resetFilters}
-              disabled={!hasActiveFilters}
-              className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-lg border border-white/10 px-3 text-sm font-medium text-zinc-300 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 lg:col-span-1 lg:self-end"
-            >
-              <FiRefreshCcw />
-              Reset
+        {hasActiveFilters && (
+          <div className="flex items-center justify-between gap-3 px-1 text-sm">
+            <span className="text-muted">
+              {filteredDeliveries.length} of {deliveries.length} orders
+            </span>
+            <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 font-semibold text-brand-text">
+              <FiX size={15} /> Clear filters
             </button>
           </div>
-        </div>
+        )}
 
         {dateCustomerGroups.length === 0 ? (
-          <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-10 text-center text-zinc-500">
-            No deliveries found
-          </div>
+          <Card>
+            <EmptyState
+              icon={FiPackage}
+              title={hasActiveFilters ? "No matching orders" : "No orders yet"}
+              text={hasActiveFilters ? "Try a different search or clear the filters." : "Orders you create will show up here."}
+              action={
+                hasActiveFilters ? (
+                  <Button variant="secondary" onClick={resetFilters}>Clear filters</Button>
+                ) : (
+                  <Button href="/deliveries/new" icon={FiPlus}>New delivery</Button>
+                )
+              }
+            />
+          </Card>
         ) : (
           <>
-            {paginatedDateGroups.map((dateGroup) => (
+            {visibleDateGroups.map((dateGroup) => (
               <section key={dateGroup.key} className="space-y-3">
-                <div className="sticky top-20 z-10 rounded-2xl border border-white/10 bg-zinc-950/90 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-300 backdrop-blur-xl">
-                  {dateGroup.label}
+                <div className="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-10 -mx-4 flex items-baseline justify-between bg-app/95 px-5 py-2 backdrop-blur">
+                  <h2 className="text-sm font-bold text-ink">{dateGroup.label}</h2>
+                  <span className="tabular text-sm text-subtle">{formatCurrency(dateGroup.total)}</span>
                 </div>
 
                 {dateGroup.groups.map((group) => (
@@ -626,13 +388,11 @@ export default function DeliveriesPage() {
                     key={group.key}
                     customer={group.customer}
                     orders={group.orders}
-                    onViewCustomer={(customer) =>
-                      router.push(`/deliveries/customer/${customer._id}`)
-                    }
+                    onViewCustomer={(customer) => router.push(`/deliveries/customer/${customer._id}`)}
                     onView={(order) => router.push(`/deliveries/${order._id}`)}
                     onDelete={(order) => handleDelete(order._id)}
                     onDeleteCustomer={handleCustomerDelete}
-                    onPayment={handlePaymentClick}
+                    onPayment={setSelectedOrder}
                     onSettleCustomerCredit={handleSettleCustomerCredit}
                     onWhatsapp={handleWhatsapp}
                   />
@@ -640,67 +400,82 @@ export default function DeliveriesPage() {
               </section>
             ))}
 
-            <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-zinc-400 sm:flex-row sm:items-center sm:justify-between">
-              <span>
-                Showing {pageFirstItem}-{pageLastItem} of{" "}
-                {dateCustomerGroups.length} customer groups
-              </span>
-
-              <div className="flex items-center justify-between gap-2 sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCurrentPage((page) =>
-                      Math.max(1, Math.min(page, totalPages) - 1),
-                    )
-                  }
-                  disabled={activePage === 1}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 px-3 text-sm font-medium text-zinc-300 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <FiChevronLeft />
-                  Prev
-                </button>
-
-                <span className="min-w-20 text-center text-xs text-zinc-500">
-                  Page {activePage} of {totalPages}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCurrentPage((page) =>
-                      Math.min(totalPages, Math.min(page, totalPages) + 1),
-                    )
-                  }
-                  disabled={activePage === totalPages}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 px-3 text-sm font-medium text-zinc-300 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Next
-                  <FiChevronRight />
-                </button>
-              </div>
-            </div>
+            {visibleGroups < dateCustomerGroups.length && (
+              <Button
+                variant="secondary"
+                block
+                onClick={() => setVisibleGroups((count) => count + GROUPS_PER_PAGE)}
+              >
+                Show more ({dateCustomerGroups.length - visibleGroups} left)
+              </Button>
+            )}
           </>
         )}
-      </div>
+      </Page>
+
+      <Sheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filter orders"
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() =>
+                setFilters((current) => ({ ...emptyFilters, search: current.search, status: current.status }))
+              }
+            >
+              Reset
+            </Button>
+            <Button size="lg" onClick={() => setFiltersOpen(false)}>
+              Show {filteredDeliveries.length} orders
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <Field label="Place">
+            <Select value={filters.place} onChange={(event) => updateFilter("place", event.target.value)}>
+              <option value="">All places</option>
+              {filterOptions.places.map((place) => (
+                <option key={place} value={place}>{place}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Payment method">
+            <Select value={filters.method} onChange={(event) => updateFilter("method", event.target.value)}>
+              <option value="">All methods</option>
+              {filterOptions.methods.map((method) => (
+                <option key={method} value={method}>{formatPaymentMethod(method)}</option>
+              ))}
+            </Select>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="From date">
+              <Input type="date" value={filters.fromDate} onChange={(event) => updateFilter("fromDate", event.target.value)} />
+            </Field>
+            <Field label="To date">
+              <Input type="date" value={filters.toDate} onChange={(event) => updateFilter("toDate", event.target.value)} />
+            </Field>
+          </div>
+        </div>
+      </Sheet>
 
       <PaymentModal
-        key={`${selectedOrder?._id}-${paymentModalOpen}`}
-        open={paymentModalOpen}
+        key={selectedOrder?._id || "none"}
+        open={Boolean(selectedOrder)}
         order={selectedOrder}
-        onClose={() => {
-          setPaymentModalOpen(false);
-          setSelectedOrder(null);
-        }}
+        onClose={() => setSelectedOrder(null)}
         onSubmit={handlePayment}
         loading={paymentLoading}
       />
 
       <ConfirmDialog
         open={confirmDialog.type === "delivery"}
-        title="Delete delivery?"
-        description="This delivery and its payment records will be permanently removed."
-        confirmLabel="Delete Delivery"
+        title="Delete this order?"
+        description="The order and its payment records will be removed permanently. This cannot be undone."
+        confirmLabel="Delete order"
         loading={confirmDialog.loading}
         onClose={closeConfirmDialog}
         onConfirm={confirmDeliveryDelete}
@@ -709,38 +484,29 @@ export default function DeliveriesPage() {
       <ConfirmDialog
         open={confirmDialog.type === "customer"}
         title={`Delete ${dialogCustomerName}?`}
-        description={`This will permanently delete ${dialogCustomerName}, ${confirmDialog.orders?.length || 0} deliveries, and related payment records.`}
-        confirmLabel="Delete Customer"
+        description={`This permanently deletes the customer, all ${confirmDialog.orders?.length || 0} of their orders shown here and every payment record. This cannot be undone.`}
+        confirmLabel="Delete customer"
         loading={confirmDialog.loading}
         confirmDisabled={!customerNameMatches}
         onClose={closeConfirmDialog}
         onConfirm={confirmCustomerDelete}
       >
-        <label className="block">
-          <span className="mb-2 block text-sm font-medium text-zinc-400">
-            Type customer name to confirm
-          </span>
-          <input
+        <Field label={`Type "${dialogCustomerName}" to confirm`}>
+          <Input
             value={confirmDialog.typedName}
-            onChange={(event) =>
-              setConfirmDialog((current) => ({
-                ...current,
-                typedName: event.target.value,
-              }))
-            }
-            className="h-12 w-full rounded-2xl border border-white/10 bg-zinc-950 px-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-red-400"
+            onChange={(event) => setConfirmDialog((current) => ({ ...current, typedName: event.target.value }))}
             placeholder={dialogCustomerName}
-            autoFocus
+            autoComplete="off"
           />
-        </label>
+        </Field>
       </ConfirmDialog>
 
       <ConfirmDialog
         open={confirmDialog.type === "settle"}
-        title="Give change?"
-        description={`Give change ${Number(confirmDialog.amount || 0).toFixed(2)} and close this order customer credit.`}
-        tone="warning"
-        confirmLabel="Close Credit"
+        title={`Give back ${formatCurrency(confirmDialog.amount)}?`}
+        description={`Confirm you returned ${formatCurrency(confirmDialog.amount)} in cash to ${confirmDialog.customer?.name || "the customer"}. This closes the extra amount on ${confirmDialog.order?.invoiceNumber || "this order"}.`}
+        tone="success"
+        confirmLabel="Yes, given back"
         loading={confirmDialog.loading}
         onClose={closeConfirmDialog}
         onConfirm={confirmSettleCustomerCredit}

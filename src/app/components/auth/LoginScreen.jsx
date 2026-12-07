@@ -1,0 +1,157 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import toast from "react-hot-toast";
+import { FiEye, FiEyeOff, FiLock } from "react-icons/fi";
+import { MdFingerprint } from "react-icons/md";
+
+import { useAuth } from "@/context/AuthContext";
+import { getErrorMessage } from "@/utils/errorMessage";
+
+import { Button, Field, Input } from "../ui/kit";
+
+export default function LoginScreen() {
+  const { biometric, loginWithPassword, loginWithFingerprint } = useAuth();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [error, setError] = useState("");
+
+  const canUseFingerprint = biometric.available && biometric.enabled;
+  const autoPrompted = useRef(false);
+
+  const handleFingerprint = async () => {
+    setError("");
+    setScanning(true);
+
+    const result = await loginWithFingerprint();
+
+    setScanning(false);
+
+    if (!result.ok && result.message) {
+      setError(result.message);
+    }
+  };
+
+  // Open the fingerprint prompt straight away when it's set up. Only once per
+  // visit to this screen, so cancelling it leaves the user on the password form.
+  useEffect(() => {
+    if (canUseFingerprint && !autoPrompted.current) {
+      autoPrompted.current = true;
+      handleFingerprint();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUseFingerprint]);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
+
+    if (!email.trim() || !password) {
+      setError("Enter your email and password");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      await loginWithPassword(email.trim(), password);
+      toast.success("Logged in");
+    } catch (err) {
+      setError(getErrorMessage(err, "Couldn't log in. Try again."));
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-app px-5 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      <div className="w-full max-w-sm">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <span className="relative size-16 overflow-hidden rounded-2xl border border-line bg-black">
+            <Image src="/Logo.png" alt="" fill priority sizes="64px" className="object-contain p-1" />
+          </span>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">CMA Delivery</h1>
+          <p className="mt-1 text-[15px] text-muted">Log in to continue</p>
+        </div>
+
+        {canUseFingerprint && (
+          <>
+            <Button
+              size="lg"
+              block
+              icon={MdFingerprint}
+              loading={scanning}
+              disabled={submitting}
+              onClick={handleFingerprint}
+            >
+              Log in with fingerprint
+            </Button>
+
+            <div className="my-6 flex items-center gap-3 text-sm text-subtle">
+              <span className="h-px flex-1 bg-line" />
+              or use your password
+              <span className="h-px flex-1 bg-line" />
+            </div>
+          </>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <Field label="Email">
+            <Input
+              type="email"
+              inputMode="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              disabled={submitting}
+            />
+          </Field>
+
+          <Field label="Password">
+            <div className="relative">
+              <Input
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={submitting}
+                className="pr-12"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-0 grid w-12 place-items-center text-subtle hover:text-ink"
+              >
+                {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+              </button>
+            </div>
+          </Field>
+
+          {error && (
+            <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger">
+              {error}
+            </p>
+          )}
+
+          <Button
+            type="submit"
+            size="lg"
+            block
+            variant={canUseFingerprint ? "secondary" : "primary"}
+            icon={FiLock}
+            loading={submitting}
+            disabled={scanning}
+          >
+            Log in
+          </Button>
+        </form>
+      </div>
+    </main>
+  );
+}

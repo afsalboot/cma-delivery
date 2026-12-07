@@ -1,163 +1,92 @@
 "use client";
 
+import Link from "next/link";
+import { FiChevronRight, FiMapPin } from "react-icons/fi";
+
+import { formatCurrency, formatSmartDateTime } from "@/utils/format";
 import {
-  FiClock,
-  FiCreditCard,
-  FiMapPin,
-  FiPhone,
-  FiShoppingBag,
-} from "react-icons/fi";
+  getDueAmount,
+  getOrderItemsLabel,
+  getOrderStatus,
+  isOrderOpen,
+} from "@/utils/orderStatus";
+import { Avatar, Badge, Button, Card } from "../ui/kit";
 
-import { formatPaymentMethod } from "@/utils/paymentLabels";
-
-const currencyFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-const formatCurrency = (value) => currencyFormatter.format(Number(value || 0));
-
-const formatDateTime = (value) => {
-  if (!value) {
-    return "-";
-  }
-
-  return new Date(value).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-const getStatusMeta = (order) => {
-  if (order.paymentMethod === "SHOP_CREDIT") {
-    return {
-      label: "Credit",
-      className: "bg-amber-400/10 text-amber-300 ring-amber-400/20",
-    };
-  }
-
-  if (order.paymentStatus === "PARTIAL") {
-    return {
-      label: "Partial",
-      className: "bg-orange-400/10 text-orange-300 ring-orange-400/20",
-    };
-  }
-
-  if (order.paymentStatus === "PAID") {
-    return {
-      label: "Paid",
-      className: "bg-emerald-400/10 text-emerald-300 ring-emerald-400/20",
-    };
-  }
-
-  return {
-    label: "Pending",
-    className: "bg-sky-400/10 text-sky-300 ring-sky-400/20",
-  };
-};
-
-const getOrderName = (order) => {
-  const firstItem = order.items?.[0]?.name;
-  const itemCount = order.items?.length || 0;
-
-  if (!firstItem) {
-    return "Delivery order";
-  }
-
-  return itemCount > 1 ? `${firstItem} +${itemCount - 1}` : firstItem;
-};
-
+// The standard way an order is shown in every list. Tapping the card opens the
+// order; the optional button collects payment without leaving the list.
 export default function OrderCard({
   order,
+  showCustomer = true,
   showPayButton = false,
   onPayment,
+  amountLabel,
+  amount,
 }) {
-  const status = getStatusMeta(order);
-  const paidAmount = Number(order.paidAmount || 0);
-  const dueAmount = Math.max(
-    0,
-    Number(order.creditAmount || order.totalAmount - paidAmount),
-  );
+  const status = getOrderStatus(order);
+  const due = getDueAmount(order);
+  const open = isOrderOpen(order);
+  const displayAmount = amount ?? order.totalAmount;
 
   return (
-    <article className="group rounded-2xl border border-white/10 bg-zinc-950/70 p-4 transition hover:border-white/20 hover:bg-zinc-900/80">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="truncate text-sm font-semibold text-white">
-              {order.customer?.name || "Unknown Customer"}
-            </h3>
+    <Card as="article" className="overflow-hidden">
+      <Link
+        href={`/deliveries/${order._id}`}
+        className="flex items-start gap-3 p-4 transition hover:bg-surface-2"
+      >
+        {showCustomer && <Avatar name={order.customer?.name} tone={status.tone} />}
 
-            <span
-              className={`rounded-full px-2 py-1 text-[11px] font-medium ring-1 ${status.className}`}
-            >
-              {status.label}
-            </span>
-          </div>
-
-          <p className="mt-1 text-xs text-zinc-500">
-            {order.invoiceNumber || "No invoice"} · {getOrderName(order)}
+        {/* Left: who / where / when — always truncates, never widens the card. */}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold text-ink">
+            {showCustomer
+              ? order.customer?.name || "Unknown customer"
+              : order.invoiceNumber || "Order"}
+          </p>
+          <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-muted">
+            {showCustomer && <span className="shrink-0">{order.invoiceNumber}</span>}
+            {showCustomer && order.place && <span aria-hidden="true">·</span>}
+            {order.place && (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                {!showCustomer && <FiMapPin size={13} className="shrink-0" />}
+                <span className="truncate">{order.place}</span>
+              </span>
+            )}
+          </p>
+          <p className="mt-1 truncate text-sm text-subtle">
+            {formatSmartDateTime(order.deliveryDate || order.createdAt)} ·{" "}
+            {getOrderItemsLabel(order)}
           </p>
         </div>
 
-        <div className="text-right">
-          <div className="text-base font-bold text-white">
-            {formatCurrency(order.totalAmount)}
-          </div>
-
-          {dueAmount > 0 && (
-            <div className="text-xs text-orange-300">
-              Due {formatCurrency(dueAmount)}
-            </div>
+        {/* Right: fixed-width money column, identical in every card. */}
+        <div className="flex min-w-20 shrink-0 flex-col items-end gap-1 text-right">
+          <p className="tabular text-base font-bold text-ink">{formatCurrency(displayAmount)}</p>
+          <Badge tone={status.tone}>{status.label}</Badge>
+          {amountLabel ? (
+            <span className="text-sm text-subtle">{amountLabel}</span>
+          ) : (
+            open &&
+            due > 0 &&
+            due < Number(order.totalAmount || 0) && (
+              <span className="tabular text-sm font-semibold text-warning">
+                Due {formatCurrency(due)}
+              </span>
+            )
           )}
         </div>
-      </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-zinc-400">
-        <div className="flex items-center gap-2">
-          <FiPhone className="shrink-0 text-zinc-500" size={13} />
-          <span className="truncate">{order.customer?.phone || "-"}</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <FiMapPin className="shrink-0 text-zinc-500" size={13} />
-          <span className="truncate">{order.place || "-"}</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <FiClock className="shrink-0 text-zinc-500" size={13} />
-          <span>{formatDateTime(order.deliveryDate || order.createdAt)}</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <FiCreditCard className="shrink-0 text-zinc-500" size={13} />
-          <span className="truncate">
-            {formatPaymentMethod(order.paymentMethod)}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
-        <div className="flex items-center gap-2 text-xs text-zinc-500">
-          <FiShoppingBag size={14} />
-          <span>Paid {formatCurrency(paidAmount)}</span>
-        </div>
-
-        {showPayButton && (
-          <button
-            type="button"
-            onClick={() => onPayment?.(order)}
-            className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
-          >
-            Collect
-          </button>
+        {!showPayButton && (
+          <FiChevronRight className="mt-3 shrink-0 text-subtle" size={18} />
         )}
-      </div>
-    </article>
+      </Link>
+
+      {showPayButton && open && (
+        <div className="border-t border-line px-4 py-3">
+          <Button block onClick={() => onPayment?.(order)}>
+            Collect {formatCurrency(due || order.totalAmount)}
+          </Button>
+        </div>
+      )}
+    </Card>
   );
 }
