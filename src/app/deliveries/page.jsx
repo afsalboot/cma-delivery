@@ -12,7 +12,7 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, formatDateHeading, getDateKey } from "@/utils/format";
 import { getOrderStatus, isOrderOpen } from "@/utils/orderStatus";
 import { deleteCustomer } from "@/service/customerApi";
-import api from "@/utils/api";
+import { sendBillOnWhatsapp, shareBillPdf } from "@/utils/shareBill";
 
 import CustomerCard from "../components/deliveries/CustomerCard";
 import PaymentModal from "../components/payments/PaymentModal";
@@ -180,28 +180,20 @@ export default function DeliveriesPage() {
     );
 
   const handleWhatsapp = async (order) => {
-    const phone = String(order?.customer?.phone || "").replace(/\D/g, "");
-
-    if (!phone) {
-      toast.error("This customer has no phone number saved");
-      return;
-    }
-
-    const whatsappWindow = window.open("", "_blank");
-
     try {
-      const { data } = await api.get(`/whatsapp/${order._id}`);
-      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(data?.message || "")}`;
-
-      if (whatsappWindow) {
-        whatsappWindow.location.href = whatsappUrl;
-      } else {
-        window.location.href = whatsappUrl;
-      }
+      await sendBillOnWhatsapp(order);
     } catch (error) {
-      whatsappWindow?.close();
       console.error(error);
       toast.error(getErrorMessage(error, "Failed to open WhatsApp bill"));
+    }
+  };
+
+  const handleSharePdf = async (order) => {
+    try {
+      await shareBillPdf(order);
+    } catch (error) {
+      console.error(error);
+      toast.error(getErrorMessage(error, "Failed to share bill PDF"));
     }
   };
 
@@ -554,6 +546,7 @@ export default function DeliveriesPage() {
                     onPayAll={(customer, orders) => setPayAllTarget({ customer, orders })}
                     onGiveBackAll={handleGiveBackAll}
                     onWhatsapp={handleWhatsapp}
+                    onSharePdf={handleSharePdf}
                     selecting={selecting}
                     selectedIds={selectedIds}
                     onToggleOrders={toggleOrders}

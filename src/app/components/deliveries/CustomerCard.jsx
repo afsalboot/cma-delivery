@@ -5,6 +5,7 @@ import {
   FiChevronDown,
   FiCornerUpLeft,
   FiEye,
+  FiFileText,
   FiMoreVertical,
   FiTrash2,
   FiUser,
@@ -58,6 +59,7 @@ export default function CustomerCard({
   onPayAll,
   onGiveBackAll,
   onWhatsapp,
+  onSharePdf,
   selecting = false,
   selectedIds,
   onToggleOrders,
@@ -345,6 +347,7 @@ export default function CustomerCard({
             hint: hasPhone ? undefined : "No phone number saved",
             onClick: () => onWhatsapp?.(menu.order),
           },
+          { label: "Share bill as PDF", icon: FiFileText, onClick: () => onSharePdf?.(menu.order) },
           { label: "Delete this order", icon: FiTrash2, tone: "danger", onClick: () => onDelete?.(menu.order) },
         ]}
       />
