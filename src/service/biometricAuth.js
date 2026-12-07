@@ -39,10 +39,9 @@ const SILENT_ERRORS = new Set([
 ]);
 
 // Loaded lazily so the web bundle / server render never touches native code.
-const loadPlugin = async () => {
-  const { NativeBiometric } = await import("@capgo/capacitor-native-biometric");
-  return NativeBiometric;
-};
+// Returns the module, NOT the plugin: a Capacitor plugin proxy answers every
+// property (including `then`), so resolving a promise with it hangs forever.
+const loadPlugin = () => import("@capgo/capacitor-native-biometric");
 
 const readFlag = () => {
   try {
@@ -117,7 +116,7 @@ export const isBiometricAvailable = async () => {
   }
 
   try {
-    const NativeBiometric = await loadPlugin();
+    const { NativeBiometric } = await loadPlugin();
     const result = await NativeBiometric.isAvailable({ useFallback: false });
     return Boolean(result?.isAvailable);
   } catch {
@@ -132,7 +131,7 @@ export const hasSavedCredentials = async () => {
   }
 
   try {
-    const NativeBiometric = await loadPlugin();
+    const { NativeBiometric } = await loadPlugin();
     const { isSaved } = await NativeBiometric.isCredentialsSaved({
       server: CREDENTIAL_SERVER,
     });
@@ -185,7 +184,7 @@ export const enableBiometricLogin = async (email, session) => {
   }
 
   try {
-    const NativeBiometric = await loadPlugin();
+    const { NativeBiometric } = await loadPlugin();
 
     await verify(NativeBiometric, {
       reason: "Confirm to turn on fingerprint login",
@@ -213,7 +212,7 @@ export const updateBiometricSession = async (session) => {
   }
 
   try {
-    const NativeBiometric = await loadPlugin();
+    const { NativeBiometric } = await loadPlugin();
     await save(NativeBiometric, session.user?.email, session);
   } catch (error) {
     console.error("Could not update fingerprint login session", error);
@@ -236,7 +235,7 @@ export const loginWithBiometric = async ({ onError } = {}) => {
   let NativeBiometric;
 
   try {
-    NativeBiometric = await loadPlugin();
+    ({ NativeBiometric } = await loadPlugin());
     await verify(NativeBiometric);
   } catch (error) {
     const message = describeBiometricError(error);
@@ -276,7 +275,7 @@ export const disableBiometricLogin = async () => {
   }
 
   try {
-    const NativeBiometric = await loadPlugin();
+    const { NativeBiometric } = await loadPlugin();
     await NativeBiometric.deleteCredentials({ server: CREDENTIAL_SERVER });
   } catch {
     // Nothing stored (or already gone): that's the state we want anyway.

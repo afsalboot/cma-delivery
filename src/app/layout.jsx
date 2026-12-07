@@ -5,6 +5,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider, themeInitScript } from "@/context/ThemeContext";
 
 import AuthGate from "./components/auth/AuthGate";
+import BackButtonHandler from "./components/layout/BackButtonHandler";
 import AppToaster from "./components/ui/AppToaster";
 
 const geistSans = Geist({
@@ -63,6 +64,7 @@ export default function RootLayout({ children }) {
             {/* Login screen until signed in; then the data providers + app shell. */}
             <AuthGate>{children}</AuthGate>
             <AppToaster />
+            <BackButtonHandler />
           </AuthProvider>
         </ThemeProvider>
       </body>
