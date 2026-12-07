@@ -48,8 +48,8 @@ const itemDetails = (item) =>
     .filter(Boolean)
     .join("  ");
 
-// Google Pay mark: 757 x 404 artwork, drawn 6.4 x 3.4 mm.
-const GPAY_MARK = { px: [378, 202], w: 6.4, h: 3.4 };
+// Google Pay mark (no outline): 531 x 214 artwork, drawn 7.2 x 2.9 mm.
+const GPAY_MARK = { px: [496, 200], w: 7.2, h: 2.9 };
 
 /** An SVG (URL) drawn to a PNG data URL; null if the browser can't. */
 const loadImage = (src, width = 128, height = width) =>
@@ -168,11 +168,11 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
   font("normal", 7.5);
   text(SHOP.address, shopX, y + 8.5);
   // Phone icon centred over the GPay mark so both numbers line up.
-  const numberX = gpay ? shopX + GPAY_MARK.w + 1.5 : shopX + 4.2;
+  const numberX = gpay ? shopX + GPAY_MARK.w + 2 : shopX + 4.2;
   phoneIcon(doc, gpay ? shopX + (GPAY_MARK.w - 2.7) / 2 : shopX, y + 10.2);
   text(SHOP.phone, numberX, y + 12.3);
   if (gpay) {
-    doc.addImage(gpay, "PNG", shopX, y + 13.5, GPAY_MARK.w, GPAY_MARK.h, "gpay", "FAST");
+    doc.addImage(gpay, "PNG", shopX, y + 13.8, GPAY_MARK.w, GPAY_MARK.h, "gpay", "FAST");
     text(SHOP.gpay, numberX, y + 16.1);
   } else {
     walletIcon(doc, shopX, y + 14);
