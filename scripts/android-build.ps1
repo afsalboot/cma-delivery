@@ -31,7 +31,8 @@ elseif (-not $env:ANDROID_HOME) {
     $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA "Android\Sdk"
 }
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
-$env:GRADLE_USER_HOME = Join-Path $projectRoot ".gradle-home"
+# Use Gradle's default cache (~/.gradle) unless GRADLE_USER_HOME is already set.
+# A project-local cache hit Windows file-lock errors in caches/transforms.
 
 Push-Location $projectRoot
 try {
