@@ -446,6 +446,7 @@ export default function ReportsPage() {
         description={`This marks the delivery payout for all ${payout.pendingOrders || 0} unpaid orders as paid. Only do this after you have handed over the money.`}
         confirmLabel="Yes, mark as paid"
         loadingText={`Paying ${formatCurrency(payout.pendingPayout)}`}
+        busyAnimation="giveBack"
         loading={takingPayout}
         onClose={() => setPayoutConfirmOpen(false)}
         onConfirm={handleTakePayout}

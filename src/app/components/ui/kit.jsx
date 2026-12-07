@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { FiArrowLeft, FiInbox, FiX } from "react-icons/fi";
 
+import BusyAnimation from "./BusyAnimation";
+
 
 export const cn = (...classes) => clsx(classes);
 
@@ -32,6 +34,9 @@ const buttonSizes = {
 // loading: busy state, purely visual. The label fades out (the button keeps
 // its size), a light band fills across the button and drains out the other
 // side, and the button gently breathes. No text, icon or dots.
+// busyAnimation: instead of the fill, play a picture for the action:
+//   "deliver" (truck), "receive" (coin into wallet), "giveBack" (coin out),
+//   "save" (tick draws), "delete" (bin). See BusyAnimation.jsx.
 // loadingText: announced to screen readers only (e.g. "Receiving ₹500").
 export function Button({
   variant = "primary",
@@ -39,6 +44,7 @@ export function Button({
   href,
   loading = false,
   loadingText,
+  busyAnimation,
   disabled = false,
   icon: Icon,
   block = false,
@@ -51,7 +57,9 @@ export function Button({
   const classes = cn(
     "inline-flex max-w-full shrink-0 items-center justify-center font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:pointer-events-none",
     // Busy buttons stay at full colour; only truly disabled ones fade.
-    loading ? "btn-busy relative overflow-hidden" : "disabled:opacity-50",
+    loading
+      ? cn("relative overflow-hidden", !busyAnimation && "btn-busy")
+      : "disabled:opacity-50",
     buttonVariants[variant],
     buttonSizes[size],
     block && "w-full",
@@ -69,7 +77,13 @@ export function Button({
       <span className="btn-busy-label inline-flex min-w-0 items-center gap-[inherit]" aria-hidden="true">
         {label}
       </span>
-      <span className="btn-fill" aria-hidden="true" />
+      {busyAnimation ? (
+        <span aria-hidden="true">
+          <BusyAnimation name={busyAnimation} />
+        </span>
+      ) : (
+        <span className="btn-fill" aria-hidden="true" />
+      )}
       <span className="sr-only">{loadingText || "Working"}</span>
     </>
   ) : (

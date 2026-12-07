@@ -279,6 +279,7 @@ export default function DeliveryDetailPage() {
         tone="success"
         confirmLabel="Yes, given back"
         loadingText={`Giving back ${formatCurrency(customerCredit)}`}
+        busyAnimation="giveBack"
         loading={settleLoading}
         onClose={() => setSettleDialogOpen(false)}
         onConfirm={confirmSettleCustomerCredit}

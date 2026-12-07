@@ -314,9 +314,256 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   animation: btn-fill 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
+/* Busy animations (BusyAnimation.jsx): a picture per action ------------- */
+.busy-anim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.busy-center {
+  display: grid;
+  place-items: center;
+}
+
+.busy-stack {
+  position: relative;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.busy-wallet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: busy-wallet-bump 1.2s ease-in-out infinite;
+}
+
+.busy-stack-out .busy-wallet {
+  animation-name: busy-wallet-push;
+}
+
+.busy-coin {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-left: -0.4rem;
+}
+
+.busy-coin-in {
+  animation: busy-coin-in 1.2s cubic-bezier(0.5, 0, 0.75, 0) infinite;
+}
+
+.busy-coin-out {
+  animation: busy-coin-out 1.2s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+}
+
+/* Coin falls from above into the wallet slot. */
+@keyframes busy-coin-in {
+  0% {
+    transform: translateY(-160%) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(40%) rotate(180deg);
+    opacity: 1;
+  }
+  70%,
+  100% {
+    transform: translateY(70%) rotate(180deg) scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* Coin pops up out of the wallet and away to the right. */
+@keyframes busy-coin-out {
+  0%,
+  15% {
+    transform: translate(0, 60%) scale(0.4);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  80% {
+    transform: translate(140%, -170%) rotate(200deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(180%, -200%) rotate(240deg);
+    opacity: 0;
+  }
+}
+
+@keyframes busy-wallet-bump {
+  0%,
+  50%,
+  100% {
+    transform: scale(1);
+  }
+  62% {
+    transform: scale(1.12, 0.9);
+  }
+  74% {
+    transform: scale(0.96, 1.04);
+  }
+}
+
+@keyframes busy-wallet-push {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(0.92, 1.08);
+  }
+  28% {
+    transform: scale(1.06, 0.94);
+  }
+}
+
+/* Truck drives across on a moving road. */
+.busy-road {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22%;
+  height: 2px;
+  opacity: 0.35;
+  background: repeating-linear-gradient(90deg, currentColor 0 10px, transparent 10px 20px);
+  animation: busy-road 0.5s linear infinite;
+}
+
+.busy-truck-wrap {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  margin-top: -0.75rem;
+  animation: busy-drive 1.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.busy-truck {
+  display: block;
+  width: 1.9rem;
+  height: 1.35rem;
+  animation: busy-truck-bounce 0.3s ease-in-out infinite alternate;
+}
+
+@keyframes busy-drive {
+  from {
+    left: -2.5rem;
+  }
+  to {
+    left: calc(100% + 0.5rem);
+  }
+}
+
+@keyframes busy-road {
+  to {
+    background-position: -20px 0;
+  }
+}
+
+@keyframes busy-truck-bounce {
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+
+/* Tick draws itself, holds, then resets. */
+.busy-check {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.busy-check-ring {
+  stroke-dasharray: 63;
+  opacity: 0.35;
+  transform-origin: center;
+  animation: busy-ring 1.4s linear infinite;
+}
+
+.busy-check-tick {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation: busy-tick 1.4s ease-out infinite;
+}
+
+@keyframes busy-ring {
+  from {
+    stroke-dashoffset: 63;
+    transform: rotate(-90deg);
+  }
+  to {
+    stroke-dashoffset: -63;
+    transform: rotate(270deg);
+  }
+}
+
+@keyframes busy-tick {
+  0%,
+  20% {
+    stroke-dashoffset: 16;
+  }
+  55%,
+  85% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+/* Bin lid lifts, bin wobbles. */
+.busy-bin {
+  width: 1.35rem;
+  height: 1.35rem;
+  transform-origin: 50% 90%;
+  animation: busy-bin-wobble 0.9s ease-in-out infinite;
+}
+
+.busy-bin-lid {
+  transform-origin: 20% 100%;
+  animation: busy-bin-lid 0.9s ease-in-out infinite;
+}
+
+@keyframes busy-bin-wobble {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes busy-bin-lid {
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  40% {
+    transform: rotate(-25deg) translateY(-2px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn-busy,
   .btn-fill,
+  .busy-anim,
+  .busy-anim *,
   .loader-dot,
   .skeleton,
   .animate-sheet,

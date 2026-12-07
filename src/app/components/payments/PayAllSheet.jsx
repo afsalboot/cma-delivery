@@ -57,6 +57,7 @@ export default function PayAllSheet({ open, customer, orders = [], loading, onCl
           onClick={submit}
           loading={loading}
           loadingText={`Receiving ${formatCurrency(received)}`}
+          busyAnimation="receive"
           disabled={received <= 0}
         >
           {received > 0 ? `Receive ${formatCurrency(received)}` : "Enter amount"}

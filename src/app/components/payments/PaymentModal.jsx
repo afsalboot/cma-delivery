@@ -301,6 +301,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
               onClick={handleSubmit}
               loading={loading}
               loadingText={busyLabel}
+              busyAnimation={method === "SHOP_CREDIT" ? "save" : "receive"}
               disabled={!canSubmit}
             >
               {submitLabel}
