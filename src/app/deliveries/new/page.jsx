@@ -18,6 +18,7 @@ import { searchCustomers } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { roundCashAmount } from "@/utils/paymentMath";
 import { getTodayRate } from "@/utils/chickenRate";
+import { DELIVERY_CHARGE, getCuttingCharge } from "@/utils/chickenBill";
 import { formatCurrency } from "@/utils/format";
 import {
   Avatar,
@@ -33,17 +34,6 @@ import {
 } from "../../components/ui/kit";
 import TodayRateButton from "../../components/deliveries/TodayRateButton";
 
-const DELIVERY_CHARGE = 10;
-
-const getCuttingCharge = (chickenCount) => {
-  const count = Math.max(0, Number(chickenCount || 0));
-
-  if (count <= 0) {
-    return 0;
-  }
-
-  return count === 1 ? 13 : 13 + (count - 1) * 11;
-};
 
 const numericProps = (integer = false) => ({
   type: "text",

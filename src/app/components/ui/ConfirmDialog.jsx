@@ -31,6 +31,7 @@ export default function ConfirmDialog({
       open={open}
       onClose={onClose}
       dismissable={!loading}
+      centered
       footer={
         <div className="grid grid-cols-2 gap-3">
           <Button variant="secondary" size="lg" onClick={onClose} disabled={loading}>

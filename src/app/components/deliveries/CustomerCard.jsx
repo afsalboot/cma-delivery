@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   FiChevronDown,
+  FiCornerUpLeft,
   FiEye,
   FiMoreVertical,
   FiTrash2,
@@ -10,7 +11,7 @@ import {
 } from "react-icons/fi";
 import { SiWhatsapp } from "react-icons/si";
 
-import { formatCurrency, formatTime } from "@/utils/format";
+import { formatCurrency, formatDate, formatTime, isToday } from "@/utils/format";
 import {
   getDueAmount,
   getOrderItemsLabel,
@@ -19,55 +20,73 @@ import {
 } from "@/utils/orderStatus";
 import { ActionSheet, Avatar, Badge, Button, Card, IconButton, cn } from "../ui/kit";
 
-// One customer's orders for one day. Collapsed it answers "how much, and is it
-// paid?"; expanded it lists each order with a single main action.
+const orderDate = (order) => order.deliveryDate || order.createdAt;
+const byNewest = (a, b) => new Date(orderDate(b)) - new Date(orderDate(a));
+const sumDue = (orders) => orders.reduce((sum, order) => sum + getDueAmount(order), 0);
+const sumChange = (orders) => orders.reduce((sum, order) => sum + Number(order.customerCredit || 0), 0);
+
+const SectionLabel = ({ children, amount, tone = "text-subtle" }) => (
+  <div className="flex items-baseline justify-between gap-3 bg-surface-2 px-4 py-2">
+    <p className="text-xs font-bold uppercase tracking-wide text-subtle">{children}</p>
+    {amount != null && <p className={cn("tabular text-sm font-bold", tone)}>{formatCurrency(amount)}</p>}
+  </div>
+);
+
+// One customer, one day. Collapsed: how much, is it paid, and anything older
+// still open. Expanded, person-wise:
+//   - this day's orders (each with Pay / Give back)
+//   - earlier unpaid orders (Pay each)
+//   - earlier change still to give back (Give back each)
+//   - Pay all / Give back all when more than one is open
+//
+// `earlier` is passed only on the customer's newest card, so older dues are
+// listed once, not under every day.
 export default function CustomerCard({
   customer,
   orders = [],
+  dateKey,
+  earlier = { open: [], change: [] },
   onView,
   onViewCustomer,
   onDelete,
   onDeleteCustomer,
   onPayment,
   onSettleCustomerCredit,
+  onPayAll,
+  onGiveBackAll,
   onWhatsapp,
 }) {
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState(null);
 
-  const sortedOrders = useMemo(
-    () =>
-      [...orders].sort(
-        (a, b) =>
-          new Date(b.deliveryDate || b.createdAt) - new Date(a.deliveryDate || a.createdAt),
-      ),
-    [orders],
-  );
+  const sortedOrders = useMemo(() => [...orders].sort(byNewest), [orders]);
+  const earlierOpen = useMemo(() => [...earlier.open].sort(byNewest), [earlier.open]);
+  const earlierChange = useMemo(() => [...earlier.change].sort(byNewest), [earlier.change]);
 
-  const summary = useMemo(
-    () =>
-      orders.reduce(
-        (acc, order) => {
-          acc.total += Number(order.totalAmount || 0);
-          acc.due += isOrderOpen(order) ? getDueAmount(order) : 0;
-          acc.change += Number(order.customerCredit || 0);
-          acc.open += isOrderOpen(order) ? 1 : 0;
-          return acc;
-        },
-        { total: 0, due: 0, change: 0, open: 0 },
-      ),
-    [orders],
-  );
+  const dayOpen = sortedOrders.filter(isOrderOpen);
+  const dayChangeOrders = sortedOrders.filter((order) => Number(order.customerCredit || 0) > 0);
+
+  const allOpen = [...dayOpen, ...earlierOpen];
+  const allChange = [...dayChangeOrders, ...earlierChange];
+
+  const dayTotal = sortedOrders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
+  const dayDue = sumDue(dayOpen);
+  const earlierDue = sumDue(earlierOpen);
+  const allDue = dayDue + earlierDue;
+  const allChangeAmount = sumChange(allChange);
 
   const groupStatus =
-    summary.open === 0
+    dayOpen.length === 0
       ? { label: "Paid", tone: "success" }
       : orders.length === 1
         ? getOrderStatus(orders[0])
-        : { label: `${summary.open} unpaid`, tone: "warning" };
+        : { label: `${dayOpen.length} unpaid`, tone: "warning" };
 
   const latest = sortedOrders[0];
   const hasPhone = Boolean(String(customer?.phone || "").replace(/\D/g, ""));
+  const dayHeading = isToday(dateKey ? `${dateKey}T12:00:00` : orderDate(latest || {}))
+    ? "Today's orders"
+    : "Orders this day";
 
   return (
     <Card className="overflow-hidden">
@@ -77,30 +96,35 @@ export default function CustomerCard({
         aria-expanded={expanded}
         className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-surface-2"
       >
-        <Avatar name={customer?.name} tone={groupStatus.tone} />
+        <Avatar name={customer?.name} tone={allDue > 0 ? groupStatus.tone : "success"} />
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-semibold text-ink">
             {customer?.name || "Unknown customer"}
           </p>
           <p className="mt-1 truncate text-sm text-muted">
-            {[latest?.place, `${orders.length} order${orders.length === 1 ? "" : "s"}`, formatTime(latest?.deliveryDate || latest?.createdAt)]
+            {[latest?.place, `${orders.length} order${orders.length === 1 ? "" : "s"}`, formatTime(orderDate(latest || {}))]
               .filter(Boolean)
               .join(" · ")}
           </p>
-          {summary.change > 0 && (
+          {earlierDue > 0 && (
+            <p className="tabular mt-1 truncate text-sm font-semibold text-danger">
+              + Earlier due {formatCurrency(earlierDue)}
+            </p>
+          )}
+          {allChangeAmount > 0 && (
             <p className="tabular mt-1 truncate text-sm font-semibold text-accent">
-              Give back {formatCurrency(summary.change)}
+              Give back {formatCurrency(allChangeAmount)}
             </p>
           )}
         </div>
 
         {/* Fixed-width money column so every card lines up the same. */}
         <div className="flex min-w-20 shrink-0 flex-col items-end gap-1 text-right">
-          <p className="tabular text-base font-bold text-ink">{formatCurrency(summary.total)}</p>
+          <p className="tabular text-base font-bold text-ink">{formatCurrency(dayTotal)}</p>
           <Badge tone={groupStatus.tone}>{groupStatus.label}</Badge>
-          {summary.due > 0 && summary.due < summary.total && (
-            <span className="tabular text-sm font-semibold text-warning">Due {formatCurrency(summary.due)}</span>
+          {dayDue > 0 && dayDue < dayTotal && (
+            <span className="tabular text-sm font-semibold text-warning">Due {formatCurrency(dayDue)}</span>
           )}
         </div>
 
@@ -112,6 +136,8 @@ export default function CustomerCard({
 
       {expanded && (
         <div className="animate-fade border-t border-line">
+          {/* 1. This day's orders */}
+          <SectionLabel amount={dayTotal}>{dayHeading}</SectionLabel>
           <ul className="divide-y divide-line">
             {sortedOrders.map((order) => {
               const status = getOrderStatus(order);
@@ -122,17 +148,13 @@ export default function CustomerCard({
               return (
                 <li key={order._id} className="px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => onView?.(order)}
-                      className="min-w-0 flex-1 text-left"
-                    >
+                    <button type="button" onClick={() => onView?.(order)} className="min-w-0 flex-1 text-left">
                       <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                         <span className="truncate">{order.invoiceNumber || "Order"}</span>
                         <Badge tone={status.tone}>{status.label}</Badge>
                       </p>
                       <p className="mt-0.5 truncate text-sm text-muted">
-                        {formatTime(order.deliveryDate || order.createdAt)} · {getOrderItemsLabel(order)}
+                        {formatTime(orderDate(order))} · {getOrderItemsLabel(order)}
                       </p>
                     </button>
                     <div className="min-w-20 shrink-0 text-right">
@@ -146,7 +168,7 @@ export default function CustomerCard({
                   <div className="mt-2.5 flex items-center gap-2">
                     {open && (
                       <Button size="sm" onClick={() => onPayment?.(order)} className="flex-1">
-                        Collect {formatCurrency(due || order.totalAmount)}
+                        Pay {formatCurrency(due || order.totalAmount)}
                       </Button>
                     )}
                     {change > 0 && (
@@ -176,13 +198,81 @@ export default function CustomerCard({
             })}
           </ul>
 
+          {/* 2. Earlier unpaid orders */}
+          {earlierOpen.length > 0 && (
+            <>
+              <SectionLabel amount={earlierDue} tone="text-danger">Earlier unpaid</SectionLabel>
+              <ul className="divide-y divide-line">
+                {earlierOpen.map((order) => {
+                  const status = getOrderStatus(order);
+
+                  return (
+                    <li key={order._id} className="flex items-center gap-3 px-4 py-2.5">
+                      <button type="button" onClick={() => onView?.(order)} className="min-w-0 flex-1 text-left">
+                        <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+                          <span className="truncate">{formatDate(orderDate(order))}</span>
+                          <Badge tone={status.tone}>{status.label}</Badge>
+                        </p>
+                        <p className="truncate text-sm text-muted">{order.invoiceNumber}</p>
+                      </button>
+                      <Button size="sm" variant="secondary" onClick={() => onPayment?.(order)}>
+                        Pay {formatCurrency(getDueAmount(order))}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+
+          {/* 3. Earlier change still to give back */}
+          {earlierChange.length > 0 && (
+            <>
+              <SectionLabel amount={sumChange(earlierChange)} tone="text-accent">Earlier balance to give back</SectionLabel>
+              <ul className="divide-y divide-line">
+                {earlierChange.map((order) => (
+                  <li key={order._id} className="flex items-center gap-3 px-4 py-2.5">
+                    <button type="button" onClick={() => onView?.(order)} className="min-w-0 flex-1 text-left">
+                      <p className="truncate text-[15px] font-semibold text-ink">{formatDate(orderDate(order))}</p>
+                      <p className="truncate text-sm text-muted">{order.invoiceNumber}</p>
+                    </button>
+                    <Button
+                      size="sm"
+                      variant="accent-soft"
+                      onClick={() => onSettleCustomerCredit?.(customer, order)}
+                    >
+                      Give back {formatCurrency(order.customerCredit)}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {/* 4. Settle everything at once */}
+          {(allOpen.length > 1 || allChange.length > 1) && (
+            <div className="space-y-2 border-t border-line p-4">
+              {allOpen.length > 1 && (
+                <Button block size="lg" onClick={() => onPayAll?.(customer, allOpen)}>
+                  Pay all {formatCurrency(allDue)}
+                  <span className="font-medium opacity-80"> · {allOpen.length} orders</span>
+                </Button>
+              )}
+              {allChange.length > 1 && (
+                <Button
+                  block
+                  variant="accent-soft"
+                  icon={FiCornerUpLeft}
+                  onClick={() => onGiveBackAll?.(customer, allChange)}
+                >
+                  Give back all {formatCurrency(allChangeAmount)}
+                </Button>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-2 px-4 py-2.5">
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={FiUser}
-              onClick={() => onViewCustomer?.(customer, sortedOrders)}
-            >
+            <Button size="sm" variant="ghost" icon={FiUser} onClick={() => onViewCustomer?.(customer, sortedOrders)}>
               All orders of this customer
             </Button>
             <IconButton
@@ -219,11 +309,7 @@ export default function CustomerCard({
         title={customer?.name || "Unknown customer"}
         subtitle={customer?.phone || customer?.place}
         items={[
-          {
-            label: "View all orders",
-            icon: FiUser,
-            onClick: () => onViewCustomer?.(customer, sortedOrders),
-          },
+          { label: "View all orders", icon: FiUser, onClick: () => onViewCustomer?.(customer, sortedOrders) },
           {
             label: "Delete customer and all their orders",
             icon: FiTrash2,

@@ -187,7 +187,24 @@ export const updateDeliveryService = async (id, payload) => {
   }
 
   if (payload.totalAmount !== undefined) {
-    delivery.totalAmount = Number(payload.totalAmount);
+    const nextTotal = Number(payload.totalAmount);
+
+    if (!(nextTotal > 0)) {
+      throw new Error("Bill amount must be more than 0");
+    }
+
+    // Lowering the bill below what was paid would silently create a refund.
+    if (nextTotal < Number(delivery.paidAmount || 0)) {
+      throw new Error(
+        `Bill can't be less than the ${delivery.paidAmount} already paid`,
+      );
+    }
+
+    delivery.totalAmount = nextTotal;
+  }
+
+  if (Array.isArray(payload.items)) {
+    delivery.items = payload.items;
   }
 
   if (payload.paymentMethod !== undefined) {

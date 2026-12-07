@@ -55,3 +55,10 @@ export const settleCustomerCredit =
 
     return data;
   };
+
+// One payment across several open orders of one customer (oldest first).
+export const payAll = async (payload) => {
+  const { data } = await api.post("/payments/pay-all", payload);
+
+  return data;
+};

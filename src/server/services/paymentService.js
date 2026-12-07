@@ -306,3 +306,111 @@ export const markCreditService = async (
 
   return savedDelivery;
 };
+
+const orderTime = (delivery) =>
+  new Date(delivery.deliveryDate || delivery.createdAt || 0).getTime();
+
+/**
+ * One payment covering several open orders of the same customer
+ * ("Pay all": today's order + earlier dues). Fills orders oldest first.
+ * Cash is used before GPay when the payment is split. Anything left over
+ * after every order is paid is recorded as change given on the last order.
+ *
+ * Not atomic: each order is saved in turn. On failure the error says how
+ * many orders were already paid so the user can retry the rest.
+ */
+export const payAllService = async ({
+  customerId,
+  deliveryIds = [],
+  method,
+  amount,
+  cashAmount = 0,
+  gpayAmount = 0,
+}) => {
+  if (!customerId || !Array.isArray(deliveryIds) || deliveryIds.length === 0) {
+    throw new Error("customerId and deliveryIds are required");
+  }
+
+  if (!["CASH", "GPAY", "MIXED"].includes(method)) {
+    throw new Error("Pay all supports Cash, GPay or Split only");
+  }
+
+  let cashLeft = method === "MIXED" ? Number(cashAmount || 0) : method === "CASH" ? Number(amount || 0) : 0;
+  let gpayLeft = method === "MIXED" ? Number(gpayAmount || 0) : method === "GPAY" ? Number(amount || 0) : 0;
+
+  if (cashLeft + gpayLeft <= 0) {
+    throw new Error("Enter the amount received");
+  }
+
+  const orders = [];
+
+  for (const id of deliveryIds) {
+    const delivery = await deliveries.findById(id);
+
+    if (!delivery) {
+      throw new Error("Order not found");
+    }
+
+    if (String(delivery.customer) !== String(customerId)) {
+      throw new Error("All orders must belong to the same customer");
+    }
+
+    if (delivery.paymentStatus !== "PAID") {
+      orders.push(delivery);
+    }
+  }
+
+  if (orders.length === 0) {
+    throw new Error("These orders are already paid");
+  }
+
+  orders.sort((a, b) => orderTime(a) - orderTime(b));
+
+  const results = [];
+
+  for (const [index, delivery] of orders.entries()) {
+    const due = Math.max(
+      0,
+      Number(delivery.totalAmount || 0) - Number(delivery.paidAmount || 0),
+    );
+    const isLast = index === orders.length - 1;
+    const cashPart = Math.min(cashLeft, due);
+    const gpayPart = Math.min(gpayLeft, due - cashPart);
+    const portion = cashPart + gpayPart;
+
+    if (portion <= 0) {
+      break;
+    }
+
+    cashLeft -= cashPart;
+    gpayLeft -= gpayPart;
+
+    // Paid more than everything due: the rest went back as change.
+    const changeGiven = isLast ? cashLeft + gpayLeft : 0;
+    const partMethod =
+      cashPart > 0 && gpayPart > 0 ? "MIXED" : cashPart > 0 ? "CASH" : "GPAY";
+
+    try {
+      results.push(
+        await receivePaymentService({
+          deliveryId: delivery._id,
+          amount: portion,
+          method: partMethod,
+          cashAmount: partMethod === "MIXED" ? cashPart : 0,
+          gpayAmount: partMethod === "MIXED" ? gpayPart : 0,
+          changeGiven,
+        }),
+      );
+    } catch (error) {
+      throw new Error(
+        `${error.message}. ${results.length} of ${orders.length} orders were paid; refresh and pay the rest.`,
+      );
+    }
+  }
+
+  return {
+    paidOrders: results.length,
+    changeGiven: Math.max(0, cashLeft + gpayLeft),
+    deliveries: results,
+  };
+};

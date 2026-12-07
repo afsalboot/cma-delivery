@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -391,7 +392,20 @@ export function Segmented({ options, value, onChange, className, size = "md" }) 
 // Overlays ------------------------------------------------------------------------------
 
 // Bottom sheet on phones, centred dialog on larger screens.
-export function Sheet({ open, onClose, title, subtitle, children, footer, size = "md", dismissable = true }) {
+// centered: a centred card on phones too (used for confirmations).
+// Rendered into <body> via a portal: an ancestor with backdrop-filter or
+// transform (e.g. the sticky navbar) would otherwise trap `position: fixed`.
+export function Sheet({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+  footer,
+  size = "md",
+  dismissable = true,
+  centered = false,
+}) {
   useEffect(() => {
     if (!open) {
       return undefined;
@@ -413,12 +427,17 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, size =
     };
   }, [open, onClose, dismissable]);
 
-  if (!open) {
+  if (!open || typeof document === "undefined") {
     return null;
   }
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4">
+  return createPortal(
+    <div
+      className={cn(
+        "fixed inset-0 z-[100] flex justify-center sm:items-center sm:p-4",
+        centered ? "items-center p-4" : "items-end",
+      )}
+    >
       <button
         type="button"
         aria-label="Close"
@@ -430,13 +449,19 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, size =
         role="dialog"
         aria-modal="true"
         className={cn(
-          "animate-sheet relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop sm:rounded-3xl",
+          "animate-sheet relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-line bg-surface shadow-pop sm:rounded-3xl",
+          centered ? "max-w-sm rounded-3xl" : "rounded-t-3xl",
           size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md",
         )}
       >
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />
+        {!centered && <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />}
         {(title || onClose) && (
-          <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-3 sm:pt-5">
+          <div
+            className={cn(
+              "flex shrink-0 items-start justify-between gap-3 px-5 pb-3 sm:pt-5",
+              centered ? "pt-5" : "pt-3",
+            )}
+          >
             <div className="min-w-0 flex-1">
               {title && <h2 className="truncate text-lg font-bold text-ink">{title}</h2>}
               {subtitle && <p className="mt-0.5 truncate text-sm text-muted">{subtitle}</p>}
@@ -448,12 +473,18 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, size =
         )}
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
         {footer && (
-          <div className="shrink-0 border-t border-line bg-surface px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 sm:pb-5">
+          <div
+            className={cn(
+              "shrink-0 border-t border-line bg-surface px-5 pt-4 sm:pb-5",
+              centered ? "pb-5" : "pb-[calc(env(safe-area-inset-bottom)+1rem)]",
+            )}
+          >
             {footer}
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

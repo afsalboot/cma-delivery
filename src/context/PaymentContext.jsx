@@ -4,6 +4,7 @@ import {
   applyCustomerCredit,
   createCustomerCredit,
   markCredit,
+  payAll,
   receivePayment,
   settleCustomerCredit,
 } from "@/service/paymentApi";
@@ -95,6 +96,39 @@ export const PaymentProvider = ({ children }) => {
     }
   };
 
+  // "Pay all": one payment for several open orders of one customer.
+  const handlePayAll = async (payload) => {
+    try {
+      setLoading(true);
+
+      const response = await payAll(payload);
+
+      await refreshAppData();
+
+      return response;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // "Give back all": closes the change owed on each order, one after another.
+  const handleGiveBackAll = async ({ customerId, orders }) => {
+    try {
+      setLoading(true);
+
+      for (const order of orders) {
+        await settleCustomerCredit({
+          customerId,
+          deliveryId: order._id,
+          amount: Number(order.customerCredit || 0),
+        });
+      }
+    } finally {
+      await refreshAppData();
+      setLoading(false);
+    }
+  };
+
   // Turns the PaymentModal result into the right API call.
   const submitPayment = async ({
     deliveryId,
@@ -163,6 +197,8 @@ export const PaymentProvider = ({ children }) => {
         createCustomerCredit: handleCreateCustomerCredit,
         applyCustomerCredit: handleUseCustomerCredit,
         settleCustomerCredit: handleSettleCustomerCredit,
+        payAll: handlePayAll,
+        giveBackAll: handleGiveBackAll,
         submitPayment,
       }}
     >

@@ -10,12 +10,13 @@ import { usePayment } from "@/context/PaymentContext";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, formatDateHeading, getDateKey } from "@/utils/format";
-import { getOrderStatus } from "@/utils/orderStatus";
+import { getOrderStatus, isOrderOpen } from "@/utils/orderStatus";
 import { deleteCustomer } from "@/service/customerApi";
 import api from "@/utils/api";
 
 import CustomerCard from "../components/deliveries/CustomerCard";
 import PaymentModal from "../components/payments/PaymentModal";
+import PayAllSheet from "../components/payments/PayAllSheet";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PageLoader from "../components/ui/Loader";
 import {
@@ -57,9 +58,10 @@ const statusChips = [
 export default function DeliveriesPage() {
   const router = useRouter();
   const { deliveries, loading, removeDelivery, loadDeliveries } = useDeliveries();
-  const { submitPayment, settleCustomerCredit, loading: paymentLoading } = usePayment();
+  const { submitPayment, settleCustomerCredit, payAll, giveBackAll, loading: paymentLoading } = usePayment();
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [payAllTarget, setPayAllTarget] = useState(null); // { customer, orders }
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState({ type: null, loading: false, typedName: "" });
   const [filters, setFilters] = useState(emptyFilters);
@@ -168,6 +170,32 @@ export default function DeliveriesPage() {
     }
   };
 
+  const handlePayAll = async (payload) => {
+    try {
+      const response = await payAll(payload);
+      const change = Number(response?.data?.changeGiven || 0);
+
+      toast.success(change > 0 ? `Payment saved. Give ${formatCurrency(change)} change` : "Payment saved");
+      setPayAllTarget(null);
+    } catch (error) {
+      console.error(error);
+      toast.error(getErrorMessage(error, "Payment failed"));
+    }
+  };
+
+  const handleGiveBackAll = (customer, orders) => {
+    const amount = orders.reduce((sum, order) => sum + Number(order.customerCredit || 0), 0);
+
+    setConfirmDialog({ type: "giveBackAll", customer, orders, amount, loading: false, typedName: "" });
+  };
+
+  const confirmGiveBackAll = () =>
+    runConfirmed(
+      () => giveBackAll({ customerId: confirmDialog.customer._id, orders: confirmDialog.orders }),
+      "Change given and closed",
+      "Failed to close customer credit",
+    );
+
   const handlePayment = async (payment) => {
     try {
       await submitPayment(payment);
@@ -271,6 +299,52 @@ export default function DeliveriesPage() {
 
     return groups;
   }, [filteredDeliveries]);
+
+  // Each customer's open orders and change-to-give, from ALL orders (not the
+  // filtered list), so the newest card can show what is still pending.
+  const customerLedger = useMemo(() => {
+    const ledger = new Map();
+
+    deliveries.forEach((order) => {
+      const customerId = order?.customer?._id;
+
+      if (!customerId) return;
+
+      const open = isOrderOpen(order);
+      const change = Number(order.customerCredit || 0) > 0;
+
+      if (!open && !change) return;
+
+      if (!ledger.has(customerId)) ledger.set(customerId, { open: [], change: [] });
+      if (open) ledger.get(customerId).open.push(order);
+      if (change) ledger.get(customerId).change.push(order);
+    });
+
+    return ledger;
+  }, [deliveries]);
+
+  // Earlier dues go on the customer's newest visible card only.
+  const earlierByGroup = useMemo(() => {
+    const result = new Map();
+    const seen = new Set();
+    const none = { open: [], change: [] };
+
+    dateCustomerGroups.forEach((group) => {
+      const customerId = group.customer?._id;
+      const entry = customerLedger.get(customerId);
+
+      if (!entry || seen.has(customerId)) return;
+
+      seen.add(customerId);
+
+      const isEarlier = (order) => getDateKey(getDeliveryDate(order)) < group.dateKey;
+      const earlier = { open: entry.open.filter(isEarlier), change: entry.change.filter(isEarlier) };
+
+      result.set(group.key, earlier.open.length || earlier.change.length ? earlier : none);
+    });
+
+    return result;
+  }, [dateCustomerGroups, customerLedger]);
 
   const visibleDateGroups = useMemo(
     () =>
@@ -388,12 +462,16 @@ export default function DeliveriesPage() {
                     key={group.key}
                     customer={group.customer}
                     orders={group.orders}
+                    dateKey={group.dateKey}
+                    earlier={earlierByGroup.get(group.key)}
                     onViewCustomer={(customer) => router.push(`/deliveries/customer/${customer._id}`)}
                     onView={(order) => router.push(`/deliveries/${order._id}`)}
                     onDelete={(order) => handleDelete(order._id)}
                     onDeleteCustomer={handleCustomerDelete}
                     onPayment={setSelectedOrder}
                     onSettleCustomerCredit={handleSettleCustomerCredit}
+                    onPayAll={(customer, orders) => setPayAllTarget({ customer, orders })}
+                    onGiveBackAll={handleGiveBackAll}
                     onWhatsapp={handleWhatsapp}
                   />
                 ))}
@@ -469,6 +547,27 @@ export default function DeliveriesPage() {
         onClose={() => setSelectedOrder(null)}
         onSubmit={handlePayment}
         loading={paymentLoading}
+      />
+
+      <PayAllSheet
+        key={payAllTarget ? payAllTarget.orders.map((order) => order._id).join() : "none"}
+        open={Boolean(payAllTarget)}
+        customer={payAllTarget?.customer}
+        orders={payAllTarget?.orders}
+        loading={paymentLoading}
+        onClose={() => setPayAllTarget(null)}
+        onSubmit={handlePayAll}
+      />
+
+      <ConfirmDialog
+        open={confirmDialog.type === "giveBackAll"}
+        title={`Give back ${formatCurrency(confirmDialog.amount)}?`}
+        description={`Confirm you returned ${formatCurrency(confirmDialog.amount)} in cash to ${confirmDialog.customer?.name || "the customer"}. This closes the balance on ${confirmDialog.orders?.length || 0} orders.`}
+        tone="success"
+        confirmLabel="Yes, given back"
+        loading={confirmDialog.loading}
+        onClose={closeConfirmDialog}
+        onConfirm={confirmGiveBackAll}
       />
 
       <ConfirmDialog
