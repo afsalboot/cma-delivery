@@ -85,6 +85,8 @@ export default function LoginScreen() {
               block
               icon={MdFingerprint}
               loading={scanning}
+              loadingText="Checking fingerprint"
+              busyAnimation="fingerprint"
               disabled={submitting}
               onClick={handleFingerprint}
             >

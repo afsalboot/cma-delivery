@@ -211,6 +211,8 @@ export default function AccountsPage() {
           variant="secondary"
           block
           loading={loading}
+          loadingText="Loading more"
+          busyAnimation="more"
           onClick={() => setFilters((current) => ({ ...current, page: 1, limit: current.limit + PAGE_SIZE }))}
         >
           Show more ({accounts.totalCount - accounts.transactions.length} left)

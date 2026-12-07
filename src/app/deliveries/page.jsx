@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiPackage, FiPlus, FiSearch, FiSliders, FiX } from "react-icons/fi";
+import { FiCheckSquare, FiPackage, FiPlus, FiSearch, FiSliders, FiX } from "react-icons/fi";
 
 import { useDeliveries } from "@/context/DeliveryContext";
 import { usePayment } from "@/context/PaymentContext";
@@ -17,11 +17,13 @@ import api from "@/utils/api";
 import CustomerCard from "../components/deliveries/CustomerCard";
 import PaymentModal from "../components/payments/PaymentModal";
 import PayAllSheet from "../components/payments/PayAllSheet";
+import MassPaySheet from "../components/payments/MassPaySheet";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PageLoader from "../components/ui/Loader";
 import {
   Button,
   Card,
+  Checkbox,
   ChipGroup,
   EmptyState,
   Field,
@@ -58,10 +60,43 @@ const statusChips = [
 export default function DeliveriesPage() {
   const router = useRouter();
   const { deliveries, loading, removeDelivery, loadDeliveries } = useDeliveries();
-  const { submitPayment, settleCustomerCredit, payAll, giveBackAll, loading: paymentLoading } = usePayment();
+  const { submitPayment, settleCustomerCredit, payAll, giveBackAll, massPay, loading: paymentLoading } = usePayment();
 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [payAllTarget, setPayAllTarget] = useState(null); // { customer, orders }
+  // Mass payment selection (order ids).
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [massPayOpen, setMassPayOpen] = useState(false);
+  const selecting = selectMode || selectedIds.size > 0;
+
+  const toggleOrders = (orders, checked) =>
+    setSelectedIds((current) => {
+      const next = new Set(current);
+
+      orders.forEach((order) => (checked ? next.add(order._id) : next.delete(order._id)));
+      return next;
+    });
+
+  const clearSelection = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  };
+
+  // Phone back button / Escape leaves selection mode (BackButtonHandler sends Escape).
+  useEffect(() => {
+    if (!selecting) return undefined;
+
+    const onKey = (event) => {
+      if (event.key === "Escape" && !massPayOpen) {
+        setSelectMode(false);
+        setSelectedIds(new Set());
+      }
+    };
+
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selecting, massPayOpen]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState({ type: null, loading: false, typedName: "" });
   const [filters, setFilters] = useState(emptyFilters);
@@ -195,6 +230,20 @@ export default function DeliveriesPage() {
       "Change given and closed",
       "Failed to close customer credit",
     );
+
+  const handleMassPay = async (payload) => {
+    try {
+      const response = await massPay(payload);
+      const { paidOrders = 0, paidAmount = 0 } = response?.data || {};
+
+      toast.success(`Received ${formatCurrency(paidAmount)} for ${paidOrders} order${paidOrders === 1 ? "" : "s"}`);
+      setMassPayOpen(false);
+      clearSelection();
+    } catch (error) {
+      console.error(error);
+      toast.error(getErrorMessage(error, "Payment failed"));
+    }
+  };
 
   const handlePayment = async (payment) => {
     try {
@@ -367,6 +416,24 @@ export default function DeliveriesPage() {
     [dateCustomerGroups, visibleGroups],
   );
 
+  // Selection is derived from live data, so orders that got paid drop out.
+  const selectableOrders = useMemo(() => filteredDeliveries.filter(isOrderOpen), [filteredDeliveries]);
+  const selectedOrders = useMemo(
+    () => deliveries.filter((order) => selectedIds.has(order._id) && isOrderOpen(order)),
+    [deliveries, selectedIds],
+  );
+  const selectedTotal = selectedOrders.reduce(
+    (sum, order) => sum + Math.max(0, Number(order.totalAmount || 0) - Number(order.paidAmount || 0)),
+    0,
+  );
+  const selectedVisibleCount = selectableOrders.filter((order) => selectedIds.has(order._id)).length;
+  const allChecked =
+    selectableOrders.length > 0 && selectedVisibleCount === selectableOrders.length
+      ? true
+      : selectedVisibleCount > 0
+        ? "mixed"
+        : false;
+
   const extraFilterCount = [filters.place, filters.method, filters.fromDate, filters.toDate].filter(Boolean).length;
   const hasActiveFilters = Object.values(filters).some(Boolean);
   const dialogCustomerName = confirmDialog.customer?.name || "Unknown customer";
@@ -413,6 +480,20 @@ export default function DeliveriesPage() {
                 {extraFilterCount}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => (selecting ? clearSelection() : setSelectMode(true))}
+            aria-label={selecting ? "Stop selecting" : "Select orders to receive payment"}
+            aria-pressed={selecting}
+            className={cn(
+              "grid size-12 shrink-0 place-items-center rounded-xl border transition",
+              selecting
+                ? "border-brand bg-brand-soft text-brand-text"
+                : "border-line bg-surface text-muted hover:bg-surface-2",
+            )}
+          >
+            <FiCheckSquare size={19} />
           </button>
         </div>
 
@@ -473,10 +554,16 @@ export default function DeliveriesPage() {
                     onPayAll={(customer, orders) => setPayAllTarget({ customer, orders })}
                     onGiveBackAll={handleGiveBackAll}
                     onWhatsapp={handleWhatsapp}
+                    selecting={selecting}
+                    selectedIds={selectedIds}
+                    onToggleOrders={toggleOrders}
                   />
                 ))}
               </section>
             ))}
+
+            {/* Room so the selection bar never covers the last card. */}
+            {selecting && <div className="h-20" aria-hidden="true" />}
 
             {visibleGroups < dateCustomerGroups.length && (
               <Button
@@ -490,6 +577,49 @@ export default function DeliveriesPage() {
           </>
         )}
       </Page>
+
+      {/* Mass payment bar, pinned above the bottom navigation. */}
+      {selecting && (
+        <div data-back-closes className="animate-sheet fixed inset-x-0 bottom-[var(--bottom-bar-offset)] z-30 px-4 pb-2">
+          <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-2xl border border-line bg-surface p-3 shadow-pop">
+            <label className="flex shrink-0 items-center gap-2">
+              <Checkbox
+                checked={allChecked}
+                onChange={(checked) => toggleOrders(selectableOrders, checked)}
+                label="Select all unpaid orders"
+                disabled={selectableOrders.length === 0}
+              />
+              <span className="text-sm font-semibold text-ink">All</span>
+            </label>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="tabular truncate text-lg font-bold text-ink">{formatCurrency(selectedTotal)}</p>
+              <p className="truncate text-xs text-muted">
+                {selectedOrders.length} selected
+              </p>
+            </div>
+            <Button size="md" onClick={() => setMassPayOpen(true)} disabled={selectedOrders.length === 0}>
+              Receive
+            </Button>
+            <button
+              type="button"
+              onClick={clearSelection}
+              aria-label="Cancel selection"
+              className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2"
+            >
+              <FiX size={18} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <MassPaySheet
+        key={massPayOpen ? "open" : "closed"}
+        open={massPayOpen}
+        orders={selectedOrders}
+        loading={paymentLoading}
+        onClose={() => setMassPayOpen(false)}
+        onSubmit={handleMassPay}
+      />
 
       <Sheet
         open={filtersOpen}

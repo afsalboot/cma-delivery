@@ -62,3 +62,10 @@ export const payAll = async (payload) => {
 
   return data;
 };
+
+// Marks many selected orders (any customers) fully paid by Cash or GPay.
+export const massPay = async (payload) => {
+  const { data } = await api.post("/payments/mass-pay", payload);
+
+  return data;
+};

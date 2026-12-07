@@ -1,3 +1,5 @@
+import { MdFingerprint } from "react-icons/md";
+
 // Small picture animations shown inside a busy button, one per action.
 // Drawn in currentColor so they match any button variant / theme.
 // Styles live in globals.css under "Busy animations".
@@ -28,6 +30,31 @@ const Truck = () => (
 );
 
 const animations = {
+  // Fingerprint login: a faint print fills up from the bottom with a scan line.
+  fingerprint: () => (
+    <span className="busy-anim busy-center">
+      <span className="busy-print">
+        <MdFingerprint className="busy-print-base" />
+        <MdFingerprint className="busy-print-fill" />
+        <span className="busy-print-scan" />
+      </span>
+    </span>
+  ),
+
+  // Show more / load more: list rows drop in one after another.
+  more: () => (
+    <span className="busy-anim busy-center">
+      <span className="busy-rows">
+        {[0, 1, 2].map((row) => (
+          <span key={row} className="busy-row" style={{ animationDelay: `${row * 0.18}s` }}>
+            <span className="busy-row-dot" />
+            <span className="busy-row-line" />
+          </span>
+        ))}
+      </span>
+    </span>
+  ),
+
   // Save delivery: a truck drives across on a moving road.
   deliver: () => (
     <span className="busy-anim busy-deliver">

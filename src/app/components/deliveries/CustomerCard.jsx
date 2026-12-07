@@ -18,7 +18,7 @@ import {
   getOrderStatus,
   isOrderOpen,
 } from "@/utils/orderStatus";
-import { ActionSheet, Avatar, Badge, Button, Card, IconButton, cn } from "../ui/kit";
+import { ActionSheet, Avatar, Badge, Button, Card, Checkbox, IconButton, cn } from "../ui/kit";
 
 const orderDate = (order) => order.deliveryDate || order.createdAt;
 const byNewest = (a, b) => new Date(orderDate(b)) - new Date(orderDate(a));
@@ -41,6 +41,9 @@ const SectionLabel = ({ children, amount, tone = "text-subtle" }) => (
 //
 // `earlier` is passed only on the customer's newest card, so older dues are
 // listed once, not under every day.
+//
+// Mass payment: tapping the avatar selects this card's unpaid orders and
+// turns every card into selection mode (avatar -> checkbox, per-order boxes).
 export default function CustomerCard({
   customer,
   orders = [],
@@ -55,6 +58,9 @@ export default function CustomerCard({
   onPayAll,
   onGiveBackAll,
   onWhatsapp,
+  selecting = false,
+  selectedIds,
+  onToggleOrders,
 }) {
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState(null);
@@ -82,6 +88,12 @@ export default function CustomerCard({
         ? getOrderStatus(orders[0])
         : { label: `${dayOpen.length} unpaid`, tone: "warning" };
 
+  const isSelected = (order) => Boolean(selectedIds?.has(order._id));
+  const selectedCount = dayOpen.filter(isSelected).length;
+  const cardChecked =
+    dayOpen.length > 0 && selectedCount === dayOpen.length ? true : selectedCount > 0 ? "mixed" : false;
+  const toggleCard = (checked) => onToggleOrders?.(dayOpen, checked ?? cardChecked !== true);
+
   const latest = sortedOrders[0];
   const hasPhone = Boolean(String(customer?.phone || "").replace(/\D/g, ""));
   const dayHeading = isToday(dateKey ? `${dateKey}T12:00:00` : orderDate(latest || {}))
@@ -89,14 +101,39 @@ export default function CustomerCard({
     : "Orders this day";
 
   return (
-    <Card className="overflow-hidden">
+    <Card className={cn("overflow-hidden transition", cardChecked && "ring-2 ring-brand")}>
+      <div className="flex items-center transition hover:bg-surface-2">
+      {/* Avatar doubles as the selection handle for mass payment. */}
+      <div className="grid w-[4.25rem] shrink-0 place-items-center self-stretch pl-1">
+        {selecting && dayOpen.length > 0 ? (
+          <Checkbox
+            checked={cardChecked}
+            onChange={toggleCard}
+            label={`Select unpaid orders of ${customer?.name || "customer"}`}
+          />
+        ) : dayOpen.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => toggleCard(true)}
+            aria-label={`Select unpaid orders of ${customer?.name || "customer"}`}
+            className="rounded-full transition active:scale-90"
+          >
+            <Avatar name={customer?.name} tone={allDue > 0 ? groupStatus.tone : "success"} />
+          </button>
+        ) : (
+          <Avatar
+            name={customer?.name}
+            tone="success"
+            className={cn(selecting && "opacity-40")}
+          />
+        )}
+      </div>
       <button
         type="button"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-surface-2"
+        className="flex min-w-0 flex-1 items-center gap-3 py-4 pr-4 text-left"
       >
-        <Avatar name={customer?.name} tone={allDue > 0 ? groupStatus.tone : "success"} />
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-semibold text-ink">
@@ -133,6 +170,7 @@ export default function CustomerCard({
           className={cn("shrink-0 text-subtle transition-transform", expanded && "rotate-180")}
         />
       </button>
+      </div>
 
       {expanded && (
         <div className="animate-fade border-t border-line">
@@ -146,8 +184,16 @@ export default function CustomerCard({
               const change = Number(order.customerCredit || 0);
 
               return (
-                <li key={order._id} className="px-4 py-3">
+                <li key={order._id} className={cn("px-4 py-3 transition", isSelected(order) && "bg-brand-soft")}>
                   <div className="flex items-start justify-between gap-3">
+                    {selecting && open && (
+                      <Checkbox
+                        checked={isSelected(order)}
+                        onChange={(checked) => onToggleOrders?.([order], checked)}
+                        label={`Select ${order.invoiceNumber || "order"}`}
+                        className="mt-0.5"
+                      />
+                    )}
                     <button type="button" onClick={() => onView?.(order)} className="min-w-0 flex-1 text-left">
                       <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                         <span className="truncate">{order.invoiceNumber || "Order"}</span>

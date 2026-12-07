@@ -13,10 +13,15 @@ import toast from "react-hot-toast";
 const EXIT_WINDOW_MS = 2000;
 const HOME = "/";
 
-// Sheets/dialogs set aria-modal; dropdown menus set aria-expanded on their
-// toggle. All of them already close on Escape.
+// Sheets/dialogs set aria-modal; dropdown menus set aria-haspopup +
+// aria-expanded on their toggle; other closable UI (e.g. the orders selection
+// bar) sets data-back-closes. All of them close on Escape. (Plain
+// aria-expanded is not enough: expanded order cards use it too.)
+const OVERLAY_SELECTOR =
+  '[aria-modal="true"], [aria-haspopup][aria-expanded="true"], [data-back-closes]';
+
 const closeOverlay = () => {
-  if (!document.querySelector('[aria-modal="true"], [aria-expanded="true"]')) {
+  if (!document.querySelector(OVERLAY_SELECTOR)) {
     return false;
   }
 

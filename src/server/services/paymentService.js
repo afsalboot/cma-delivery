@@ -414,3 +414,52 @@ export const payAllService = async ({
     deliveries: results,
   };
 };
+
+/**
+ * Mass payment: marks each selected order fully paid by one method
+ * (Cash or GPay). Orders may belong to different customers. Already-paid
+ * orders are skipped. Not atomic: on failure the error says how many were
+ * already paid.
+ */
+export const massPayService = async ({ deliveryIds = [], method }) => {
+  if (!Array.isArray(deliveryIds) || deliveryIds.length === 0) {
+    throw new Error("Select at least one order");
+  }
+
+  if (!["CASH", "GPAY"].includes(method)) {
+    throw new Error("Mass payment supports Cash or GPay");
+  }
+
+  let paidOrders = 0;
+  let paidAmount = 0;
+
+  for (const id of deliveryIds) {
+    const delivery = await deliveries.findById(id);
+
+    if (!delivery || delivery.paymentStatus === "PAID") {
+      continue;
+    }
+
+    const due = Math.max(
+      0,
+      Number(delivery.totalAmount || 0) - Number(delivery.paidAmount || 0),
+    );
+
+    if (due <= 0) {
+      continue;
+    }
+
+    try {
+      await receivePaymentService({ deliveryId: delivery._id, amount: due, method });
+    } catch (error) {
+      throw new Error(
+        `${error.message}. ${paidOrders} of ${deliveryIds.length} orders were paid; refresh and pay the rest.`,
+      );
+    }
+
+    paidOrders += 1;
+    paidAmount += due;
+  }
+
+  return { paidOrders, paidAmount };
+};

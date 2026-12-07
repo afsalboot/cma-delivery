@@ -36,7 +36,9 @@ const buttonSizes = {
 // side, and the button gently breathes. No text, icon or dots.
 // busyAnimation: instead of the fill, play a picture for the action:
 //   "deliver" (truck), "receive" (coin into wallet), "giveBack" (coin out),
-//   "save" (tick draws), "delete" (bin). See BusyAnimation.jsx.
+//   "save" (tick draws), "delete" (bin), "fingerprint" (print fills),
+//   "more" (list rows drop in).
+//   See BusyAnimation.jsx.
 // loadingText: announced to screen readers only (e.g. "Receiving ₹500").
 export function Button({
   variant = "primary",
@@ -416,6 +418,37 @@ export function Segmented({ options, value, onChange, className, size = "md" }) 
         );
       })}
     </div>
+  );
+}
+
+// Round-cornered tick box. checked: true | false | "mixed" (some selected).
+export function Checkbox({ checked, onChange, label, className, disabled = false }) {
+  const mixed = checked === "mixed";
+  const on = checked === true || mixed;
+
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={mixed ? "mixed" : Boolean(checked)}
+      aria-label={label}
+      disabled={disabled}
+      onClick={(event) => {
+        event.stopPropagation();
+        onChange?.(!on);
+      }}
+      className={cn(
+        "grid size-6 shrink-0 place-items-center rounded-md border-2 transition active:scale-90 disabled:opacity-40",
+        on ? "border-brand bg-brand text-on-brand" : "border-line-strong bg-surface",
+        className,
+      )}
+    >
+      {on && (
+        <svg viewBox="0 0 16 16" className="check-pop size-4" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+          {mixed ? <path d="M4 8h8" /> : <path d="M3.5 8.5l3 3 6-7" className="check-draw" />}
+        </svg>
+      )}
+    </button>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   createCustomerCredit,
   markCredit,
   payAll,
+  massPay,
   receivePayment,
   settleCustomerCredit,
 } from "@/service/paymentApi";
@@ -111,6 +112,21 @@ export const PaymentProvider = ({ children }) => {
     }
   };
 
+  // Mass payment: many orders, any customers, paid in full.
+  const handleMassPay = async (payload) => {
+    try {
+      setLoading(true);
+
+      const response = await massPay(payload);
+
+      await refreshAppData();
+
+      return response;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // "Give back all": closes the change owed on each order, one after another.
   const handleGiveBackAll = async ({ customerId, orders }) => {
     try {
@@ -198,6 +214,7 @@ export const PaymentProvider = ({ children }) => {
         applyCustomerCredit: handleUseCustomerCredit,
         settleCustomerCredit: handleSettleCustomerCredit,
         payAll: handlePayAll,
+        massPay: handleMassPay,
         giveBackAll: handleGiveBackAll,
         submitPayment,
       }}
