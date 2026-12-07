@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   FiAlertCircle,
-  FiArrowDown,
   FiCheck,
   FiClock,
   FiCornerUpLeft,
@@ -253,7 +252,6 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
         : isPartialCashPayment
           ? `Receive part ${formatCurrency(displayReceivedAmount)}`
           : `Receive ${formatCurrency(displayReceivedAmount)}`;
-  const isReceiving = method !== "SHOP_CREDIT" && method !== "CUSTOMER_CREDIT";
   const busyLabel =
     method === "SHOP_CREDIT"
       ? "Saving credit"
@@ -303,7 +301,6 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
               onClick={handleSubmit}
               loading={loading}
               loadingText={busyLabel}
-              loadingIcon={isReceiving ? FiArrowDown : undefined}
               disabled={!canSubmit}
             >
               {submitLabel}

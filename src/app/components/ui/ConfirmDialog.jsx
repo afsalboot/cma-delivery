@@ -20,7 +20,6 @@ export default function ConfirmDialog({
   cancelLabel = "Cancel",
   loading = false,
   loadingText,
-  loadingIcon,
   confirmDisabled = false,
   onClose,
   onConfirm,
@@ -45,7 +44,6 @@ export default function ConfirmDialog({
             onClick={onConfirm}
             loading={loading}
             loadingText={loadingText}
-            loadingIcon={loadingIcon}
             disabled={confirmDisabled}
           >
             {confirmLabel}

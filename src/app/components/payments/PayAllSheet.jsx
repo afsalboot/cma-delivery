@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FiAlertCircle, FiArrowDown, FiCornerUpLeft, FiDollarSign, FiShuffle, FiSmartphone } from "react-icons/fi";
+import { FiAlertCircle, FiCornerUpLeft, FiDollarSign, FiShuffle, FiSmartphone } from "react-icons/fi";
 
 import { formatCurrency, formatDate } from "@/utils/format";
 import { getDueAmount } from "@/utils/orderStatus";
@@ -57,7 +57,6 @@ export default function PayAllSheet({ open, customer, orders = [], loading, onCl
           onClick={submit}
           loading={loading}
           loadingText={`Receiving ${formatCurrency(received)}`}
-          loadingIcon={FiArrowDown}
           disabled={received <= 0}
         >
           {received > 0 ? `Receive ${formatCurrency(received)}` : "Enter amount"}

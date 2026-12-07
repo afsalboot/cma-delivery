@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { FiArrowLeft, FiInbox, FiX } from "react-icons/fi";
 
-import { Spinner } from "./Loader";
 
 export const cn = (...classes) => clsx(classes);
 
@@ -30,16 +29,16 @@ const buttonSizes = {
   lg: "h-13 gap-2 rounded-xl px-5 text-base",
 };
 
-// loading: busy state. Shows `loadingText` (e.g. "Saving delivery",
-// "Receiving ₹500") with animated dots and a shimmer sweep, at full colour.
-// loadingIcon: optional icon animated while busy (e.g. an arrow dropping in).
+// loading: busy state, purely visual. The label fades out (the button keeps
+// its size), a light band fills across the button and drains out the other
+// side, and the button gently breathes. No text, icon or dots.
+// loadingText: announced to screen readers only (e.g. "Receiving ₹500").
 export function Button({
   variant = "primary",
   size = "md",
   href,
   loading = false,
   loadingText,
-  loadingIcon: LoadingIcon,
   disabled = false,
   icon: Icon,
   block = false,
@@ -58,22 +57,23 @@ export function Button({
     block && "w-full",
     className,
   );
-  const label = loading && loadingText ? loadingText : children;
-  const content = loading ? (
-    <>
-      {LoadingIcon && <LoadingIcon className="btn-busy-icon shrink-0" size={iconSize} />}
-      {label != null && label !== false && (
-        <span key="busy" className="btn-busy-text min-w-0 truncate">
-          {label}
-        </span>
-      )}
-      <Spinner className="ml-0.5 shrink-0" />
-    </>
-  ) : (
+  const label = (
     <>
       {Icon && <Icon className="shrink-0" size={iconSize} />}
       {children != null && children !== false && <span className="min-w-0 truncate">{children}</span>}
     </>
+  );
+  const content = loading ? (
+    <>
+      {/* Invisible label keeps the button's width while busy. */}
+      <span className="btn-busy-label inline-flex min-w-0 items-center gap-[inherit]" aria-hidden="true">
+        {label}
+      </span>
+      <span className="btn-fill" aria-hidden="true" />
+      <span className="sr-only">{loadingText || "Working"}</span>
+    </>
+  ) : (
+    label
   );
 
   if (href) {

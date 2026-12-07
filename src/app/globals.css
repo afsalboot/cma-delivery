@@ -263,64 +263,60 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   animation: rise-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Busy buttons: a light sweep across the button, label slides in, icon drops. */
-@keyframes btn-shimmer {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes btn-text-in {
-  from {
-    transform: translateY(6px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes btn-drop {
+/* Busy buttons: label fades out, a light band fills across and drains out
+   the other side, and the button breathes. Purely visual. */
+@keyframes btn-fill {
   0% {
-    transform: translateY(-7px);
-    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left;
   }
-  35%,
-  70% {
-    transform: translateY(0);
-    opacity: 1;
+  50% {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+  50.01% {
+    transform: scaleX(1);
+    transform-origin: right;
   }
   100% {
-    transform: translateY(7px);
-    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: right;
   }
 }
 
-.btn-busy::after {
-  content: "";
+@keyframes btn-breathe {
+  50% {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes btn-label-out {
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.btn-busy {
+  animation: btn-breathe 1.4s ease-in-out infinite;
+}
+
+.btn-busy-label {
+  animation: btn-label-out 0.18s ease-out forwards;
+}
+
+.btn-fill {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.28) 50%, transparent 80%);
-  animation: btn-shimmer 1.2s ease-in-out infinite;
-}
-
-.btn-busy-text {
-  animation: btn-text-in 0.25s ease-out both;
-}
-
-.btn-busy-icon {
-  animation: btn-drop 1s ease-in-out infinite;
+  background: currentColor;
+  opacity: 0.2;
+  animation: btn-fill 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn-busy::after,
-  .btn-busy-text,
-  .btn-busy-icon,
+  .btn-busy,
+  .btn-fill,
   .loader-dot,
   .skeleton,
   .animate-sheet,
@@ -329,7 +325,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     animation: none;
   }
 
-  .btn-busy::after {
-    display: none;
+  /* No motion: hide the label and show a steady tint instead. */
+  .btn-busy-label {
+    opacity: 0;
   }
 }
