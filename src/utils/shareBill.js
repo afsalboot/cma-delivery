@@ -1,9 +1,29 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 
 import api from "./api";
 import { buildBillPdf } from "./billPdf";
 
 const isNative = () => Capacitor.isNativePlatform();
+
+// App-local Android plugin (android/app/.../WhatsAppSharePlugin.java):
+// opens one WhatsApp chat with a file attached. Missing on app versions
+// before 1.0.8, which fall back to the share sheet.
+const WhatsAppShare = registerPlugin("WhatsAppShare");
+
+/** Digits with country code, for WhatsApp. 10-digit numbers are Indian (91). */
+export const toWhatsappPhone = (phone) => {
+  const digits = String(phone || "").replace(/\D/g, "");
+
+  if (digits.length === 10) {
+    return `91${digits}`;
+  }
+
+  if (digits.length === 11 && digits.startsWith("0")) {
+    return `91${digits.slice(1)}`;
+  }
+
+  return digits;
+};
 
 /**
  * Open WhatsApp with the text bill for this order's customer.
@@ -11,7 +31,7 @@ const isNative = () => Capacitor.isNativePlatform();
  * directly (window.open there leaves the app on a dead page).
  */
 export const sendBillOnWhatsapp = async (order) => {
-  const phone = String(order?.customer?.phone || "").replace(/\D/g, "");
+  const phone = toWhatsappPhone(order?.customer?.phone);
 
   if (!phone) {
     throw new Error("This customer has no phone number saved");
@@ -42,9 +62,12 @@ export const sendBillOnWhatsapp = async (order) => {
 };
 
 /**
- * Share the bill as a PDF (pick WhatsApp in the share sheet).
+ * Share the bill as a PDF.
+ * Android app: opens the customer's WhatsApp chat with the PDF attached;
+ * if that can't be done (no phone, no WhatsApp, older app) the share sheet opens.
+ * Browser: share sheet, or a download where sharing files isn't supported.
  * options.billName: name printed on the bill ("" = none).
- * Falls back to downloading the PDF where sharing files isn't supported.
+ * @returns {Promise<"whatsapp" | "share" | "download">}
  */
 export const shareBillPdf = async (order, options) => {
   const { doc, fileName } = await buildBillPdf(order, options);
@@ -62,6 +85,16 @@ export const shareBillPdf = async (order, options) => {
     ]);
     const base64 = doc.output("datauristring").split(",")[1];
     const { uri } = await Filesystem.writeFile({ path: fileName, data: base64, directory: Directory.Cache });
+    const phone = toWhatsappPhone(order?.customer?.phone);
+
+    if (phone.length >= 11 && Capacitor.isPluginAvailable("WhatsAppShare")) {
+      try {
+        await WhatsAppShare.shareFile({ path: uri, phone, mimeType: "application/pdf" });
+        return "whatsapp";
+      } catch (error) {
+        console.warn("Direct WhatsApp share failed, using the share sheet", error);
+      }
+    }
 
     try {
       await Share.share({ title, files: [uri], dialogTitle: "Send bill" });
@@ -71,7 +104,7 @@ export const shareBillPdf = async (order, options) => {
         throw error;
       }
     }
-    return;
+    return "share";
   }
 
   const file = new File([doc.output("blob")], fileName, { type: "application/pdf" });
@@ -84,8 +117,9 @@ export const shareBillPdf = async (order, options) => {
         throw error;
       }
     }
-    return;
+    return "share";
   }
 
   doc.save(fileName);
+  return "download";
 };
