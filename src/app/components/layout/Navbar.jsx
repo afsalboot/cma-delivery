@@ -59,7 +59,8 @@ function ThemeMenu() {
       {open && (
         <div
           role="menu"
-          className="animate-fade absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-pop"
+          className="animate-menu absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 opacity-100 shadow-pop isolate"
+          style={{ backgroundColor: "var(--surface)" }}
         >
           <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-subtle">
             Theme
@@ -99,7 +100,7 @@ function ThemeMenu() {
 
 export default function Navbar() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
+    <header className="sticky top-0 z-50 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <Image src="/logo.svg" alt="" width={36} height={36} priority unoptimized className="size-9 shrink-0" />

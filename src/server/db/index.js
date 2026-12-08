@@ -250,6 +250,24 @@ export const deliveries = {
     return rows.map(toDelivery);
   },
 
+  // One page plus the total count of matching rows.
+  async findPage({ filter = (query) => query, withCustomer = false, columns, offset = 0, limit = 50 } = {}) {
+    const { data, error, count } = await filter(
+      db()
+        .from("deliveries")
+        .select(columns || (withCustomer ? DELIVERY_WITH_CUSTOMER : "*"), { count: "exact" }),
+    )
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + limit - 1);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return { rows: data.map(toDelivery), total: count || 0 };
+  },
+
   async create(delivery) {
     const row = unwrap(
       await db()
@@ -313,13 +331,14 @@ export const transactions = {
   async find({
     filter = (query) => query,
     withRefs = false,
+    columns,
     ascending = false,
   } = {}) {
     const rows = await selectAll(() =>
       filter(
         db()
           .from("transactions")
-          .select(withRefs ? TRANSACTION_WITH_REFS : "*"),
+          .select(columns || (withRefs ? TRANSACTION_WITH_REFS : "*")),
       )
         .order("created_at", { ascending })
         .order("id", { ascending: true }),

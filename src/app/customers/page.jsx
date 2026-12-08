@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { FiEdit2, FiSearch, FiUsers } from "react-icons/fi";
 
 import { getCustomers, updateCustomer } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatCurrency } from "@/utils/format";
+import { formatCurrency, plural } from "@/utils/format";
 import PageLoader from "../components/ui/Loader";
+import { setQueryData, useQuery } from "@/utils/queryCache";
 import {
   Avatar,
   Button,
@@ -31,14 +32,12 @@ const emptyForm = { name: "", phone: "", place: "" };
 
 const sorters = {
   recent: (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0),
-  due: (a, b) => Number(b.totalCredit || 0) - Number(a.totalCredit || 0),
+  due: (a, b) => Number(b.totalDue || 0) - Number(a.totalDue || 0),
   name: (a, b) => String(a.name || "").localeCompare(String(b.name || "")),
   orders: (a, b) => Number(b.totalOrders || 0) - Number(a.totalOrders || 0),
 };
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [show, setShow] = useState("all");
@@ -47,28 +46,17 @@ export default function CustomersPage() {
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
-  const loadCustomers = useCallback(async () => {
-    try {
-      setLoading(true);
-      setCustomers((await getCustomers()) || []);
-    } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error, "Failed to load customers"));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(loadCustomers, 0);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [loadCustomers]);
+  // Cached between visits; refreshed after orders or payments change.
+  const { data, loading, error: loadError } = useQuery("customers", async () => (await getCustomers()) || [], {
+    staleTime: 15000,
+  });
+  const customers = useMemo(() => data || [], [data]);
+  const setCustomers = (updater) => setQueryData("customers", (current) => updater(current || []));
 
   const counts = useMemo(
     () => ({
       all: customers.length,
-      due: customers.filter((customer) => Number(customer.totalCredit || 0) > 0).length,
+      due: customers.filter((customer) => Number(customer.totalDue || 0) > 0).length,
       balance: customers.filter((customer) => Number(customer.customerCreditBalance || 0) > 0).length,
     }),
     [customers],
@@ -79,7 +67,7 @@ export default function CustomersPage() {
 
     return customers
       .filter((customer) => {
-        if (show === "due" && Number(customer.totalCredit || 0) <= 0) return false;
+        if (show === "due" && Number(customer.totalDue || 0) <= 0) return false;
         if (show === "balance" && Number(customer.customerCreditBalance || 0) <= 0) return false;
 
         return (
@@ -91,7 +79,7 @@ export default function CustomersPage() {
   }, [customers, search, show, sort]);
 
   const totalDue = useMemo(
-    () => customers.reduce((sum, customer) => sum + Number(customer.totalCredit || 0), 0),
+    () => customers.reduce((sum, customer) => sum + Number(customer.totalDue || 0), 0),
     [customers],
   );
 
@@ -130,7 +118,8 @@ export default function CustomersPage() {
       });
 
       setCustomers((current) =>
-        current.map((customer) => (customer._id === updatedCustomer._id ? updatedCustomer : customer)),
+        // Name/phone/place changed; keep the worked-out totals.
+        current.map((customer) => (customer._id === updatedCustomer._id ? { ...customer, ...updatedCustomer, totalDue: customer.totalDue } : customer)),
       );
       toast.success("Customer updated");
       setEditingCustomer(null);
@@ -148,15 +137,26 @@ export default function CustomersPage() {
     setVisible(PAGE_SIZE);
   };
 
-  if (loading && customers.length === 0) {
-    return <PageLoader label="Loading customers" />;
+  if (loading) {
+    return <PageLoader variant="list" label="Loading customers" />;
+  }
+
+  if (loadError && customers.length === 0) {
+    return (
+      <Page>
+        <PageHeader title="Customers" back />
+        <Card>
+          <EmptyState title="Couldn't load customers" text={getErrorMessage(loadError, "Failed to load customers")} />
+        </Card>
+      </Page>
+    );
   }
 
   return (
     <Page>
       <PageHeader
         title="Customers"
-        subtitle={`${customers.length} customers · ${formatCurrency(totalDue)} to collect`}
+        subtitle={`${plural(customers.length, "customer")} · ${formatCurrency(totalDue)} to collect`}
       />
 
       <label className="relative block">
@@ -211,7 +211,7 @@ export default function CustomersPage() {
       ) : (
         <Card as="ul" className="divide-y divide-line overflow-hidden">
           {filteredCustomers.slice(0, visible).map((customer) => {
-            const due = Number(customer.totalCredit || 0);
+            const due = Number(customer.totalDue || 0);
             const balance = Number(customer.customerCreditBalance || 0);
 
             return (

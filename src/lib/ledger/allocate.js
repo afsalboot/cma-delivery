@@ -13,6 +13,8 @@
  *   allocatedTo?: string[], mode?: "cash"|"upi", note?: string, billNumber?: string }} LedgerEntry
  */
 
+import { istDayStart } from "../ist.js";
+
 export const OPENING_ID = "opening";
 
 const toPaise = (value) => Math.round(Number(value || 0) * 100);
@@ -51,26 +53,45 @@ export const computeBalance = ({ openingBalance = 0, entries = [] }) => {
 export const buildPassbook = ({ openingBalance = 0, openingDate = null, entries = [], from = null, to = null }) => {
   const delta = (entry) => (isDebit(entry) ? 1 : -1) * toPaise(entry.amount);
   const sorted = sortEntries(entries).filter((entry) => !to || dateKey(entry.date) <= to);
+  const openingPaise = toPaise(openingBalance);
+  const openingKey = openingDate ? dateKey(openingDate) : null;
 
-  // Opening for the period = account opening + everything before `from`.
+  // The account's opening balance is dated. When that date falls inside the
+  // period it is listed as a row on its date; the period opening is then only
+  // what came before `from` (zero for a new account).
+  const openingInPeriod = Boolean(from && openingKey && openingPaise !== 0 && openingKey >= from);
+  const openingRow =
+    openingInPeriod && (!to || openingKey <= to)
+      ? { id: OPENING_ID, type: "opening", direction: openingPaise > 0 ? "plus" : "minus", date: openingKey, amount: toRupees(Math.abs(openingPaise)) }
+      : null;
+
   let running = sorted
     .filter((entry) => from && dateKey(entry.date) < from)
-    .reduce((sum, entry) => sum + delta(entry), toPaise(openingBalance));
+    .reduce((sum, entry) => sum + delta(entry), openingInPeriod ? 0 : openingPaise);
   const opening = running;
 
-  const rows = sorted
-    .filter((entry) => !from || dateKey(entry.date) >= from)
-    .map((entry) => {
-      running += delta(entry);
-      const amount = toRupees(toPaise(entry.amount));
+  const inPeriod = sorted.filter((entry) => !from || dateKey(entry.date) >= from);
 
-      return {
-        ...entry,
-        debit: isDebit(entry) ? amount : 0,
-        credit: isDebit(entry) ? 0 : amount,
-        balance: toRupees(running),
-      };
-    });
+  if (openingRow) {
+    // Before the other entries of the same day.
+    const at = inPeriod.findIndex((entry) => dateKey(entry.date) >= openingKey);
+    inPeriod.splice(at === -1 ? inPeriod.length : at, 0, openingRow);
+  }
+
+  const rows = inPeriod.map((entry) => {
+    const isOpeningRow = entry === openingRow;
+    const change = isOpeningRow ? openingPaise : delta(entry);
+    running += change;
+    const amount = toRupees(Math.abs(isOpeningRow ? openingPaise : toPaise(entry.amount)));
+    const debit = change > 0;
+
+    return {
+      ...entry,
+      debit: debit ? amount : 0,
+      credit: debit ? 0 : amount,
+      balance: toRupees(running),
+    };
+  });
 
   return {
     opening: { date: from || openingDate, balance: toRupees(opening) },
@@ -160,7 +181,8 @@ export const allocate = ({ openingBalance = 0, openingDate = null, entries = [],
   const result = bills.map((bill) => {
     const due = remaining(bill);
     const status = due <= 0 ? "paid" : bill.paid > 0 ? "partly" : "due";
-    const start = bill.date ? new Date(`${bill.date}T00:00:00`).getTime() : null;
+    // Whole days counted on India (IST) calendar dates.
+    const start = bill.date ? istDayStart(dateKey(bill.date)).getTime() : null;
 
     return {
       id: bill.id,

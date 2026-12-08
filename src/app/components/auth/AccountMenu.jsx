@@ -95,7 +95,8 @@ export default function AccountMenu() {
       {open && (
         <div
           role="menu"
-          className="animate-fade absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-pop"
+          className="animate-menu absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 opacity-100 shadow-pop isolate"
+          style={{ backgroundColor: "var(--surface)" }}
         >
           <div className="px-3 pb-2 pt-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-subtle">

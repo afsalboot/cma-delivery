@@ -15,7 +15,8 @@ import useKeyboardOpen from "@/hooks/useKeyboardOpen";
 import { cn } from "../ui/kit";
 
 const menus = [
-  { label: "Home", href: "/", icon: FiHome },
+  // `also`: pages without their own tab light up their parent tab.
+  { label: "Home", href: "/", icon: FiHome, also: ["/dues", "/summary", "/customers"] },
   { label: "Orders", href: "/deliveries", icon: FiPackage },
   { label: "New order", href: "/deliveries/new", icon: FiPlus, featured: true },
   { label: "Hotels", href: "/hotels", icon: FiCoffee },
@@ -24,7 +25,7 @@ const menus = [
 
 const isActive = (pathname, menu) => {
   if (menu.href === "/") {
-    return pathname === "/";
+    return pathname === "/" || menu.also.some((path) => pathname === path || pathname?.startsWith(`${path}/`));
   }
 
   if (menu.href === "/deliveries") {

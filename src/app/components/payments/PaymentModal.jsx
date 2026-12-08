@@ -84,7 +84,11 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
   const dueAmount = Math.max(0, Number(order?.creditAmount ?? totalAmount - alreadyPaid));
   const basePayableAmount = dueAmount > 0 ? dueAmount : totalAmount;
   const customerCreditBalance = Number(order?.customer?.customerCreditBalance || 0);
-  const previousShopCredit = Number(order?.customer?.totalCredit || 0);
+  // The customer's open balance includes this order; show only the rest.
+  const previousShopCredit = Math.max(
+    0,
+    Number(order?.customer?.totalCredit || 0) - (order?.paymentStatus === "PAID" ? 0 : dueAmount),
+  );
   const orderCustomerCredit = Number(order?.customerCredit || 0);
   const [method, setMethod] = useState("CASH");
   const [roundingMode, setRoundingMode] = useState("EXACT");

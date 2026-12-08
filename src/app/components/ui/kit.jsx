@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { createContext, useContext, useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -241,17 +241,17 @@ export function StatTile({ label, value, hint, icon: Icon, tone = "neutral", cla
   return (
     <Card className={cn("p-4", className)} style={style}>
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-sm font-medium text-muted">{label}</p>
+        <p className="min-w-0 truncate text-sm font-medium text-muted">{label}</p>
         {Icon && (
           <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", toneIcon[tone])}>
             <Icon size={15} />
           </span>
         )}
       </div>
-      <p className={cn("tabular mt-2 truncate text-2xl font-bold", toneText[tone] && tone !== "neutral" ? toneText[tone] : "text-ink")}>
+      <p className={cn("tabular mt-2 min-w-0 break-words text-xl font-bold leading-tight", toneText[tone] && tone !== "neutral" ? toneText[tone] : "text-ink")}>
         {value}
       </p>
-      {hint && <p className="mt-1 truncate text-sm text-subtle">{hint}</p>}
+      {hint && <p className="mt-1 min-w-0 break-words text-sm text-subtle">{hint}</p>}
     </Card>
   );
 }
@@ -358,35 +358,63 @@ export function EmptyState({ icon: Icon = FiInbox, title, text, action, classNam
 export const inputClass =
   "h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:opacity-60";
 
-export function Field({ label, hint, optional = false, className, children }) {
+// Field gives its Input / Select an id, so the label is tied to it with
+// htmlFor (and the hint with aria-describedby), even when the input sits
+// inside other markup.
+const FieldContext = createContext(null);
+
+const useFieldProps = (props) => {
+  const field = useContext(FieldContext);
+
+  if (!field) {
+    return props;
+  }
+
+  return {
+    ...props,
+    id: props.id || field.id,
+    "aria-describedby": [props["aria-describedby"], field.hintId].filter(Boolean).join(" ") || undefined,
+  };
+};
+
+export function Field({ label, hint, optional = false, className, children, id: idProp }) {
+  const autoId = useId();
+  const id = idProp || `field-${autoId}`;
+  const hintId = hint ? `${id}-hint` : null;
+
   return (
-    <label className={cn("block", className)}>
-      <span className="mb-1.5 block text-sm font-semibold text-ink">
+    <div className={cn("block", className)}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink">
         {label}
         {optional && <span className="ml-1 font-normal text-subtle">(optional)</span>}
-      </span>
-      {children}
-      {hint && <span className="mt-1.5 block text-sm text-subtle">{hint}</span>}
-    </label>
+      </label>
+      <FieldContext.Provider value={{ id, hintId }}>{children}</FieldContext.Provider>
+      {hint && (
+        <span id={hintId} className="mt-1.5 block text-sm text-subtle">
+          {hint}
+        </span>
+      )}
+    </div>
   );
 }
 
 export function Input({ className, ...props }) {
-  return <input className={cn(inputClass, className)} {...props} />;
+  return <input className={cn(inputClass, className)} {...useFieldProps(props)} />;
 }
 
 export function Select({ className, children, ...props }) {
   return (
-    <select className={cn(inputClass, "pr-8", className)} {...props}>
+    <select className={cn(inputClass, "pr-8", className)} {...useFieldProps(props)}>
       {children}
     </select>
   );
 }
 
-export function Segmented({ options, value, onChange, className, size = "md" }) {
+export function Segmented({ options, value, onChange, className, size = "md", label }) {
   return (
     <div
       role="tablist"
+      aria-label={label}
       className={cn(
         "grid gap-1 rounded-xl bg-surface-2 p-1",
         className,
@@ -403,6 +431,7 @@ export function Segmented({ options, value, onChange, className, size = "md" }) 
             type="button"
             role="tab"
             aria-selected={active}
+            aria-label={option.ariaLabel || (typeof option.label === "string" ? option.label : undefined)}
             onClick={() => onChange(option.value)}
             className={cn(
               "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 font-semibold transition",

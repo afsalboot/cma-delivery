@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect } from "react";
 
 import {
   getDeliveries,
@@ -16,13 +9,21 @@ import {
   updateDelivery,
   deleteDelivery,
 } from "@/service/deliveryApi";
+import {
+  clearQueries,
+  getQueryData,
+  invalidateQueries,
+  setQueryData,
+  useQuery,
+} from "@/utils/queryCache";
 
-const DeliveryContext = createContext();
+// Orders. The full list is loaded only by screens that show it (orders,
+// order details) — not on every page. Changes are applied from the server's
+// reply; the list isn't downloaded again after each save.
+
+export const DELIVERIES_KEY = "deliveries";
 
 const AUTO_REFRESH_INTERVAL_MS = 15000;
-// Focus + visibilitychange fire together when the app comes back; one refresh
-// inside this window is enough.
-const MIN_AUTO_REFRESH_GAP_MS = 4000;
 
 const orderTime = (order) => new Date(order.deliveryDate || order.createdAt || 0).getTime();
 
@@ -37,183 +38,118 @@ const mergeOrder = (current, updated) => ({
       : current?.customer ?? updated.customer,
 });
 
-export const DeliveryProvider = ({ children }) => {
-  const [deliveries, setDeliveries] = useState([]);
-  const [loading, setLoading] = useState(true);
+/** Totals that depend on orders (Home, dues, summary, customers) are stale. */
+export const markOrderTotalsStale = () => invalidateQueries("dashboard", "dues", "cash", "customers", "customer:", "accounts:");
 
-  const inFlight = useRef(null);
-  const lastLoadedAt = useRef(0);
-  // Bumped on every local change. A load that started before a change may
-  // carry old data, so its result is dropped and the list is fetched again.
-  const changeVersion = useRef(0);
+const fetchAllDeliveries = async () => (await getDeliveries()).data || [];
 
-  const loadDeliveries = useCallback(async ({ showLoading = false } = {}) => {
-    if (inFlight.current) {
-      return inFlight.current;
+/** Apply orders returned by the server right away (payments, edits). */
+export const patchDeliveries = (updated = []) => {
+  const list = updated.filter((order) => order?._id);
+
+  list.forEach((order) => {
+    if (getQueryData(`delivery:${order._id}`)) {
+      setQueryData(`delivery:${order._id}`, (current) => mergeOrder(current, order));
     }
+  });
 
-    inFlight.current = (async () => {
-      try {
-        if (showLoading) {
-          setLoading(true);
-        }
+  if (list.length === 0 || !getQueryData(DELIVERIES_KEY)) {
+    return;
+  }
 
-        // If something changed while loading, that result may be old: fetch
-        // again (at most a few times) so local changes are never overwritten.
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          const startedAt = changeVersion.current;
-          const data = await getDeliveries();
+  const byId = new Map(list.map((order) => [order._id, order]));
 
-          if (startedAt === changeVersion.current) {
-            setDeliveries(data.data || []);
-            lastLoadedAt.current = Date.now();
-            break;
-          }
-        }
-      } catch (error) {
-        console.error(error);
-      } finally {
-        inFlight.current = null;
-
-        if (showLoading) {
-          setLoading(false);
-        }
-      }
-    })();
-
-    return inFlight.current;
-  }, []);
-
-  /** Apply orders returned by the server right away (payments, edits). */
-  const patchDeliveries = useCallback((updated = []) => {
-    const list = updated.filter((order) => order?._id);
-
-    if (list.length === 0) {
-      return;
-    }
-
-    changeVersion.current += 1;
-    setDeliveries((current) => {
-      const byId = new Map(list.map((order) => [order._id, order]));
-
-      return current.map((order) => (byId.has(order._id) ? mergeOrder(order, byId.get(order._id)) : order));
-    });
-  }, []);
-
-  /** Refresh in the background; never makes a button wait. */
-  const refreshInBackground = useCallback(() => {
-    loadDeliveries();
-  }, [loadDeliveries]);
-
-  const getDeliveryById = async (id) => {
-    const data = await getDelivery(id);
-
-    return data.data;
-  };
-
-  const addDelivery = async (payload) => {
-    const data = await createDelivery(payload);
-    const created = data.data;
-
-    if (created?._id) {
-      changeVersion.current += 1;
-      setDeliveries((current) =>
-        [created, ...current.filter((order) => order._id !== created._id)].sort(
-          (a, b) => orderTime(b) - orderTime(a),
-        ),
-      );
-    }
-
-    refreshInBackground();
-
-    return created;
-  };
-
-  const editDelivery = async (id, payload) => {
-    const data = await updateDelivery(id, payload);
-
-    patchDeliveries([data.data]);
-    refreshInBackground();
-
-    return data.data;
-  };
-
-  const removeDelivery = async (id) => {
-    await deleteDelivery(id);
-
-    changeVersion.current += 1;
-    setDeliveries((current) => current.filter((order) => order._id !== id));
-    refreshInBackground();
-  };
-
-  useEffect(() => {
-    let mounted = true;
-
-    getDeliveries()
-      .then((data) => {
-        if (mounted) {
-          setDeliveries(data.data || []);
-          lastLoadedAt.current = Date.now();
-        }
-      })
-      .catch((error) => console.error(error))
-      .finally(() => {
-        if (mounted) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const refreshIfVisible = () => {
-      if (
-        document.visibilityState === "visible" &&
-        Date.now() - lastLoadedAt.current > MIN_AUTO_REFRESH_GAP_MS
-      ) {
-        loadDeliveries();
-      }
-    };
-
-    const intervalId = window.setInterval(refreshIfVisible, AUTO_REFRESH_INTERVAL_MS);
-
-    window.addEventListener("focus", refreshIfVisible);
-    document.addEventListener("visibilitychange", refreshIfVisible);
-
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener("focus", refreshIfVisible);
-      document.removeEventListener("visibilitychange", refreshIfVisible);
-    };
-  }, [loadDeliveries]);
-
-  return (
-    <DeliveryContext.Provider
-      value={{
-        deliveries,
-        loading,
-        loadDeliveries,
-        patchDeliveries,
-        getDeliveryById,
-        addDelivery,
-        editDelivery,
-        removeDelivery,
-      }}
-    >
-      {children}
-    </DeliveryContext.Provider>
+  setQueryData(DELIVERIES_KEY, (current) =>
+    current.map((order) => (byId.has(order._id) ? mergeOrder(order, byId.get(order._id)) : order)),
   );
 };
 
-export const useDeliveries = () => {
-  const context = useContext(DeliveryContext);
+/** Refresh the list if a screen is showing it (otherwise on next visit). */
+export const loadDeliveries = () => invalidateQueries(DELIVERIES_KEY, "delivery:");
 
-  if (!context) {
-    throw new Error("useDeliveries must be used within DeliveryProvider");
+const getDeliveryById = async (id) => (await getDelivery(id)).data;
+
+const addDelivery = async (payload) => {
+  const created = (await createDelivery(payload)).data;
+
+  if (created?._id && getQueryData(DELIVERIES_KEY)) {
+    setQueryData(DELIVERIES_KEY, (current) =>
+      [created, ...current.filter((order) => order._id !== created._id)].sort((a, b) => orderTime(b) - orderTime(a)),
+    );
   }
 
-  return context;
+  markOrderTotalsStale();
+
+  return created;
+};
+
+const editDelivery = async (id, payload) => {
+  const updated = (await updateDelivery(id, payload)).data;
+
+  patchDeliveries([updated]);
+  markOrderTotalsStale();
+
+  return updated;
+};
+
+const removeDelivery = async (id) => {
+  await deleteDelivery(id);
+
+  if (getQueryData(DELIVERIES_KEY)) {
+    setQueryData(DELIVERIES_KEY, (current) => current.filter((order) => order._id !== id));
+  }
+
+  setQueryData(`delivery:${id}`, undefined);
+
+  markOrderTotalsStale();
+};
+
+const actions = {
+  loadDeliveries,
+  patchDeliveries,
+  getDeliveryById,
+  addDelivery,
+  editDelivery,
+  removeDelivery,
+};
+
+// Kept so the app tree stays the same; clears cached data on logout.
+export const DeliveryProvider = ({ children }) => {
+  useEffect(() => clearQueries, []);
+
+  return children;
+};
+
+/** Save / edit / delete orders without loading the order list. */
+export const useDeliveryActions = () => actions;
+
+/**
+ * One order. Shows it from the loaded list straight away when there is one,
+ * and loads just that order from the server (not the whole list).
+ */
+export const useDelivery = (id) => {
+  const key = id ? `delivery:${id}` : null;
+  const { data, error, loading } = useQuery(key, () => getDeliveryById(id), {
+    staleTime: 4000,
+    refetchInterval: AUTO_REFRESH_INTERVAL_MS,
+  });
+  const fromList = getQueryData(DELIVERIES_KEY)?.find((order) => order._id === id);
+  const delivery = data ?? fromList ?? null;
+
+  return { delivery, loading: loading && !delivery, notFound: Boolean(error) && !delivery };
+};
+
+/** The full order list (loads it, keeps it fresh while the screen is open). */
+export const useDeliveries = () => {
+  const { data, loading, refetch } = useQuery(DELIVERIES_KEY, fetchAllDeliveries, {
+    staleTime: 4000,
+    refetchInterval: AUTO_REFRESH_INTERVAL_MS,
+  });
+
+  return {
+    ...actions,
+    deliveries: data || [],
+    loading,
+    loadDeliveries: refetch,
+  };
 };

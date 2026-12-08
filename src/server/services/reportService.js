@@ -1,12 +1,39 @@
-import { deliveries } from "../db";
+import { deliveries, transactions } from "../db";
+import { orderDue } from "@/lib/dues";
+import { addDaysToKey, istDateKey, istMonthKey, istStartOfMonth, istStartOfToday } from "@/lib/ist";
 
 const DELIVERY_BOY_PAYOUT_PER_ORDER = 10;
 
 export const REPORT_COLUMNS =
-  "id, created_at, total_amount, paid_amount, credit_amount, payment_method, delivery_boy_payout_amount, delivery_boy_payout_paid";
+  "id, created_at, total_amount, paid_amount, credit_amount, payment_method, payment_status, delivery_boy_payout_amount, delivery_boy_payout_paid";
+
+const round2 = (value) => Math.round(Number(value || 0) * 100) / 100;
 
 const sumBy = (items, key) =>
   items.reduce((acc, item) => acc + Number(item[key] || 0), 0);
+
+// Rule used on every screen: "collected" is the sum of PAYMENT entries (the
+// same rows Accounts shows as "Received"). A payment entry records the bill
+// amount only, so change handed back and extra money kept as customer
+// balance are never counted as collected. Old orders imported from the first
+// version can carry extra payment rows, so collected can pass 100% of billed;
+// screens cap the bar at 100% and say how much is extra.
+export const loadPaymentsByDelivery = async () => {
+  const rows = await transactions.find({
+    columns: "id, created_at, delivery_id, amount, method",
+    filter: (query) => query.eq("type", "PAYMENT"),
+  });
+  const byDelivery = new Map();
+
+  for (const row of rows) {
+    const key = String(row.delivery || "");
+    byDelivery.set(key, (byDelivery.get(key) || 0) + Number(row.amount || 0));
+  }
+
+  return { rows, byDelivery };
+};
+
+const collectedFor = (delivery, payments) => payments.byDelivery.get(String(delivery._id)) || 0;
 
 const getDeliveryBoyPayoutSummary = (allDeliveries) => {
   const summary = {
@@ -39,16 +66,23 @@ const getDeliveryBoyPayoutSummary = (allDeliveries) => {
 };
 
 // `preloaded` lets the dashboard bundle reuse one query for every report.
-const generateReport = async (startDate, preloaded = null) => {
-  const allDeliveries = preloaded || (await deliveries.find({ columns: REPORT_COLUMNS }));
+const generateReport = async (startDate, preloaded = null, preloadedPayments = null) => {
+  const [allDeliveries, payments] = await Promise.all([
+    preloaded || deliveries.find({ columns: REPORT_COLUMNS }),
+    preloadedPayments || loadPaymentsByDelivery(),
+  ]);
   const periodDeliveries = allDeliveries.filter(
     (delivery) => new Date(delivery.createdAt) >= startDate,
   );
 
   const breakdown = new Map();
+  let totalCollected = 0;
+  let totalCredit = 0;
 
   for (const delivery of periodDeliveries) {
     const method = delivery.paymentMethod ?? "PENDING";
+    const collected = collectedFor(delivery, payments);
+    const due = orderDue(delivery);
 
     if (!breakdown.has(method)) {
       breakdown.set(method, {
@@ -64,42 +98,30 @@ const generateReport = async (startDate, preloaded = null) => {
 
     entry.orders += 1;
     entry.billed += Number(delivery.totalAmount || 0);
-    entry.collected += Number(delivery.paidAmount || 0);
-    entry.credit += Number(delivery.creditAmount || 0);
+    entry.collected += collected;
+    entry.credit += due;
+    totalCollected += collected;
+    totalCredit += due;
   }
 
   return {
     totalOrders: periodDeliveries.length,
-    totalRevenue: sumBy(periodDeliveries, "totalAmount"),
-    totalCollected: sumBy(periodDeliveries, "paidAmount"),
-    totalCredit: sumBy(periodDeliveries, "creditAmount"),
-    paymentBreakdown: [...breakdown.values()].sort(
-      (first, second) =>
-        second.collected - first.collected || second.billed - first.billed,
-    ),
+    totalRevenue: round2(sumBy(periodDeliveries, "totalAmount")),
+    totalCollected: round2(totalCollected),
+    // Still owed on this period's orders (unpaid + part-paid).
+    totalCredit: round2(totalCredit),
+    paymentBreakdown: [...breakdown.values()]
+      .map((entry) => ({ ...entry, billed: round2(entry.billed), collected: round2(entry.collected), credit: round2(entry.credit) }))
+      .sort((first, second) => second.collected - first.collected || second.billed - first.billed),
     deliveryBoyPayout: getDeliveryBoyPayoutSummary(allDeliveries),
   };
 };
 
-const startOfToday = () => {
-  const today = new Date();
+export const getDailyReportService = async (preloaded = null, payments = null) =>
+  generateReport(istStartOfToday(), preloaded, payments);
 
-  today.setHours(0, 0, 0, 0);
-
-  return today;
-};
-
-const startOfMonth = () => {
-  const now = new Date();
-
-  return new Date(now.getFullYear(), now.getMonth(), 1);
-};
-
-export const getDailyReportService = async (preloaded = null) =>
-  generateReport(startOfToday(), preloaded);
-
-export const getMonthlyReportService = async (preloaded = null) =>
-  generateReport(startOfMonth(), preloaded);
+export const getMonthlyReportService = async (preloaded = null, payments = null) =>
+  generateReport(istStartOfMonth(), preloaded, payments);
 
 /**
  * Pays the delivery boy. With no `amount`, every unpaid order is paid.
@@ -143,37 +165,58 @@ export const takeDeliveryBoyPayoutService = async ({ amount } = {}) => {
   };
 };
 
-// Groups by UTC date prefix, matching Mongo's $dateToString default.
-const getRevenueChart = async (keyLength, keyName, preloaded = null) => {
-  const allDeliveries =
-    preloaded ||
-    (await deliveries.find({
-      columns: "id, created_at, total_amount, paid_amount, credit_amount",
-      ascending: true,
-    }));
+// Groups by IST day / month. The daily chart is the last 12 calendar days
+// (today included, empty days as zero); the monthly chart is every month with
+// orders, plus the current one.
+const CHART_DAYS = 12;
+
+const getRevenueChart = async (keyOf, keyName, preloaded = null, preloadedPayments = null) => {
+  const [allDeliveries, payments] = await Promise.all([
+    preloaded || deliveries.find({ columns: REPORT_COLUMNS, ascending: true }),
+    preloadedPayments || loadPaymentsByDelivery(),
+  ]);
   const groups = new Map();
-
-  for (const delivery of allDeliveries) {
-    const key = delivery.createdAt.slice(0, keyLength);
-
+  const entryFor = (key) => {
     if (!groups.has(key)) {
       groups.set(key, { [keyName]: key, revenue: 0, collected: 0, credit: 0 });
     }
+    return groups.get(key);
+  };
 
-    const entry = groups.get(key);
+  for (const delivery of allDeliveries) {
+    const entry = entryFor(keyOf(delivery.createdAt));
 
     entry.revenue += Number(delivery.totalAmount || 0);
-    entry.collected += Number(delivery.paidAmount || 0);
-    entry.credit += Number(delivery.creditAmount || 0);
+    entry.collected += collectedFor(delivery, payments);
+    entry.credit += orderDue(delivery);
   }
 
-  return [...groups.values()].sort((first, second) =>
-    first[keyName].localeCompare(second[keyName]),
+  return { groups, entryFor };
+};
+
+const roundEntry = (entry) => ({
+  ...entry,
+  revenue: round2(entry.revenue),
+  collected: round2(entry.collected),
+  credit: round2(entry.credit),
+});
+
+export const getDailyRevenueChartService = async (preloaded = null, payments = null) => {
+  const { entryFor } = await getRevenueChart(istDateKey, "date", preloaded, payments);
+  const today = istDateKey();
+
+  return Array.from({ length: CHART_DAYS }, (_, index) =>
+    roundEntry(entryFor(addDaysToKey(today, index - (CHART_DAYS - 1)))),
   );
 };
 
-export const getDailyRevenueChartService = (preloaded = null) =>
-  getRevenueChart(10, "date", preloaded);
+export const getMonthlyRevenueChartService = async (preloaded = null, payments = null) => {
+  const { groups, entryFor } = await getRevenueChart(istMonthKey, "month", preloaded, payments);
 
-export const getMonthlyRevenueChartService = (preloaded = null) =>
-  getRevenueChart(7, "month", preloaded);
+  entryFor(istMonthKey());
+
+  return [...groups.values()]
+    .sort((first, second) => first.month.localeCompare(second.month))
+    .slice(-12)
+    .map(roundEntry);
+};

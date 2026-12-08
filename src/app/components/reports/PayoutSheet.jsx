@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { FiMinus, FiPlus } from "react-icons/fi";
 
-import { formatCurrency } from "@/utils/format";
+import { formatCurrency, plural } from "@/utils/format";
 
 import { Button, ChipGroup, Input, Sheet, cn } from "../ui/kit";
 
@@ -43,7 +43,7 @@ export default function PayoutSheet({ open, pendingOrders = 0, perOrder = 10, lo
       onClose={onClose}
       dismissable={!loading}
       title="Pay delivery boy"
-      subtitle={`${formatCurrency(pending)} pending · ${pendingOrders} orders · ${formatCurrency(perOrder)} each`}
+      subtitle={`${formatCurrency(pending)} pending · ${plural(pendingOrders, "order")} · ${formatCurrency(perOrder)} each`}
       footer={
         <Button
           block

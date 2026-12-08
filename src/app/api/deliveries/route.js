@@ -5,15 +5,13 @@ import {
   getDeliveriesService,
 } from "@/server/services/deliveryService";
 
-export const GET = async () => {
+// GET /api/deliveries?page&limit&from&to&status&customerId (all optional)
+export const GET = async (request) => {
   try {
-    const deliveries =
-      await getDeliveriesService();
+    const params = Object.fromEntries(new URL(request.url).searchParams);
+    const result = await getDeliveriesService(params);
 
-    return NextResponse.json({
-      success: true,
-      data: deliveries,
-    });
+    return NextResponse.json({ success: true, ...result });
   } catch (error) {
     return NextResponse.json(
       {

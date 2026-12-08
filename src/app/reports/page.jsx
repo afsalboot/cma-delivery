@@ -29,7 +29,7 @@ import { getAccounts } from "@/service/accountApi";
 import { takeDeliveryBoyPayout } from "@/service/dashboardApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
-import { formatCurrency } from "@/utils/format";
+import { formatCurrency, plural } from "@/utils/format";
 import TransactionRow from "../components/accounts/TransactionRow";
 import PayoutSheet from "../components/reports/PayoutSheet";
 import PageLoader from "../components/ui/Loader";
@@ -93,7 +93,8 @@ const formatChartLabel = (value, period) => {
 const getCollectionRate = (report) => {
   const revenue = Number(report?.totalRevenue || 0);
 
-  return revenue > 0 ? Math.round((Number(report?.totalCollected || 0) / revenue) * 100) : 0;
+  // Payment entries on old orders can pass the bill; the bar stops at 100%.
+  return revenue > 0 ? Math.min(100, Math.round((Number(report?.totalCollected || 0) / revenue) * 100)) : 0;
 };
 
 const ChartTooltip = ({ active, payload, label, palette }) => {
@@ -200,7 +201,7 @@ export default function ReportsPage() {
 
       toast.success(
         remainingOrders > 0
-          ? `Paid ${formatCurrency(paidAmount)} · ${remainingOrders} orders still pending`
+          ? `Paid ${formatCurrency(paidAmount)} · ${plural(remainingOrders, "order")} still pending`
           : `Payout recorded: ${formatCurrency(paidAmount)}`,
       );
       setPayoutConfirmOpen(false);
@@ -216,7 +217,7 @@ export default function ReportsPage() {
   };
 
   if (loading) {
-    return <PageLoader label="Loading reports" />;
+    return <PageLoader variant="reports" label="Loading reports" />;
   }
 
   const periodLabel = period === "daily" ? "Today" : "This month";
@@ -306,7 +307,7 @@ export default function ReportsPage() {
                       {item.method === "PENDING" ? "Not paid yet" : formatPaymentMethod(item.method)}
                     </p>
                     <p className="text-sm text-muted">
-                      {item.orders} orders
+                      {plural(item.orders, "order")}
                       {item.credit > 0 && ` · ${formatCurrency(item.credit)} due`}
                     </p>
                   </div>
@@ -327,7 +328,7 @@ export default function ReportsPage() {
       <Card>
         <CardHeader
           title={period === "daily" ? "Last 12 days" : "Last 12 months"}
-          subtitle="Billed vs collected"
+          subtitle={period === "daily" ? "Billed vs collected · today included" : "Billed vs collected"}
           icon={FiBarChart2}
         />
         {chartData.length === 0 ? (
@@ -406,12 +407,12 @@ export default function ReportsPage() {
             <div className="rounded-xl bg-warning-soft p-3">
               <p className="text-sm font-medium text-warning">To pay now</p>
               <p className="tabular mt-0.5 text-xl font-bold text-ink"><AnimatedNumber value={payout.pendingPayout} /></p>
-              <p className="text-sm text-muted">{payout.pendingOrders || 0} orders</p>
+              <p className="text-sm text-muted">{plural(payout.pendingOrders || 0, "order")}</p>
             </div>
             <div className="rounded-xl bg-surface-2 p-3">
               <p className="text-sm font-medium text-muted">Already paid</p>
               <p className="tabular mt-0.5 text-xl font-bold text-ink"><AnimatedNumber value={payout.paidPayout} /></p>
-              <p className="text-sm text-muted">{payout.paidOrders || 0} orders</p>
+              <p className="text-sm text-muted">{plural(payout.paidOrders || 0, "order")}</p>
             </div>
           </div>
           <Button

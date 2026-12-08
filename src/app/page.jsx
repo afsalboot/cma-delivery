@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
@@ -19,10 +19,10 @@ import {
 } from "react-icons/fi";
 
 import { useDashboard } from "@/context/DashboardContext";
-import { getHotels } from "@/service/hotelApi";
+import { useHotelsList } from "@/utils/hotelQueries";
 import { usePayment } from "@/context/PaymentContext";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { getGreeting } from "@/utils/format";
+import { formatCurrency, formatCurrencyShort, getGreeting, plural } from "@/utils/format";
 
 import OrderCard from "./components/dashboard/OrderCard";
 import PaymentModal from "./components/payments/PaymentModal";
@@ -49,24 +49,16 @@ const QuickLink = ({ href, icon: Icon, label }) => (
     <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-ink">
       <Icon size={19} />
     </span>
-    <span className="text-sm font-medium text-ink">{label}</span>
+    <span className="whitespace-nowrap text-[13px] font-medium leading-tight text-ink">{label}</span>
   </Link>
 );
 
 // Hotels pending card (separate module; loads on its own so the dashboard
 // never waits for it, and stays hidden if hotels aren't set up).
 function HotelsCard() {
-  const [totals, setTotals] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    getHotels()
-      .then((data) => active && data.hotels.length > 0 && setTotals(data.totals))
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Shared with the Hotels tab (cached; refreshed in the background).
+  const { data } = useHotelsList();
+  const totals = data?.hotels?.length > 0 ? data.totals : null;
 
   if (!totals) {
     return null;
@@ -103,13 +95,13 @@ export default function Home() {
     useDashboard();
   const { submitPayment, loading: paymentLoading } = usePayment();
 
-  const collectionRate = useMemo(() => {
-    const billed = Number(stats?.totalAmount || 0);
-
-    return billed > 0
-      ? Math.round((Number(stats?.totalCollected || 0) / billed) * 100)
-      : 0;
-  }, [stats]);
+  // Collected = payment entries (same as Accounts "Received"). Old imported
+  // orders carry extra payment rows, so it can pass what was billed: the bar
+  // stops at 100% and the extra is shown as a note.
+  const billed = Number(stats?.totalAmount || 0);
+  const collected = Number(stats?.totalCollected || 0);
+  const collectionRate = billed > 0 ? Math.min(100, Math.round((collected / billed) * 100)) : 0;
+  const overBilled = Math.max(0, Math.round((collected - billed) * 100) / 100);
 
   const pendingTotal = sum(todayPending, (order) => order.creditAmount || order.totalAmount);
   const creditTotal = sum(todayCredit, (order) => order.creditAmount || order.totalAmount);
@@ -133,7 +125,7 @@ export default function Home() {
   };
 
   if (loading) {
-    return <PageLoader label="Loading dashboard" />;
+    return <PageLoader variant="dashboard" label="Loading dashboard" />;
   }
 
   return (
@@ -159,9 +151,13 @@ export default function Home() {
         <div className="bg-brand-soft p-4">
           <p className="text-sm font-semibold text-brand-text">To collect from customers</p>
           <p className="tabular mt-1 text-3xl font-bold text-ink">
-            <AnimatedNumber value={stats?.totalCredit} />
+            <AnimatedNumber value={stats?.totalDue ?? stats?.totalCredit} />
           </p>
-          <p className="mt-1 text-sm text-muted">Total amount customers still owe</p>
+          <p className="mt-1 text-sm text-muted">
+            {stats?.duesCustomers > 0
+              ? `Owed by ${plural(stats.duesCustomers, "customer")}`
+              : "Total amount customers still owe"}
+          </p>
         </div>
         <div className="grid grid-cols-3 divide-x divide-line">
           <div className="p-3">
@@ -199,7 +195,7 @@ export default function Home() {
       <SectionTitle
         action={
           todayPending?.length > 0 && (
-            <span className="text-sm font-semibold text-info">{todayPending.length} orders</span>
+            <span className="text-sm font-semibold text-info">{plural(todayPending.length, "order")}</span>
           )
         }
       >
@@ -269,7 +265,9 @@ export default function Home() {
       <Card className="p-4">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-sm font-medium text-muted">Collected</p>
-          <p className="text-sm font-semibold text-brand-text"><AnimatedNumber value={collectionRate} format={Math.round} />% of billed</p>
+          <p className="text-sm font-semibold text-brand-text">
+            {overBilled > 0 ? "100% of billed" : <><AnimatedNumber value={collectionRate} format={Math.round} />% of billed</>}
+          </p>
         </div>
         <p className="tabular mt-1 text-2xl font-bold text-ink">
           <AnimatedNumber value={stats?.totalCollected} />
@@ -281,10 +279,15 @@ export default function Home() {
           Billed <AnimatedNumber value={stats?.totalAmount} /> across{" "}
           <AnimatedNumber value={stats?.totalDeliveries} format={Math.round} /> deliveries
         </p>
+        {overBilled > 0 && (
+          <p className="mt-1 text-xs text-subtle">
+            Includes {formatCurrency(overBilled)} more than billed, from extra payment entries on old orders.
+          </p>
+        )}
       </Card>
       <div className="grid grid-cols-2 gap-3">
-        <StatTile label="Cash" value={<AnimatedNumber value={stats?.cashCollection} />} icon={FiCreditCard} tone="success" className="animate-rise" />
-        <StatTile label="GPay" value={<AnimatedNumber value={stats?.gpayCollection} />} icon={FiSmartphone} tone="info" className="animate-rise" style={riseDelay(1)} />
+        <StatTile label="Cash" value={<span title={formatCurrency(stats?.cashCollection)}>{formatCurrencyShort(stats?.cashCollection)}</span>} icon={FiCreditCard} tone="success" className="animate-rise" />
+        <StatTile label="GPay" value={<span title={formatCurrency(stats?.gpayCollection)}>{formatCurrencyShort(stats?.gpayCollection)}</span>} icon={FiSmartphone} tone="info" className="animate-rise" style={riseDelay(1)} />
       </div>
 
       <PaymentModal

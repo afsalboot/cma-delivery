@@ -4,7 +4,7 @@ import UpiQr from "./UpiQr";
 import { useMemo, useState } from "react";
 import { FiDollarSign, FiSmartphone } from "react-icons/fi";
 
-import { formatCurrency } from "@/utils/format";
+import { formatCurrency, plural } from "@/utils/format";
 import { getDueAmount } from "@/utils/orderStatus";
 
 import { Avatar, Button, Segmented, Sheet } from "../ui/kit";
@@ -90,7 +90,7 @@ export default function MassPaySheet({ open, orders = [], loading, onClose, onSu
           ]}
         />
 
-        {method === "GPAY" && <UpiQr amount={total} note={`${orders.length} bills`} label={`${orders.length} orders · ${people.length} customers`} />}
+        {method === "GPAY" && <UpiQr amount={total} note={plural(orders.length, "bill")} label={`${plural(orders.length, "order")} · ${plural(people.length, "customer")}`} />}
 
         <p className="text-sm text-subtle">
           Every selected order is marked fully paid by {method === "CASH" ? "cash" : "GPay"}.

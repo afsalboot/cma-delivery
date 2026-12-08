@@ -1,6 +1,6 @@
 // Run: npm test   (Node's built-in test runner, no extra packages)
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 
 import { allocate, buildPassbook, computeBalance, oldestDueDays } from "./allocate.js";
 
@@ -193,4 +193,47 @@ describe("buildPassbook", () => {
     assert.equal(rows.length, 2);
     assert.equal(closing, 600);
   });
+});
+
+test("opening balance dated inside the period is a row on its date, not the period opening", () => {
+  const book = buildPassbook({
+    openingBalance: 500,
+    openingDate: "2026-12-06",
+    entries: [
+      { id: "s1", type: "supply", amount: 200, date: "2026-12-08" },
+      { id: "p0", type: "payment", amount: 100, date: "2026-12-06" },
+    ],
+    from: "2026-12-01",
+    to: "2026-12-31",
+  });
+
+  assert.equal(book.opening.balance, 0);
+  assert.deepEqual(
+    book.rows.map((row) => [row.type, row.date, row.debit, row.credit, row.balance]),
+    [
+      ["opening", "2026-12-06", 500, 0, 500],
+      ["payment", "2026-12-06", 0, 100, 400],
+      ["supply", "2026-12-08", 200, 0, 600],
+    ],
+  );
+  assert.equal(book.closing, 600);
+});
+
+test("opening balance dated before the period stays in the period opening", () => {
+  const book = buildPassbook({
+    openingBalance: 500,
+    openingDate: "2026-11-20",
+    entries: [{ id: "s1", type: "supply", amount: 200, date: "2026-11-25" }],
+    from: "2026-12-01",
+    to: "2026-12-31",
+  });
+
+  assert.equal(book.opening.balance, 700);
+  assert.equal(book.rows.length, 0);
+});
+
+test("days outstanding count IST calendar days", () => {
+  // 6 Dec bill; at 9 Dec 00:30 IST (8 Dec 19:00 UTC) it is 3 days old in India.
+  const { bills } = allocate({ entries: [{ id: "s1", type: "supply", amount: 100, date: "2026-12-06", billId: "b1" }], asOf: "2026-12-08T19:00:00Z" });
+  assert.equal(bills[0].daysOutstanding, 3);
 });

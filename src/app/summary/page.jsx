@@ -17,13 +17,10 @@ import {
   FiTrash2,
 } from "react-icons/fi";
 
-import { useDeliveries } from "@/context/DeliveryContext";
 import { addHandover, getCashSummary, removeHandover } from "@/service/cashApi";
 import { SHOP } from "@/utils/shop";
-import { getCustomerDues } from "@/utils/dues";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatCurrency, formatDate, formatTime } from "@/utils/format";
-import { getDueAmount, isOrderOpen } from "@/utils/orderStatus";
+import { formatCurrency, formatCurrencyShort, formatDate, formatTime, plural } from "@/utils/format";
 import { openWhatsappText } from "@/utils/shareBill";
 import { useShopSettings } from "@/utils/shopSettings";
 
@@ -97,7 +94,6 @@ const buildShopMessage = ({ label, date, orders, money, cashInHand, dues }) => {
 };
 
 export default function SummaryPage() {
-  const { deliveries, loading: ordersLoading } = useDeliveries();
   const settings = useShopSettings();
 
   const [offset, setOffset] = useState(0);
@@ -137,22 +133,12 @@ export default function SummaryPage() {
     };
   }, [from, to]);
 
-  // Orders delivered that day.
-  const orders = useMemo(() => {
-    const list = deliveries.filter((order) => {
-      const when = new Date(order.deliveryDate || order.createdAt);
-      return when >= from && when < to;
-    });
-
-    return {
-      count: list.length,
-      total: list.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0),
-      unpaid: list.reduce((sum, order) => sum + (isOrderOpen(order) ? getDueAmount(order) : 0), 0),
-    };
-  }, [deliveries, from, to]);
-
-  const dues = useMemo(() => getCustomerDues(deliveries, from), [deliveries, from]);
-  const duesTotal = dues.reduce((sum, row) => sum + row.due, 0);
+  // Day's orders and who owes come with the cash summary (worked out on the
+  // server with the shared dues rule), so this page never loads every order.
+  const ordersLoading = !cash;
+  const orders = cash?.orders || { count: 0, total: 0, unpaid: 0 };
+  const dues = useMemo(() => cash?.dues?.rows || [], [cash]);
+  const duesTotal = cash?.dues?.total || 0;
   const money = cash?.day;
   const cashInHand = cash ? cash.cashInHand.amount : null;
 
@@ -244,17 +230,17 @@ export default function SummaryPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <StatTile label="Cash collected" value={money ? formatCurrency(money.cash) : "—"} icon={FiCreditCard} tone="success" />
-        <StatTile label="GPay received" value={money ? formatCurrency(money.gpay) : "—"} icon={FiSmartphone} tone="info" />
+        <StatTile label="Cash" value={money ? formatCurrencyShort(money.cash) : "—"} icon={FiCreditCard} tone="success" />
+        <StatTile label="GPay" value={money ? formatCurrencyShort(money.gpay) : "—"} icon={FiSmartphone} tone="info" />
         <StatTile
           label="Orders"
           value={ordersLoading ? "—" : String(orders.count)}
-          hint={ordersLoading ? undefined : `${formatCurrency(orders.total)} billed`}
+          hint={ordersLoading ? undefined : `${formatCurrencyShort(orders.total)} billed`}
           icon={FiPackage}
         />
         <StatTile
-          label="Unpaid that day"
-          value={ordersLoading ? "—" : formatCurrency(orders.unpaid)}
+          label="Unpaid"
+          value={ordersLoading ? "—" : formatCurrencyShort(orders.unpaid)}
           icon={FiCreditCard}
           tone={orders.unpaid > 0 ? "danger" : "neutral"}
         />
@@ -307,7 +293,7 @@ export default function SummaryPage() {
                       {row.newSince && offset === 0 && <Badge tone="info">Today</Badge>}
                     </span>
                     <span className="block truncate text-sm text-muted">
-                      {[row.place, `${row.orders} order${row.orders === 1 ? "" : "s"}`, `since ${formatDate(row.oldest)}`]
+                      {[row.place, plural(row.orders, "order"), `since ${formatDate(row.oldest)}`]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>

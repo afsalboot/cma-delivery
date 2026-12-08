@@ -9,8 +9,7 @@ import {
   receivePayment,
   settleCustomerCredit,
 } from "@/service/paymentApi";
-import { useDashboard } from "@/context/DashboardContext";
-import { useDeliveries } from "@/context/DeliveryContext";
+import { loadDeliveries, markOrderTotalsStale, patchDeliveries } from "@/context/DeliveryContext";
 import { createContext, useContext, useState } from "react";
 
 const PaymentContext = createContext(null);
@@ -29,13 +28,11 @@ const ordersIn = (response) => {
 
 export const PaymentProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
-  const { loadDashboard } = useDashboard();
-  const { loadDeliveries, patchDeliveries } = useDeliveries();
-
-  // Full refresh of orders + dashboard. Never awaited by buttons: the screen
-  // is patched from the server's reply first, then this catches up quietly.
+  // Never awaited by buttons: the screen is patched from the server's reply
+  // first; lists and totals on screen then catch up quietly (others refresh
+  // on their next visit).
   const refreshAppData = () =>
-    Promise.all([loadDeliveries(), loadDashboard()]).catch((error) =>
+    Promise.all([loadDeliveries(), markOrderTotalsStale()]).catch((error) =>
       console.error("Refresh after payment failed", error),
     );
 

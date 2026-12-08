@@ -17,7 +17,7 @@ import {
   FiTrash2,
 } from "react-icons/fi";
 
-import { useDeliveries } from "@/context/DeliveryContext";
+import { useDelivery, useDeliveryActions } from "@/context/DeliveryContext";
 import { DELIVERY_CHARGE, getCuttingCharge, getLineSubtotal, getMultiBill } from "@/utils/chickenBill";
 import { getTodayRate } from "@/utils/chickenRate";
 import { getErrorMessage } from "@/utils/errorMessage";
@@ -31,6 +31,7 @@ import {
   Card,
   CardHeader,
   Checkbox,
+  EmptyState,
   Field,
   IconButton,
   Input,
@@ -198,7 +199,7 @@ function PurchaseLine({ line, index, count, onChange, onRemove }) {
 // payment record can't be rewritten by hand here.
 function EditOrderForm({ delivery }) {
   const router = useRouter();
-  const { editDelivery } = useDeliveries();
+  const { editDelivery } = useDeliveryActions();
   const [saving, setSaving] = useState(false);
   const [place, setPlace] = useState(delivery.place || "");
   const [paymentMethod, setPaymentMethod] = useState(delivery.paymentMethod || "");
@@ -401,11 +402,21 @@ function EditOrderForm({ delivery }) {
 
 export default function UpdateDelivery() {
   const { id } = useParams();
-  const { deliveries } = useDeliveries();
-  const delivery = deliveries.find((item) => item._id === id);
+  const { delivery, notFound } = useDelivery(id);
+
+  if (notFound) {
+    return (
+      <Page>
+        <PageHeader title="Edit order" back />
+        <Card>
+          <EmptyState title="Order not found" text="It may have been deleted." />
+        </Card>
+      </Page>
+    );
+  }
 
   if (!delivery) {
-    return <PageLoader label="Loading order" />;
+    return <PageLoader variant="detail" label="Loading order" />;
   }
 
   // Keyed so the form starts from the loaded order (no copy-in effect).

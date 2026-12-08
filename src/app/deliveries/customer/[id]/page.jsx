@@ -5,7 +5,8 @@ import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
 
-import { useDeliveries } from "@/context/DeliveryContext";
+import { getDeliveries } from "@/service/deliveryApi";
+import { useQuery } from "@/utils/queryCache";
 import { usePayment } from "@/context/PaymentContext";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency } from "@/utils/format";
@@ -29,7 +30,13 @@ const ORDERS_PER_PAGE = 15;
 export default function CustomerDeliveriesPage() {
   const params = useParams();
   const customerId = params?.id;
-  const { deliveries, loading } = useDeliveries();
+  // Only this customer's orders (refreshed after payments: "customer:" keys).
+  const { data, loading } = useQuery(
+    customerId ? `customer:orders:${customerId}` : null,
+    async () => (await getDeliveries({ customerId })).data || [],
+    { staleTime: 4000, refetchInterval: 15000 },
+  );
+  const deliveries = useMemo(() => data || [], [data]);
   const { submitPayment, loading: paymentLoading } = usePayment();
   const [view, setView] = useState("all");
   const [visible, setVisible] = useState(ORDERS_PER_PAGE);
@@ -76,7 +83,7 @@ export default function CustomerDeliveriesPage() {
   };
 
   if (loading) {
-    return <PageLoader label="Loading customer" />;
+    return <PageLoader variant="detail" label="Loading customer" />;
   }
 
   return (

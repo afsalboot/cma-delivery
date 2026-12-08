@@ -247,6 +247,21 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   animation: fade-in 0.18s ease-out;
 }
 
+/* Dropdown menus: slide/scale only, never see-through while animating. */
+@keyframes menu-in {
+  from {
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.animate-menu {
+  transform-origin: top right;
+  animation: menu-in 0.16s ease-out;
+}
+
 @keyframes rise-in {
   from {
     transform: translateY(10px);
@@ -722,6 +737,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .skeleton,
   .animate-sheet,
   .animate-fade,
+  .animate-menu,
   .animate-rise {
     animation: none;
   }

@@ -18,7 +18,7 @@ export default function AuthGate({ children }) {
   if (status === "loading") {
     return (
       <div className="min-h-screen bg-app px-4 pt-[calc(env(safe-area-inset-top)+1rem)]">
-        <PageLoader label="Starting" />
+        <PageLoader variant="dashboard" label="Starting" />
       </div>
     );
   }

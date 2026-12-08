@@ -1,21 +1,21 @@
+import { istDateKey } from "@/lib/ist";
+
 import { formatCurrency } from "./format";
 
-// Small helpers for the hotels screens (dates are local YYYY-MM-DD strings,
-// which is how the ledger stores its business dates).
+// Small helpers for the hotels screens. Dates are YYYY-MM-DD strings in
+// India time (IST), which is how the ledger stores its business dates, so
+// "today" and month boundaries match the server whatever the phone's zone.
 
-const pad = (value) => String(value).padStart(2, "0");
+export const toDateKey = (date = new Date()) => istDateKey(date);
 
-export const toDateKey = (date = new Date()) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+export const todayKey = () => istDateKey();
 
-export const todayKey = () => toDateKey(new Date());
-
-/** { from, to } for a calendar month; offset 0 = this month, -1 = last month. */
+/** { from, to } for an IST calendar month; offset 0 = this month, -1 = last month. */
 export const monthRange = (offset = 0) => {
-  const now = new Date();
-  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-  const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
-  return { from: toDateKey(first), to: toDateKey(last) };
+  const [year, month] = istDateKey().split("-").map(Number);
+  const first = new Date(Date.UTC(year, month - 1 + offset, 1));
+  const last = new Date(Date.UTC(year, month + offset, 0));
+  return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
 };
 
 /** "12 Dec 2026" from a YYYY-MM-DD key (no timezone shift). */
@@ -36,6 +36,8 @@ export const pendingTone = (amount) => (Number(amount) < 0 ? "success" : Number(
 
 export const entryLabel = (entry) => {
   switch (entry.type) {
+    case "opening":
+      return "Opening balance";
     case "supply":
       return `Supply ${entry.billNumber || ""}`.trim();
     case "payment":

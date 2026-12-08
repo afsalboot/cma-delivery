@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiBookOpen, FiSearch, FiSliders, FiX } from "react-icons/fi";
 
 import { getAccounts } from "@/service/accountApi";
+import { useQuery } from "@/utils/queryCache";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
-import { formatCurrency, formatDateHeading, getDateKey } from "@/utils/format";
+import { formatCurrency, formatDateHeading, getDateKey, plural } from "@/utils/format";
 import TransactionRow from "../components/accounts/TransactionRow";
 import PageLoader from "../components/ui/Loader";
 import {
@@ -48,34 +49,31 @@ const emptyAccounts = {
 };
 
 export default function AccountsPage() {
-  const [accounts, setAccounts] = useState(emptyAccounts);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState(emptyFilters);
-
-  const loadAccounts = useCallback(
-    async (nextFilters = filters) => {
-      try {
-        setLoading(true);
-        setError("");
-        const response = await getAccounts(nextFilters);
-        setAccounts(response.data || emptyAccounts);
-      } catch (loadError) {
-        console.error(loadError);
-        setError(getErrorMessage(loadError, "Failed to load accounts"));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [filters],
-  );
+  // Typing in search waits a moment; every other filter applies at once, and
+  // the first load starts immediately (cached: revisits show data at once).
+  const [query, setQuery] = useState(emptyFilters);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => loadAccounts(filters), 250);
+    const delay = filters.search !== query.search ? 250 : 0;
+    const timeoutId = window.setTimeout(() => setQuery(filters), delay);
 
     return () => window.clearTimeout(timeoutId);
-  }, [filters, loadAccounts]);
+  }, [filters, query.search]);
+
+  const {
+    data,
+    error: loadError,
+    fetching,
+    refetch,
+  } = useQuery(`accounts:${JSON.stringify(query)}`, async () => (await getAccounts(query)).data || emptyAccounts, {
+    staleTime: 15000,
+  });
+  const accounts = data || emptyAccounts;
+  const loading = !data && !loadError ? true : fetching && !data;
+  const error = loadError ? getErrorMessage(loadError, "Failed to load accounts") : "";
+  const loadAccounts = refetch;
 
   const updateFilter = (name, value) =>
     setFilters((current) => ({ ...current, [name]: value, page: 1, limit: PAGE_SIZE }));
@@ -102,7 +100,7 @@ export default function AccountsPage() {
   const hasActiveFilters = [filters.search, filters.type, filters.method, filters.fromDate, filters.toDate].some(Boolean);
 
   if (loading && accounts.transactions.length === 0 && !error) {
-    return <PageLoader label="Loading accounts" />;
+    return <PageLoader variant="accounts" label="Loading accounts" />;
   }
 
   return (
@@ -174,7 +172,7 @@ export default function AccountsPage() {
 
       <div className="flex items-center justify-between gap-3 px-1 text-sm">
         <span className="text-muted">
-          {accounts.totalCount} entries · <span className="tabular font-semibold text-ink">{formatCurrency(accounts.totalAmount)}</span>
+          {plural(accounts.totalCount, "entry", "entries")} · <span className="tabular font-semibold text-ink">{formatCurrency(accounts.totalAmount)}</span>
         </span>
         {hasActiveFilters && (
           <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex items-center gap-1 font-semibold text-brand-text">

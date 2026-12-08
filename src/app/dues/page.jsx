@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { FiChevronDown, FiMapPin, FiPhone, FiSearch } from "react-icons/fi";
 
-import { useDeliveries } from "@/context/DeliveryContext";
-import { getCustomerDues, groupDuesByArea } from "@/utils/dues";
-import { formatCurrency, formatDate } from "@/utils/format";
+import { getDues } from "@/service/cashApi";
+import { groupDuesByArea } from "@/utils/dues";
+import { useQuery } from "@/utils/queryCache";
+import { formatCurrency, formatDate, plural } from "@/utils/format";
 
 import PageLoader from "../components/ui/Loader";
 import { Card, EmptyState, Input, Page, PageHeader, cn } from "../components/ui/kit";
@@ -14,11 +15,12 @@ import { Card, EmptyState, Input, Page, PageHeader, cn } from "../components/ui/
 // Customers who owe money, grouped by place, so on the route you can see who to
 // collect from on each street.
 export default function DuesByAreaPage() {
-  const { deliveries, loading } = useDeliveries();
+  // Worked out on the server from open orders only (shared rule, src/lib/dues.js).
+  const { data, loading } = useQuery("dues", () => getDues(), { staleTime: 15000, refetchInterval: 30000 });
   const [search, setSearch] = useState("");
   const [closed, setClosed] = useState(() => new Set());
 
-  const dues = useMemo(() => getCustomerDues(deliveries), [deliveries]);
+  const dues = useMemo(() => data?.rows || [], [data]);
 
   const areas = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -29,7 +31,7 @@ export default function DuesByAreaPage() {
     return groupDuesByArea(matching);
   }, [dues, search]);
 
-  const total = dues.reduce((sum, row) => sum + row.due, 0);
+  const total = data?.total || 0;
 
   const toggle = (key) =>
     setClosed((current) => {
@@ -43,14 +45,14 @@ export default function DuesByAreaPage() {
     });
 
   if (loading) {
-    return <PageLoader label="Loading dues" />;
+    return <PageLoader variant="list" label="Loading dues" />;
   }
 
   return (
     <Page>
       <PageHeader
         title="Dues by area"
-        subtitle={dues.length > 0 ? `${formatCurrency(total)} from ${dues.length} customers` : "Nobody owes money"}
+        subtitle={dues.length > 0 ? `${formatCurrency(total)} from ${plural(dues.length, "customer")}` : "Nobody owes money"}
         back
       />
 

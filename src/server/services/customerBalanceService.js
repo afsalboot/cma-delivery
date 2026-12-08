@@ -1,4 +1,5 @@
 import { customers, deliveries } from "../db";
+import { orderDue } from "@/lib/dues";
 
 const emptyBalances = () => ({
   totalOrders: 0,
@@ -10,7 +11,8 @@ const emptyBalances = () => ({
 const addDelivery = (totals, delivery) => {
   totals.totalOrders += 1;
   totals.totalSpent += Number(delivery.totalAmount || 0);
-  totals.totalCredit += Math.max(0, Number(delivery.creditAmount || 0));
+  // Open balance on unpaid + part-paid orders (same rule as /dues).
+  totals.totalCredit += orderDue(delivery);
   totals.customerCreditBalance += Math.max(
     0,
     Number(delivery.customerCredit || 0),
@@ -20,7 +22,24 @@ const addDelivery = (totals, delivery) => {
 };
 
 const BALANCE_COLUMNS =
-  "id, customer_id, total_amount, credit_amount, customer_credit";
+  "id, customer_id, total_amount, paid_amount, credit_amount, customer_credit, payment_status";
+
+const round2 = (value) => Math.round(Number(value || 0) * 100) / 100;
+
+// What the customer owes after money we hold for them is taken off. Not
+// stored; added to every customer the API returns.
+export const withTotalDue = (customer) =>
+  customer && {
+    ...customer,
+    totalDue: round2(Math.max(0, Number(customer.totalCredit || 0) - Number(customer.customerCreditBalance || 0))),
+  };
+
+const roundBalances = (balances) => ({
+  ...balances,
+  totalSpent: round2(balances.totalSpent),
+  totalCredit: round2(balances.totalCredit),
+  customerCreditBalance: round2(balances.customerCreditBalance),
+});
 
 const balancesDiffer = (customer, balances) =>
   Object.keys(balances).some(
@@ -36,9 +55,9 @@ export const recalculateCustomerBalances = async (customerId) => {
     columns: BALANCE_COLUMNS,
     filter: (query) => query.eq("customer_id", customerId),
   });
-  const balances = customerDeliveries.reduce(addDelivery, emptyBalances());
+  const balances = roundBalances(customerDeliveries.reduce(addDelivery, emptyBalances()));
 
-  return await customers.update(customerId, balances);
+  return withTotalDue(await customers.update(customerId, balances));
 };
 
 // Two queries total, and only writes customers whose stored totals drifted.
@@ -62,8 +81,9 @@ export const recalculateAllCustomerBalances = async () => {
 
   await Promise.all(
     allCustomers.map((customer) => {
-      const balances =
-        balancesByCustomer.get(String(customer._id)) || emptyBalances();
+      const balances = roundBalances(
+        balancesByCustomer.get(String(customer._id)) || emptyBalances(),
+      );
 
       return balancesDiffer(customer, balances)
         ? customers.update(customer._id, balances)
@@ -71,10 +91,12 @@ export const recalculateAllCustomerBalances = async () => {
     }),
   );
 
-  return allCustomers.map((customer) => ({
-    ...customer,
-    ...(balancesByCustomer.get(String(customer._id)) || emptyBalances()),
-  }));
+  return allCustomers.map((customer) =>
+    withTotalDue({
+      ...customer,
+      ...roundBalances(balancesByCustomer.get(String(customer._id)) || emptyBalances()),
+    }),
+  );
 };
 
 export const consumeCustomerCreditBalance = async (

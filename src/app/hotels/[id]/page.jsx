@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
@@ -18,9 +18,10 @@ import {
   FiTruck,
 } from "react-icons/fi";
 
-import { deleteHotel, deleteHotelBill, deleteHotelEntry, getHotel } from "@/service/hotelApi";
+import { deleteHotel, deleteHotelBill, deleteHotelEntry } from "@/service/hotelApi";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatCurrency } from "@/utils/format";
+import { invalidateHotels, useHotelDetail } from "@/utils/hotelQueries";
+import { formatCurrency, plural } from "@/utils/format";
 import { entryLabel, formatDay, hotelBillAsOrder, monthRange, pendingLabel, statusMeta, todayKey } from "@/utils/hotels";
 
 import BillPdfSheet from "../../components/deliveries/BillPdfSheet";
@@ -74,12 +75,59 @@ const QuickAction = ({ icon: Icon, label, onClick, tone }) => (
   </button>
 );
 
+const LEDGER_GRID = "sm:grid-cols-[4.5rem_minmax(120px,1fr)_5.5rem_5.5rem_6rem] sm:gap-x-3";
+
+function LedgerRow({ date, title, note, link = false, debit = 0, credit = 0, balance, strong = false, onClick }) {
+  const Tag = onClick ? "button" : "div";
+
+  return (
+    <Tag
+      {...(onClick ? { type: "button", onClick } : {})}
+      className={cn(
+        LEDGER_GRID,
+        "block w-full border-b border-line px-3 py-2.5 text-left text-sm last:border-0 sm:grid sm:items-start",
+        onClick && "transition hover:bg-surface-2",
+      )}
+    >
+      <span className="flex items-baseline gap-2 sm:contents">
+        <span className="shrink-0 text-muted">{date ? formatDay(date).replace(/ \d{4}$/, "") : "—"}</span>
+        <span className="min-w-0 flex-1">
+          <span className={cn("block break-words font-medium", strong && "font-semibold", link ? "text-brand-text underline underline-offset-2" : "text-ink")}>
+            {title}
+          </span>
+          {note && <span className="block break-words text-xs text-subtle">{note}</span>}
+        </span>
+      </span>
+      <span className="mt-1 grid grid-cols-3 gap-2 text-[13px] sm:contents sm:text-sm">
+        <span className="tabular text-ink sm:text-right">
+          {debit ? (
+            <>
+              <span className="text-subtle sm:hidden">+ </span>
+              {formatCurrency(debit)}
+            </>
+          ) : null}
+        </span>
+        <span className="tabular text-success sm:text-right">
+          {credit ? (
+            <>
+              <span className="text-subtle sm:hidden">− </span>
+              {formatCurrency(credit)}
+            </>
+          ) : null}
+        </span>
+        <span className={cn("tabular text-right font-semibold", balance < 0 ? "text-success" : "text-ink")}>
+          <span className="font-normal text-subtle sm:hidden">Bal </span>
+          {formatCurrency(balance)}
+        </span>
+      </span>
+    </Tag>
+  );
+}
+
 export default function HotelDetailPage() {
   const { id } = useParams();
   const router = useRouter();
 
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
   const [tab, setTab] = useState(null);
   const [rangeKey, setRangeKey] = useState("this");
   const [custom, setCustom] = useState(() => ({ from: monthRange(0).from, to: todayKey() }));
@@ -95,24 +143,10 @@ export default function HotelDetailPage() {
   const [pdfOrder, setPdfOrder] = useState(null);
   const [statementOpen, setStatementOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setData(await getHotel(id, range));
-      setError("");
-    } catch (err) {
-      setError(getErrorMessage(err, "Couldn't load this hotel"));
-    }
-  }, [id, range]);
-
-  useEffect(() => {
-    let active = true;
-    getHotel(id, range)
-      .then((result) => active && (setData(result), setError("")))
-      .catch((err) => active && setError(getErrorMessage(err, "Couldn't load this hotel")));
-    return () => {
-      active = false;
-    };
-  }, [id, range]);
+  // Cached per hotel + period; refreshed after any change (invalidateHotels).
+  const { data, error: loadError } = useHotelDetail(id, range);
+  const error = loadError ? getErrorMessage(loadError, "Couldn't load this hotel") : "";
+  const load = invalidateHotels;
 
   const hotel = data?.hotel;
   const pending = data?.balance ?? 0;
@@ -153,6 +187,7 @@ export default function HotelDetailPage() {
       if (confirm.kind === "bill") await deleteHotelBill(confirm.target._id);
       if (confirm.kind === "hotel") {
         await deleteHotel(hotel._id);
+        invalidateHotels();
         toast.success("Hotel deleted");
         router.replace("/hotels");
         return;
@@ -179,7 +214,7 @@ export default function HotelDetailPage() {
   }
 
   if (!data) {
-    return <PageLoader label="Loading hotel" />;
+    return <PageLoader variant="hotel" label="Loading hotel" />;
   }
 
   const { passbook } = data;
@@ -243,7 +278,10 @@ export default function HotelDetailPage() {
 
       {activeTab === "ledger" ? (
         <Card className="overflow-hidden">
-          <div className="grid grid-cols-[4.2rem_1fr_4.6rem_4.6rem_5rem] gap-x-2 border-b border-line bg-surface-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-subtle">
+          {/* Under 640px each entry is a small card (date + details, then the
+              amounts); wider screens get a table whose Details column never
+              shrinks below its words. */}
+          <div className={cn(LEDGER_GRID, "hidden border-b border-line bg-surface-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-subtle sm:grid")}>
             <span>Date</span>
             <span>Details</span>
             <span className="text-right">+Supply</span>
@@ -251,46 +289,35 @@ export default function HotelDetailPage() {
             <span className="text-right">Balance</span>
           </div>
 
-          <div className="grid grid-cols-[4.2rem_1fr_4.6rem_4.6rem_5rem] gap-x-2 border-b border-line px-3 py-2.5 text-sm">
-            <span className="text-muted">{passbook.opening.date ? formatDay(passbook.opening.date).replace(/ \d{4}$/, "") : "—"}</span>
-            <span className="font-semibold text-ink">{range.from ? "Opening for period" : "Opening balance"}</span>
-            <span />
-            <span />
-            <span className={cn("tabular text-right font-semibold", passbook.opening.balance < 0 ? "text-success" : "text-ink")}>
-              {formatCurrency(passbook.opening.balance)}
-            </span>
-          </div>
+          <LedgerRow
+            date={passbook.opening.date}
+            title={range.from ? "Opening for period" : "Opening balance"}
+            note={range.from ? "Balance before this period" : ""}
+            balance={passbook.opening.balance}
+            strong
+          />
 
           {passbook.rows.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted">No entries in this period.</p>
           ) : (
             passbook.rows.map((row) => {
+              const isOpening = row.type === "opening";
               const isBill = row.type === "supply";
               const editable = row.source === "manual";
               const open = () => (isBill || (row.type === "payment" && row.source === "bill") ? setBillView(row.billId) : editable && setEntryMenu(row));
 
               return (
-                <button
+                <LedgerRow
                   key={row.id}
-                  type="button"
-                  onClick={open}
-                  className="grid w-full grid-cols-[4.2rem_1fr_4.6rem_4.6rem_5rem] items-start gap-x-2 border-b border-line px-3 py-2.5 text-left text-sm transition last:border-0 hover:bg-surface-2"
-                >
-                  <span className="text-muted">{formatDay(row.date).replace(/ \d{4}$/, "")}</span>
-                  <span className="min-w-0">
-                    <span className={cn("block truncate font-medium", isBill ? "text-brand-text underline underline-offset-2" : "text-ink")}>
-                      {entryLabel(row)}
-                    </span>
-                    {(row.note || (row.type === "payment" && row.source === "bill")) && (
-                      <span className="block truncate text-xs text-subtle">
-                        {row.source === "bill" && row.type === "payment" ? `On bill ${row.billNumber || ""}` : row.note}
-                      </span>
-                    )}
-                  </span>
-                  <span className="tabular text-right text-ink">{row.debit ? formatCurrency(row.debit) : ""}</span>
-                  <span className="tabular text-right text-success">{row.credit ? formatCurrency(row.credit) : ""}</span>
-                  <span className={cn("tabular text-right font-semibold", row.balance < 0 ? "text-success" : "text-ink")}>{formatCurrency(row.balance)}</span>
-                </button>
+                  onClick={isOpening ? undefined : open}
+                  date={row.date}
+                  title={entryLabel(row)}
+                  link={isBill}
+                  note={row.source === "bill" && row.type === "payment" ? `On bill ${row.billNumber || ""}` : row.note}
+                  debit={row.debit}
+                  credit={row.credit}
+                  balance={row.balance}
+                />
               );
             })
           )}
@@ -324,7 +351,7 @@ export default function HotelDetailPage() {
                     </span>
                     <span className="block text-sm text-muted">
                       {formatDay(row.date)} · {formatCurrency(row.billAmount)}
-                      {row.daysOutstanding !== null ? ` · ${row.daysOutstanding} day${row.daysOutstanding === 1 ? "" : "s"}` : ""}
+                      {row.daysOutstanding !== null ? ` · ${plural(row.daysOutstanding, "day")}` : ""}
                     </span>
                   </span>
                   <span className={cn("tabular shrink-0 font-bold", row.dueAmount > 0 ? "text-danger" : "text-success")}>

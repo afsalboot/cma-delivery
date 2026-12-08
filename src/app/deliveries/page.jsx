@@ -9,7 +9,7 @@ import { useDeliveries } from "@/context/DeliveryContext";
 import { usePayment } from "@/context/PaymentContext";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatCurrency, formatDateHeading, getDateKey } from "@/utils/format";
+import { formatCurrency, formatDateHeading, getDateKey, plural } from "@/utils/format";
 import { getOrderStatus, isOrderOpen } from "@/utils/orderStatus";
 import { deleteCustomer } from "@/service/customerApi";
 import { sendBillOnWhatsapp } from "@/utils/shareBill";
@@ -426,7 +426,7 @@ export default function DeliveriesPage() {
   const customerNameMatches = confirmDialog.typedName.trim() === dialogCustomerName;
 
   if (loading) {
-    return <PageLoader label="Loading orders" />;
+    return <PageLoader variant="list" label="Loading orders" />;
   }
 
   return (
@@ -434,7 +434,7 @@ export default function DeliveriesPage() {
       <Page>
         <PageHeader
           title="Orders"
-          subtitle={`${deliveries.length} orders in total`}
+          subtitle={`${plural(deliveries.length, "order")} in total`}
           actions={<Button href="/deliveries/new" icon={FiPlus} size="md">New</Button>}
         />
 
@@ -492,7 +492,7 @@ export default function DeliveriesPage() {
         {hasActiveFilters && (
           <div className="flex items-center justify-between gap-3 px-1 text-sm">
             <span className="text-muted">
-              {filteredDeliveries.length} of {deliveries.length} orders
+              {filteredDeliveries.length} of {plural(deliveries.length, "order")}
             </span>
             <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 font-semibold text-brand-text">
               <FiX size={15} /> Clear filters
@@ -624,7 +624,7 @@ export default function DeliveriesPage() {
               Reset
             </Button>
             <Button size="lg" onClick={() => setFiltersOpen(false)}>
-              Show {filteredDeliveries.length} orders
+              Show {plural(filteredDeliveries.length, "order")}
             </Button>
           </div>
         }
@@ -681,7 +681,7 @@ export default function DeliveriesPage() {
       <ConfirmDialog
         open={confirmDialog.type === "giveBackAll"}
         title={`Give back ${formatCurrency(confirmDialog.amount)}?`}
-        description={`Confirm you returned ${formatCurrency(confirmDialog.amount)} in cash to ${confirmDialog.customer?.name || "the customer"}. This closes the balance on ${confirmDialog.orders?.length || 0} orders.`}
+        description={`Confirm you returned ${formatCurrency(confirmDialog.amount)} in cash to ${confirmDialog.customer?.name || "the customer"}. This closes the balance on ${plural(confirmDialog.orders?.length || 0, "order")}.`}
         tone="success"
         confirmLabel="Yes, given back"
         loadingText={`Giving back ${formatCurrency(confirmDialog.amount)}`}

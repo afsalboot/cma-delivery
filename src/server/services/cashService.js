@@ -1,4 +1,6 @@
-import { handovers, transactions } from "../db";
+import { deliveries, handovers, transactions } from "../db";
+import { orderDue } from "@/lib/dues";
+import { getDuesService } from "./duesService";
 
 // Cash the delivery boy is carrying, and what he collected on a given day.
 //
@@ -53,6 +55,19 @@ const totals = (rows) =>
     { cash: 0, gpay: 0, change: 0 },
   );
 
+const round2 = (value) => Math.round(Number(value || 0) * 100) / 100;
+const sumBy = (list, key) => list.reduce((sum, item) => sum + Number(item[key] || 0), 0);
+
+// Orders delivered that day (delivery date, or created time when none saved).
+const ordersOfDay = (from, to) =>
+  deliveries.find({
+    columns: "id, delivery_date, created_at, total_amount, paid_amount, credit_amount, payment_status",
+    filter: (query) =>
+      query.or(
+        `and(delivery_date.gte.${from},delivery_date.lt.${to}),and(delivery_date.is.null,created_at.gte.${from},created_at.lt.${to})`,
+      ),
+  });
+
 const sumAmounts = (list) => list.reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
 export const getCashInHand = async (tzOffset = 0) => {
@@ -73,16 +88,24 @@ export const getCashSummaryService = async ({ from, to, tzOffset = 0 }) => {
     throw new Error("from and to are required");
   }
 
-  const [rows, dayHandovers, cashInHand] = await Promise.all([
+  const [rows, dayHandovers, cashInHand, dayOrders, dues] = await Promise.all([
     moneyRows(from, to),
     handovers.find({ from, to }),
     getCashInHand(tzOffset),
+    ordersOfDay(from, to),
+    getDuesService({ since: from }),
   ]);
 
   return {
     day: { ...totals(rows), handedOver: sumAmounts(dayHandovers) },
     handovers: dayHandovers,
     cashInHand,
+    orders: {
+      count: dayOrders.length,
+      total: round2(sumBy(dayOrders, "totalAmount")),
+      unpaid: round2(dayOrders.reduce((sum, order) => sum + orderDue(order), 0)),
+    },
+    dues,
   };
 };
 

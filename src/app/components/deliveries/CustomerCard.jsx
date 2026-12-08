@@ -12,7 +12,7 @@ import {
 } from "react-icons/fi";
 import { SiWhatsapp } from "react-icons/si";
 
-import { formatCurrency, formatDate, formatTime, isToday } from "@/utils/format";
+import { formatCurrency, formatDate, formatTime, isToday, plural } from "@/utils/format";
 import {
   getDueAmount,
   getOrderItemsLabel,
@@ -303,7 +303,7 @@ export default function CustomerCard({
               {allOpen.length > 1 && (
                 <Button block size="lg" onClick={() => onPayAll?.(customer, allOpen)}>
                   Pay all {formatCurrency(allDue)}
-                  <span className="font-medium opacity-80"> · {allOpen.length} orders</span>
+                  <span className="font-medium opacity-80"> · {plural(allOpen.length, "order")}</span>
                 </Button>
               )}
               {allChange.length > 1 && (

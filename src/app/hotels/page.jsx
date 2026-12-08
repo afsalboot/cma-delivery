@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiAlertCircle, FiCoffee, FiPlus, FiSearch } from "react-icons/fi";
 
-import { getHotels } from "@/service/hotelApi";
+import { invalidateHotels, useHotelsList } from "@/utils/hotelQueries";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency } from "@/utils/format";
 import { pendingLabel } from "@/utils/hotels";
@@ -23,24 +23,12 @@ const FILTERS = [
 
 export default function HotelsPage() {
   const router = useRouter();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  const { data, error: loadError } = useHotelsList();
+  const error = loadError ? getErrorMessage(loadError, "Couldn't load hotels") : "";
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [showSettled, setShowSettled] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    getHotels()
-      .then((result) => active && setData(result))
-      .catch((err) => active && setError(getErrorMessage(err, "Couldn't load hotels")));
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const { visible, settledDaily } = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -162,6 +150,7 @@ export default function HotelsPage() {
         onClose={() => setFormOpen(false)}
         onSaved={(hotel) => {
           setFormOpen(false);
+          invalidateHotels();
           router.push(`/hotels/${hotel._id}`);
         }}
       />

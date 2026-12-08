@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-import { useDeliveries } from "@/context/DeliveryContext";
-import { getCustomerDues } from "@/utils/dues";
+import { getDues } from "@/service/cashApi";
+import { useQuery } from "@/utils/queryCache";
 import { onReminderTap, scheduleDuesReminder } from "@/utils/duesReminder";
 import { useShopSettings } from "@/utils/shopSettings";
 
@@ -12,16 +12,16 @@ import { useShopSettings } from "@/utils/shopSettings";
 // and opens the summary when the reminder is tapped. Renders nothing.
 export default function ReminderScheduler() {
   const router = useRouter();
-  const { deliveries, loading } = useDeliveries();
+  // Just the dues totals (small request), not every order.
+  const { data, loading } = useQuery("dues", () => getDues(), { staleTime: 60000, refetchInterval: 120000 });
   const { reminderEnabled, reminderTime } = useShopSettings();
 
-  const { count, total } = useMemo(() => {
-    const dues = getCustomerDues(deliveries);
-    return { count: dues.length, total: dues.reduce((sum, row) => sum + row.due, 0) };
-  }, [deliveries]);
+  const count = data?.count || 0;
+  const total = data?.total || 0;
 
   useEffect(() => {
-    if (loading) {
+    // Only reschedule from real numbers (not while loading or after a failed load).
+    if (loading || !data) {
       return undefined;
     }
 
@@ -33,7 +33,7 @@ export default function ReminderScheduler() {
     }, 1500);
 
     return () => window.clearTimeout(timer);
-  }, [loading, reminderEnabled, reminderTime, count, total]);
+  }, [loading, data, reminderEnabled, reminderTime, count, total]);
 
   useEffect(() => onReminderTap((route) => router.push(route)), [router]);
 

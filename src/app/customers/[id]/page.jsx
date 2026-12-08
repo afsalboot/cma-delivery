@@ -8,7 +8,7 @@ import { FiFileText, FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
 import { getAccounts } from "@/service/accountApi";
 import { getCustomer } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatCurrency, formatDateHeading, getDateKey } from "@/utils/format";
+import { formatCurrency, formatDateHeading, getDateKey, plural } from "@/utils/format";
 import TransactionRow from "../../components/accounts/TransactionRow";
 import PageLoader from "../../components/ui/Loader";
 import {
@@ -82,10 +82,10 @@ export default function CustomerDetailPage() {
   );
 
   if (loading && !customer) {
-    return <PageLoader label="Loading customer" />;
+    return <PageLoader variant="detail" label="Loading customer" />;
   }
 
-  const due = Number(customer?.totalCredit || 0);
+  const due = Number(customer?.totalDue || 0);
   const balance = Number(customer?.customerCreditBalance || 0);
 
   return (
@@ -139,7 +139,7 @@ export default function CustomerDetailPage() {
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="Payment history" subtitle={`${transactions.length} entries`} icon={FiFileText} />
+        <CardHeader title="Payment history" subtitle={plural(transactions.length, "entry", "entries")} icon={FiFileText} />
         {transactions.length === 0 ? (
           <EmptyState title="No payments yet" text="Payments and credit for this customer will appear here." />
         ) : (

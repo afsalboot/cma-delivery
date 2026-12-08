@@ -1,6 +1,8 @@
 import { customers, deliveries, ilikeAny, transactions } from "../db";
 import generateInvoiceNumber from "../utils/generateInvoice";
-import { recalculateCustomerBalances } from "./customerBalanceService";
+import { orderDue } from "@/lib/dues";
+import { runAfterResponse } from "../lib/after";
+import { recalculateCustomerBalances, withTotalDue } from "./customerBalanceService";
 import { syncShopCreditTransaction } from "./creditSyncService";
 import { findExistingCustomer } from "./customerService";
 
@@ -155,20 +157,61 @@ export const createDeliveryService = async (payload) => {
         }
       : null;
 
-  // Balances only read deliveries, so they don't wait for the transaction row.
-  const [, updatedCustomer] = await Promise.all([
-    openingTransaction ? transactions.create(openingTransaction) : null,
-    recalculateCustomerBalances(customer._id),
-  ]);
+  if (openingTransaction) {
+    await transactions.create(openingTransaction);
+  }
+
+  // The full balance recount (read every order of the customer, then write)
+  // runs after the response is sent; the reply carries the totals with this
+  // order added, so the screen is right straight away.
+  runAfterResponse(() => recalculateCustomerBalances(customer._id));
+
+  const joined = delivery.customer && typeof delivery.customer === "object" ? delivery.customer : customer;
 
   return {
     ...delivery,
-    customer: updatedCustomer || delivery.customer,
+    customer: withTotalDue({
+      ...joined,
+      totalOrders: Number(joined.totalOrders || 0) + 1,
+      totalSpent: Number(joined.totalSpent || 0) + totalAmount,
+      totalCredit: Number(joined.totalCredit || 0) + orderDue(delivery),
+      lastOrderDate: delivery.createdAt,
+    }),
   };
 };
 
-export const getDeliveriesService = async () => {
-  return await deliveries.find({ withCustomer: true });
+/**
+ * Orders, newest first. Every filter is optional; with no `limit` the whole
+ * (filtered) list comes back, as before.
+ *   page, limit        server-side paging (limit max 200)
+ *   from, to           ISO times on created_at (to is exclusive)
+ *   status             open | paid | PENDING | PARTIAL | PAID
+ *   customerId         one customer's orders
+ */
+export const getDeliveriesService = async ({ page = 1, limit = 0, from, to, status, customerId } = {}) => {
+  const filter = (query) => {
+    let filtered = query;
+
+    if (from) filtered = filtered.gte("created_at", from);
+    if (to) filtered = filtered.lt("created_at", to);
+    if (customerId) filtered = filtered.eq("customer_id", customerId);
+    if (status === "open") filtered = filtered.neq("payment_status", "PAID");
+    else if (status === "paid") filtered = filtered.eq("payment_status", "PAID");
+    else if (["PENDING", "PARTIAL", "PAID"].includes(status)) filtered = filtered.eq("payment_status", status);
+
+    return filtered;
+  };
+
+  const size = Math.min(200, Math.max(0, Number(limit) || 0));
+
+  if (!size) {
+    return { data: await deliveries.find({ withCustomer: true, filter }) };
+  }
+
+  const current = Math.max(1, Number(page) || 1);
+  const { rows, total } = await deliveries.findPage({ withCustomer: true, filter, offset: (current - 1) * size, limit: size });
+
+  return { data: rows, page: current, limit: size, total, totalPages: Math.max(1, Math.ceil(total / size)) };
 };
 
 export const getDeliveryByIdService = async (id) => {

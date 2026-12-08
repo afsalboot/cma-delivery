@@ -113,3 +113,21 @@ export const getInitials = (name = "") =>
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join("") || "?";
+
+/** "1 order", "2 orders". `plural` defaults to word + "s". */
+export const plural = (count, word, pluralWord = `${word}s`) =>
+  `${Number(count || 0).toLocaleString("en-IN")} ${Number(count) === 1 ? word : pluralWord}`;
+
+/** Short money for tight tiles: ₹950, ₹12.4k, ₹1.15L, ₹2.3Cr. Full value stays in a title. */
+export const formatCurrencyShort = (value) => {
+  const amount = Number(value || 0);
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+  const trim = (number, digits) => number.toFixed(digits).replace(/\.?0+$/, "");
+
+  if (abs >= 1e7) return `${sign}₹${trim(abs / 1e7, 2)}Cr`;
+  if (abs >= 1e5) return `${sign}₹${trim(abs / 1e5, 2)}L`;
+  if (abs >= 1e4) return `${sign}₹${trim(abs / 1e3, 1)}k`;
+
+  return formatCurrency(amount);
+};

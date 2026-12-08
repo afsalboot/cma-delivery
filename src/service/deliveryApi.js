@@ -1,14 +1,11 @@
 import api from "@/utils/api";
 
-export const getDeliveries =
-  async () => {
-    const res =
-      await api.get(
-        "/deliveries"
-      );
+// params (all optional): page, limit, from, to, status, customerId
+export const getDeliveries = async (params = {}) => {
+  const res = await api.get("/deliveries", { params });
 
-    return res.data;
-  };
+  return res.data;
+};
 
 export const getDelivery =
   async (id) => {

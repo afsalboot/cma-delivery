@@ -4,7 +4,7 @@ import UpiQr from "./UpiQr";
 import { useState } from "react";
 import { FiAlertCircle, FiCornerUpLeft, FiDollarSign, FiShuffle, FiSmartphone } from "react-icons/fi";
 
-import { formatCurrency, formatDate } from "@/utils/format";
+import { formatCurrency, formatDate, plural } from "@/utils/format";
 import { getDueAmount } from "@/utils/orderStatus";
 
 import { Button, Field, Input, Segmented, Sheet } from "../ui/kit";
@@ -50,7 +50,7 @@ export default function PayAllSheet({ open, customer, orders = [], loading, onCl
       onClose={onClose}
       dismissable={!loading}
       title={`Pay all · ${customer?.name || "Customer"}`}
-      subtitle={`${sorted.length} orders · ${formatCurrency(total)} due`}
+      subtitle={`${plural(sorted.length, "order")} · ${formatCurrency(total)} due`}
       footer={
         <Button
           block
@@ -116,8 +116,8 @@ export default function PayAllSheet({ open, customer, orders = [], loading, onCl
           </Field>
         )}
 
-        {method === "GPAY" && <UpiQr amount={amount} note={`${sorted.length} bills`} label={`${customer?.name || "Customer"} · ${sorted.length} orders`} />}
-        {method === "MIXED" && <UpiQr amount={gpay} note={`${sorted.length} bills`} label={`${customer?.name || "Customer"} · ${sorted.length} orders`} />}
+        {method === "GPAY" && <UpiQr amount={amount} note={plural(sorted.length, "bill")} label={`${customer?.name || "Customer"} · ${plural(sorted.length, "order")}`} />}
+        {method === "MIXED" && <UpiQr amount={gpay} note={plural(sorted.length, "bill")} label={`${customer?.name || "Customer"} · ${plural(sorted.length, "order")}`} />}
 
         {short > 0 && received > 0 && (
           <p className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-warning">

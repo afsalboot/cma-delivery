@@ -13,13 +13,13 @@ import {
   FiX,
 } from "react-icons/fi";
 
-import { useDeliveries } from "@/context/DeliveryContext";
+import { useDeliveryActions } from "@/context/DeliveryContext";
 import { searchCustomers } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { roundCashAmount } from "@/utils/paymentMath";
 import { getTodayRate } from "@/utils/chickenRate";
 import { DELIVERY_CHARGE, getCuttingCharge } from "@/utils/chickenBill";
-import { formatCurrency } from "@/utils/format";
+import { formatCurrency, plural } from "@/utils/format";
 import {
   Avatar,
   Button,
@@ -44,7 +44,7 @@ const numericProps = (integer = false) => ({
 
 export default function NewDelivery() {
   const router = useRouter();
-  const { addDelivery } = useDeliveries();
+  const { addDelivery } = useDeliveryActions();
 
   // Rendered only on the client (after AuthGate), so reading storage here is safe.
   const [todayRate, setTodayRate] = useState(() =>
@@ -70,7 +70,9 @@ export default function NewDelivery() {
   const chickenCount = Number(form.chickenCount || 0);
   const cuttingCharge = getCuttingCharge(chickenCount);
   const deliveryCharge = amountMode === "chicken" ? DELIVERY_CHARGE : 0;
-  const chickenSubtotal = kg * rate + cuttingCharge + deliveryCharge;
+  // No weight or rate yet → no bill (cutting + delivery alone isn't an order).
+  const chickenReady = kg > 0 && rate > 0 && chickenCount > 0;
+  const chickenSubtotal = chickenReady ? kg * rate + cuttingCharge + deliveryCharge : 0;
   const chickenAmount = roundCashAmount(chickenSubtotal);
   const roundingAdjustment = chickenAmount - chickenSubtotal;
   const totalAmount = amountMode === "chicken" ? chickenAmount : Number(form.totalAmount || 0);
@@ -298,8 +300,17 @@ export default function NewDelivery() {
           />
           <div className="space-y-4 p-4">
             <Segmented
+              label="How to enter the amount"
               value={amountMode}
-              onChange={setAmountMode}
+              onChange={(mode) => {
+                setAmountMode(mode);
+                // Fill today's rate if it's set and the rate box is empty.
+                const saved = getTodayRate();
+                if (mode === "chicken" && saved && !form.rate) {
+                  setTodayRate(saved);
+                  setForm((current) => ({ ...current, rate: String(saved) }));
+                }
+              }}
               options={[
                 { value: "manual", label: "Enter amount", icon: FiEdit3 },
                 { value: "chicken", label: "Chicken by kg", icon: FiScissors },
@@ -345,8 +356,8 @@ export default function NewDelivery() {
 
                 <div className="divide-y divide-line rounded-xl bg-surface-2 px-4 py-1 text-[15px]">
                   <Row label={`${kg || 0} kg × ${formatCurrency(rate)}`} value={formatCurrency(kg * rate)} />
-                  <Row label={`Cutting (${chickenCount || 0} chicken${chickenCount === 1 ? "" : "s"})`} value={formatCurrency(cuttingCharge)} />
-                  <Row label="Delivery charge" value={formatCurrency(deliveryCharge)} />
+                  <Row label={`Cutting (${plural(chickenCount || 0, "chicken")})`} value={formatCurrency(chickenReady ? cuttingCharge : 0)} />
+                  <Row label="Delivery charge" value={formatCurrency(chickenReady ? deliveryCharge : 0)} />
                   {roundingAdjustment !== 0 && (
                     <Row label="Rounded" value={formatCurrency(roundingAdjustment)} tone="brand" />
                   )}
@@ -362,8 +373,20 @@ export default function NewDelivery() {
             <div className="min-w-0 flex-1 pl-1">
               <p className="text-sm text-muted">Total</p>
               <p className="tabular truncate text-2xl font-bold text-ink">{formatCurrency(totalAmount)}</p>
+              {amountMode === "chicken" && !chickenReady && (
+                <p className="text-xs text-subtle">Enter weight and rate</p>
+              )}
             </div>
-            <Button type="submit" size="lg" icon={FiCheck} loading={loading} loadingText="Saving delivery" busyAnimation="deliver" disabled={totalAmount <= 0}>
+            <Button
+              type="submit"
+              size="lg"
+              icon={FiCheck}
+              loading={loading}
+              loadingText="Saving delivery"
+              busyAnimation="deliver"
+              aria-label="Save delivery"
+              disabled={totalAmount <= 0 || (amountMode === "chicken" && !chickenReady)}
+            >
               Save delivery
             </Button>
           </div>

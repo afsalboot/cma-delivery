@@ -17,7 +17,7 @@ import {
 } from "react-icons/fi";
 import { SiWhatsapp } from "react-icons/si";
 
-import { useDeliveries } from "@/context/DeliveryContext";
+import { useDelivery } from "@/context/DeliveryContext";
 import { usePayment } from "@/context/PaymentContext";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
@@ -44,7 +44,7 @@ import {
 
 export default function DeliveryDetailPage() {
   const { id } = useParams();
-  const { deliveries, loading } = useDeliveries();
+  const { delivery, loading } = useDelivery(id);
   const { submitPayment, settleCustomerCredit, loading: paymentLoading } = usePayment();
 
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -52,10 +52,8 @@ export default function DeliveryDetailPage() {
   const [settleLoading, setSettleLoading] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
 
-  const delivery = deliveries.find((item) => item._id === id);
-
   if (loading) {
-    return <PageLoader label="Loading order" />;
+    return <PageLoader variant="detail" label="Loading order" />;
   }
 
   if (!delivery) {
