@@ -1,0 +1,302 @@
+import { allocate, buildPassbook, computeBalance, oldestDueDays } from "../../lib/ledger/allocate";
+import { hotelBills, hotelLedger, hotels } from "../db/hotels";
+
+// Hotels module business rules. The ledger is the only source of money truth;
+// every total here is computed from ledger entries on the server.
+
+const MODES = new Set(["daily", "credit"]);
+const ENTRY_TYPES = new Set(["payment", "food", "adjust"]);
+const PAY_MODES = new Set(["cash", "upi"]);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export class HotelError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const money = (value, label = "Amount") => {
+  const amount = Math.round(Number(value) * 100) / 100;
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new HotelError(`${label} must be above 0`);
+  }
+
+  return amount;
+};
+
+const isoDate = (value, label = "Date") => {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  if (!DATE_RE.test(String(value))) {
+    throw new HotelError(`${label} must be YYYY-MM-DD`);
+  }
+
+  return String(value);
+};
+
+const requireHotel = async (id) => {
+  const hotel = await hotels.get(id);
+
+  if (!hotel) {
+    throw new HotelError("Hotel not found", 404);
+  }
+
+  return hotel;
+};
+
+const accountOf = (hotel, entries, asOf) => ({
+  openingBalance: hotel.openingBalance,
+  openingDate: hotel.openingBalanceDate,
+  entries,
+  asOf,
+});
+
+// Hotels -----------------------------------------------------------------------
+
+const cleanHotel = (input, { partial = false } = {}) => {
+  const hotel = {};
+
+  if (!partial || input.name !== undefined) {
+    const name = String(input.name || "").trim();
+    if (!name) {
+      throw new HotelError("Hotel name is required");
+    }
+    hotel.name = name.slice(0, 120);
+  }
+
+  if (input.phone !== undefined) hotel.phone = String(input.phone || "").replace(/[^\d+]/g, "") || null;
+  if (input.place !== undefined) hotel.place = String(input.place || "").trim().slice(0, 120);
+  if (input.notes !== undefined) hotel.notes = String(input.notes || "").slice(0, 500);
+
+  if (!partial || input.paymentMode !== undefined) {
+    const mode = input.paymentMode || "credit";
+    if (!MODES.has(mode)) {
+      throw new HotelError("Payment mode must be daily or credit");
+    }
+    hotel.paymentMode = mode;
+  }
+
+  if (input.openingBalance !== undefined) {
+    const value = Math.round(Number(input.openingBalance || 0) * 100) / 100;
+    if (!Number.isFinite(value)) {
+      throw new HotelError("Opening balance must be a number");
+    }
+    hotel.openingBalance = value;
+  }
+
+  const date = isoDate(input.openingBalanceDate, "Opening balance date");
+  if (date) hotel.openingBalanceDate = date;
+
+  return hotel;
+};
+
+export const createHotelService = async (input) => hotels.create(cleanHotel(input));
+
+// Switching daily <-> credit only changes the workflow; history is untouched.
+export const updateHotelService = async (id, input) => {
+  await requireHotel(id);
+  return hotels.update(id, cleanHotel(input, { partial: true }));
+};
+
+export const deleteHotelService = async (id) => {
+  await requireHotel(id);
+  return hotels.remove(id);
+};
+
+/** All hotels with pending, oldest due age; plus totals. */
+export const getHotelsSummaryService = async ({ asOf = new Date() } = {}) => {
+  const [list, entries] = await Promise.all([hotels.list(), hotelLedger.listAll()]);
+  const byHotel = new Map(list.map((hotel) => [hotel._id, []]));
+
+  entries.forEach((entry) => byHotel.get(entry.hotelId)?.push(entry));
+
+  const rows = list
+    .map((hotel) => {
+      const result = allocate(accountOf(hotel, byHotel.get(hotel._id), asOf));
+      const lastEntry = byHotel.get(hotel._id).at(-1);
+
+      return {
+        ...hotel,
+        pending: result.balance,
+        due: result.totalDue,
+        advance: result.advance,
+        oldestDueDays: oldestDueDays(result),
+        unpaidBills: result.bills.filter((bill) => bill.dueAmount > 0).length,
+        lastActivity: lastEntry?.date || hotel.openingBalanceDate,
+      };
+    })
+    .sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
+
+  const withDues = rows.filter((row) => row.pending > 0);
+
+  return {
+    hotels: rows,
+    totals: {
+      pending: Math.round(withDues.reduce((sum, row) => sum + row.pending * 100, 0)) / 100,
+      hotelsWithDues: withDues.length,
+      advance: Math.round(rows.reduce((sum, row) => sum + row.advance * 100, 0)) / 100,
+      overdue15: rows.filter((row) => (row.oldestDueDays ?? 0) > 15).length,
+    },
+  };
+};
+
+/** One hotel: bills, allocation, passbook for a date range. */
+export const getHotelDetailService = async (id, { from, to, asOf = new Date() } = {}) => {
+  const hotel = await requireHotel(id);
+  const [entries, bills] = await Promise.all([hotelLedger.listByHotel(id), hotelBills.listByHotel(id)]);
+  const account = accountOf(hotel, entries, asOf);
+  const allocation = allocate(account);
+  const billsById = new Map(bills.map((bill) => [bill._id, bill]));
+
+  return {
+    hotel,
+    balance: computeBalance(account),
+    allocation: {
+      ...allocation,
+      bills: allocation.bills.map((row) => ({ ...row, bill: row.billId ? billsById.get(row.billId) || null : null })),
+    },
+    passbook: buildPassbook({ ...account, from: isoDate(from, "From") || null, to: isoDate(to, "To") || null }),
+    bills,
+  };
+};
+
+// Supply bills -------------------------------------------------------------------
+
+/**
+ * Create or edit a supply bill. Daily hotels may include the payment taken on
+ * delivery ({ amount, mode }); credit hotels never do (pass undefined).
+ */
+export const saveHotelBillService = async (input) => {
+  const existing = input.id ? await hotelBills.get(input.id) : null;
+  const hotel = await requireHotel(existing?.hotelId || input.hotelId);
+  const amount = money(input.amount, "Bill amount");
+
+  let payment = null;
+
+  if (hotel.paymentMode === "daily" && input.payment) {
+    const paid = Math.round(Number(input.payment.amount || 0) * 100) / 100;
+
+    if (!Number.isFinite(paid) || paid < 0) {
+      throw new HotelError("Paid amount can't be negative");
+    }
+
+    const mode = input.payment.mode || "cash";
+    if (!PAY_MODES.has(mode)) {
+      throw new HotelError("Payment mode must be cash or upi");
+    }
+
+    payment = { amount: paid, mode, note: String(input.payment.note || "").slice(0, 200) };
+  }
+
+  return hotelBills.save(
+    {
+      id: input.id || null,
+      hotelId: hotel._id,
+      date: isoDate(input.date) || new Date().toISOString().slice(0, 10),
+      items: Array.isArray(input.items) ? input.items : [],
+      amount,
+      note: String(input.note || "").slice(0, 200),
+    },
+    payment,
+  );
+};
+
+export const getHotelBillService = async (id) => {
+  const bill = await hotelBills.get(id);
+
+  if (!bill) {
+    throw new HotelError("Bill not found", 404);
+  }
+
+  const [hotel, entries] = await Promise.all([hotels.get(bill.hotelId), hotelLedger.listByHotel(bill.hotelId)]);
+  const allocation = allocate(accountOf(hotel, entries));
+  const status = allocation.bills.find((row) => row.billId === id) || null;
+  const billPayment = entries.find((entry) => entry.billId === id && entry.type === "payment" && entry.source === "bill") || null;
+
+  return { bill, hotel, status, billPayment };
+};
+
+export const deleteHotelBillService = async (id) => {
+  const removed = await hotelBills.remove(id);
+
+  if (!removed) {
+    throw new HotelError("Bill not found", 404);
+  }
+
+  return removed;
+};
+
+// Manual ledger entries (payment / food / adjust) ---------------------------------
+
+const cleanEntry = (input, { partial = false, type } = {}) => {
+  const entry = {};
+
+  if (!partial || input.amount !== undefined) entry.amount = money(input.amount);
+  const date = isoDate(input.date);
+  if (date) entry.date = date;
+  else if (!partial) entry.date = new Date().toISOString().slice(0, 10);
+  if (input.note !== undefined) entry.note = String(input.note || "").slice(0, 200);
+
+  if (type === "payment") {
+    if (!partial || input.mode !== undefined) {
+      if (!PAY_MODES.has(input.mode)) throw new HotelError("Choose Cash or UPI");
+      entry.mode = input.mode;
+    }
+    if (input.allocatedTo !== undefined) {
+      entry.allocatedTo = Array.isArray(input.allocatedTo) ? input.allocatedTo.filter(Boolean).map(String) : [];
+    }
+  }
+
+  if (type === "adjust" && (!partial || input.direction !== undefined)) {
+    if (!["plus", "minus"].includes(input.direction)) throw new HotelError("Choose plus or minus");
+    entry.direction = input.direction;
+  }
+
+  return entry;
+};
+
+export const addHotelEntryService = async (input) => {
+  if (!ENTRY_TYPES.has(input.type)) {
+    throw new HotelError("Entry type must be payment, food or adjust");
+  }
+
+  // The client sends its own id, so a retried save returns the first one.
+  if (input.id) {
+    const existing = await hotelLedger.get(String(input.id));
+    if (existing) {
+      return existing;
+    }
+  }
+
+  const hotel = await requireHotel(input.hotelId);
+
+  return hotelLedger.create({ ...cleanEntry(input, { type: input.type }), id: input.id, hotelId: hotel._id, type: input.type });
+};
+
+const requireManualEntry = async (id) => {
+  const entry = await hotelLedger.get(id);
+
+  if (!entry) {
+    throw new HotelError("Entry not found", 404);
+  }
+
+  if (entry.source !== "manual" || entry.type === "supply") {
+    throw new HotelError("This entry belongs to a supply bill. Edit it from the bill.");
+  }
+
+  return entry;
+};
+
+export const updateHotelEntryService = async (id, input) => {
+  const entry = await requireManualEntry(id);
+  return hotelLedger.update(id, cleanEntry(input, { partial: true, type: entry.type }));
+};
+
+export const deleteHotelEntryService = async (id) => {
+  await requireManualEntry(id);
+  return hotelLedger.remove(id);
+};
