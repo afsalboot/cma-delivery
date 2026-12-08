@@ -181,7 +181,7 @@ export default function AccountsPage() {
         )}
       </div>
 
-      {error ? (
+      {error && !data ? (
         <Card>
           <EmptyState title="Could not load accounts" text={error} action={<Button onClick={() => loadAccounts()}>Try again</Button>} />
         </Card>

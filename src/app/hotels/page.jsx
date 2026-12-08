@@ -83,7 +83,7 @@ export default function HotelsPage() {
 
       <ChipGroup value={filter} onChange={setFilter} options={FILTERS} />
 
-      {error ? (
+      {error && !data ? (
         <Card>
           <EmptyState icon={FiAlertCircle} title="Couldn't load hotels" text={error} />
         </Card>

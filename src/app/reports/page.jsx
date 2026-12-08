@@ -31,6 +31,9 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency, plural } from "@/utils/format";
 import TransactionRow from "../components/accounts/TransactionRow";
+import { ChartTooltip, chartPalettes, compactCurrency } from "../components/reports/chartTheme";
+import Insights from "../components/reports/Insights";
+import { invalidateQueries } from "@/utils/queryCache";
 import PayoutSheet from "../components/reports/PayoutSheet";
 import PageLoader from "../components/ui/Loader";
 import {
@@ -44,41 +47,6 @@ import {
   Segmented,
 } from "../components/ui/kit";
 import { AnimatedNumber, GrowBar, riseDelay } from "../components/ui/motion";
-
-// SVG attributes cannot read CSS variables, so charts get concrete colours.
-const chartPalettes = {
-  light: {
-    billed: "#3b82f6",
-    collected: "#059669",
-    credit: "#dc2626",
-    grid: "#e5e7eb",
-    axis: "#6b7280",
-    tooltipBg: "#ffffff",
-    tooltipBorder: "#e2e5ea",
-    text: "#111827",
-    methods: { CASH: "#059669", GPAY: "#2563eb", MIXED: "#7c3aed", SHOP_CREDIT: "#dc2626", CREDIT: "#dc2626", CUSTOMER_CREDIT: "#8b5cf6", PENDING: "#9ca3af" },
-  },
-  dark: {
-    billed: "#60a5fa",
-    collected: "#34d399",
-    credit: "#f87171",
-    grid: "#272c34",
-    axis: "#8b95a3",
-    tooltipBg: "#1c2027",
-    tooltipBorder: "#39404b",
-    text: "#f3f4f6",
-    methods: { CASH: "#34d399", GPAY: "#60a5fa", MIXED: "#a78bfa", SHOP_CREDIT: "#f87171", CREDIT: "#f87171", CUSTOMER_CREDIT: "#c4b5fd", PENDING: "#6b7280" },
-  },
-};
-
-const compactCurrency = (value) => {
-  const amount = Number(value || 0);
-
-  if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
-  if (amount >= 1000) return `₹${(amount / 1000).toFixed(amount >= 10000 ? 0 : 1)}k`;
-
-  return `₹${amount}`;
-};
 
 const formatChartLabel = (value, period) => {
   if (!value) return "";
@@ -95,27 +63,6 @@ const getCollectionRate = (report) => {
 
   // Payment entries on old orders can pass the bill; the bar stops at 100%.
   return revenue > 0 ? Math.min(100, Math.round((Number(report?.totalCollected || 0) / revenue) * 100)) : 0;
-};
-
-const ChartTooltip = ({ active, payload, label, palette }) => {
-  if (!active || !payload?.length) {
-    return null;
-  }
-
-  return (
-    <div
-      className="rounded-xl px-3 py-2 text-sm shadow-pop"
-      style={{ background: palette.tooltipBg, border: `1px solid ${palette.tooltipBorder}`, color: palette.text }}
-    >
-      <p className="mb-1 font-semibold">{label}</p>
-      {payload.map((item) => (
-        <div key={item.dataKey} className="flex min-w-36 items-center justify-between gap-4">
-          <span style={{ color: item.color }}>{item.name}</span>
-          <span className="tabular font-semibold">{formatCurrency(item.value)}</span>
-        </div>
-      ))}
-    </div>
-  );
 };
 
 export default function ReportsPage() {
@@ -188,7 +135,7 @@ export default function ReportsPage() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([loadDashboard(), loadAccountPreview()]);
+    await Promise.all([loadDashboard(), loadAccountPreview(), invalidateQueries("dashboard:insights")]);
     setRefreshing(false);
   };
 
@@ -448,6 +395,8 @@ export default function ReportsPage() {
           </div>
         )}
       </Card>
+
+      <Insights />
 
       <PayoutSheet
         key={payoutConfirmOpen ? `open-${payout.pendingOrders}` : "closed"}

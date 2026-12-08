@@ -1,6 +1,8 @@
 import { deliveries, transactions } from "../db";
 import { orderDue } from "@/lib/dues";
-import { addDaysToKey, istDateKey, istMonthKey, istStartOfMonth, istStartOfToday } from "@/lib/ist";
+import { addMonthsToKey, buildInsights } from "@/lib/insights";
+import { addDaysToKey, istDateKey, istDayStart, istMonthKey, istStartOfMonth, istStartOfToday } from "@/lib/ist";
+import { loadDueOrders } from "./duesService";
 
 const DELIVERY_BOY_PAYOUT_PER_ORDER = 10;
 
@@ -219,4 +221,24 @@ export const getMonthlyRevenueChartService = async (preloaded = null, payments =
     .sort((first, second) => first.month.localeCompare(second.month))
     .slice(-12)
     .map(roundEntry);
+};
+
+// Insights (Reports → "More insights"). Reads ~6 months of orders and
+// payment entries plus every open order; the maths is in src/lib/insights.js.
+const INSIGHT_COLUMNS =
+  "id, customer_id, place, items, delivery_date, created_at, total_amount, paid_amount, credit_amount, customer_credit, payment_status, customer:customers(id, name, place)";
+
+export const getInsightsService = async ({ now = new Date() } = {}) => {
+  const since = istDayStart(`${addMonthsToKey(istMonthKey(now), -5)}-01`).toISOString();
+
+  const [orders, payments, openOrders] = await Promise.all([
+    deliveries.find({ columns: INSIGHT_COLUMNS, filter: (query) => query.gte("created_at", since) }),
+    transactions.find({
+      columns: "id, created_at, amount, method",
+      filter: (query) => query.eq("type", "PAYMENT").gte("created_at", since),
+    }),
+    loadDueOrders(),
+  ]);
+
+  return buildInsights({ orders, openOrders, payments, now });
 };
