@@ -1,5 +1,6 @@
 "use client";
 
+import UpiQr from "./UpiQr";
 import { useMemo, useState } from "react";
 import { FiDollarSign, FiSmartphone } from "react-icons/fi";
 
@@ -88,6 +89,8 @@ export default function MassPaySheet({ open, orders = [], loading, onClose, onSu
             { value: "GPAY", label: "GPay", icon: FiSmartphone },
           ]}
         />
+
+        {method === "GPAY" && <UpiQr amount={total} note={`${orders.length} bills`} />}
 
         <p className="text-sm text-subtle">
           Every selected order is marked fully paid by {method === "CASH" ? "cash" : "GPay"}.

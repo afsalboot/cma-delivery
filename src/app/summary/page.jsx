@@ -19,7 +19,7 @@ import {
 
 import { useDeliveries } from "@/context/DeliveryContext";
 import { addHandover, getCashSummary, removeHandover } from "@/service/cashApi";
-import { SHOP } from "@/utils/billPdf";
+import { SHOP } from "@/utils/shop";
 import { getCustomerDues } from "@/utils/dues";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, formatDate, formatTime } from "@/utils/format";

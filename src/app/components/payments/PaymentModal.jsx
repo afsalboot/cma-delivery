@@ -1,5 +1,6 @@
 "use client";
 
+import UpiQr from "./UpiQr";
 import { useMemo, useState } from "react";
 import {
   FiAlertCircle,
@@ -415,6 +416,10 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             )}
           </div>
         )}
+
+        {/* Scan-to-pay QR for the GPay part */}
+        {method === "GPAY" && <UpiQr amount={receivedAmount} note={`Bill ${order.invoiceNumber || ""}`.trim()} />}
+        {method === "MIXED" && <UpiQr amount={gpayAmount} note={`Bill ${order.invoiceNumber || ""}`.trim()} />}
 
         {isPartialCashPayment && (
           <p className="text-sm text-warning">

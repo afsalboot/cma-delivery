@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { SHOP } from "./billPdf";
+import { SHOP } from "./shop";
 
 // Settings kept on this phone (localStorage): who gets the shop summary on
 // WhatsApp and when the evening reminder rings.

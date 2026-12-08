@@ -1,4 +1,6 @@
 import { getItemName } from "./orderStatus";
+import { SHOP } from "./shop";
+import { upiQrDataUrl } from "./upi";
 import { formatPaymentMethod } from "./paymentLabels";
 
 // Customer bill as a compact PDF: fixed width, page height fits the content
@@ -6,12 +8,7 @@ import { formatPaymentMethod } from "./paymentLabels";
 // never shown as its own line: it stays inside the item amount, so Total, Paid
 // and Balance match what the app records.
 
-export const SHOP = {
-  name: "CMA Chicken Stall",
-  address: "Pavittappuram, Near Thrissur Bus Stop",
-  phone: "9846344129",
-  gpay: "8111949433",
-};
+export { SHOP };
 
 const WIDTH = 105; // mm (A6 width)
 const M = 7;
@@ -183,7 +180,7 @@ const paidSeal = (doc, cx, cy, r, { top, bottom }) => {
 };
 
 /** Draws the bill and returns the y where the content ends. */
-const drawBill = (doc, delivery, { logo, gpay }, billName) => {
+const drawBill = (doc, delivery, { logo, gpay, upiQr }, billName) => {
   const W = WIDTH;
   const right = W - M;
 
@@ -362,6 +359,18 @@ const drawBill = (doc, delivery, { logo, gpay }, billName) => {
       bottom: dateText(delivery.updatedAt || delivery.deliveryDate || delivery.createdAt),
     });
     y = Math.max(y, totalsTop + r * 2 - 2);
+  } else if (upiQr && due > 0) {
+    // Scan-to-pay QR for the balance (customer can scan it from the gallery).
+    const size = 22;
+    const qrX = M + 2;
+    doc.addImage(upiQr, "PNG", qrX, totalsTop - 3, size, size, "upiqr", "FAST");
+    color(INK);
+    font("bold", 7);
+    text(`Scan to pay ${money(due)}`, qrX + size / 2, totalsTop + size + 0.5, { align: "center" });
+    color(MUTED);
+    font("normal", 6);
+    text("Any UPI app", qrX + size / 2, totalsTop + size + 3.5, { align: "center" });
+    y = Math.max(y, totalsTop + size + 6);
   }
 
   // Footer
@@ -388,7 +397,13 @@ const drawBill = (doc, delivery, { logo, gpay }, billName) => {
 export const buildBillPdf = async (delivery, { billName } = {}) => {
   const customerName = delivery.customer && typeof delivery.customer === "object" ? delivery.customer.name : "";
   const name = String(billName ?? customerName ?? "").trim();
-  const [{ jsPDF }, images] = await Promise.all([import("jspdf"), loadImages()]);
+  const due = Math.max(Number(delivery.totalAmount || 0) - Number(delivery.paidAmount || 0), 0);
+  const [{ jsPDF }, images, upiQr] = await Promise.all([
+    import("jspdf"),
+    loadImages(),
+    due > 0 ? upiQrDataUrl({ amount: due, note: `Bill ${delivery.invoiceNumber || ""}`.trim() }).catch(() => null) : null,
+  ]);
+  images.upiQr = upiQr;
 
   // Measure on a tall scratch page, then draw on a page cut to fit.
   const height = drawBill(new jsPDF({ unit: "mm", format: [WIDTH, 2000] }), delivery, images, name);
