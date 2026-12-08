@@ -10,18 +10,18 @@ import { formatPaymentMethod } from "./paymentLabels";
 
 export { SHOP };
 
-const WIDTH = 105; // mm (A6 width)
-const M = 7;
-const RED = [227, 38, 45];
-const INK = [24, 24, 27];
-const MUTED = [113, 113, 122];
-const LINE = [228, 228, 231];
-const SOFT = [246, 246, 247];
-const GREEN = [5, 150, 105];
+export const WIDTH = 105; // mm (A6 width)
+export const M = 7;
+export const RED = [227, 38, 45];
+export const INK = [24, 24, 27];
+export const MUTED = [113, 113, 122];
+export const LINE = [228, 228, 231];
+export const SOFT = [246, 246, 247];
+export const GREEN = [5, 150, 105];
 const AMBER = [217, 119, 6];
 
 // Built-in PDF fonts have no ₹ glyph, so amounts use "Rs.".
-const money = (value) =>
+export const money = (value) =>
   `Rs. ${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 const dateTimeText = (value) => {
@@ -71,7 +71,7 @@ const loadImage = (src, width = 128, height = width) =>
     }
   });
 
-const loadImages = async () => {
+export const loadImages = async () => {
   const [logo, gpay] = await Promise.all([
     loadImage("/logo.svg"),
     // Official Google Pay acceptance mark (Google Pay brand assets).
@@ -115,7 +115,7 @@ const walletIcon = (doc, x, y) => {
   doc.circle(x + 2.15, y + 1.5, 0.22, "F");
 };
 
-const heartIcon = (doc, x, y, size = 2.8) => {
+export const heartIcon = (doc, x, y, size = 2.8) => {
   const r = size / 4;
   doc.setFillColor(...RED);
   doc.circle(x + r, y + r, r, "F");
@@ -179,31 +179,21 @@ const paidSeal = (doc, cx, cy, r, { top, bottom }) => {
   }
 };
 
-/** Draws the bill and returns the y where the content ends. */
-const drawBill = (doc, delivery, { logo, gpay, upiQr }, billName) => {
-  const W = WIDTH;
+/**
+ * Red top accent + logo, shop name, address, phone and GPay column, then a
+ * rule. Shared by the bill and the hotel statement. Returns the y below it.
+ */
+export const drawShopHeader = (doc, { logo, gpay }, W = WIDTH) => {
   const right = W - M;
-
-  const total = Number(delivery.totalAmount || 0);
-  const paid = Number(delivery.paidAmount || 0);
-  const due = Math.max(total - paid, 0);
-  const change = Number(delivery.changeGiven || 0);
-  const customerCredit = Number(delivery.customerCredit || 0);
-  const customer = delivery.customer && typeof delivery.customer === "object" ? delivery.customer : {};
-
-  const items = delivery.items?.length > 0 ? delivery.items : [{ name: "Order", amount: total }];
-  const itemsSum = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const roundOff = total - itemsSum;
-
   const color = (rgb) => doc.setTextColor(...rgb);
   const font = (style, size) => {
     doc.setFont("helvetica", style);
     doc.setFontSize(size);
   };
   const text = (value, x, y, options) => doc.text(String(value ?? ""), x, y, options);
-  const rule = (y, rgb = LINE, width = 0.2) => {
-    doc.setDrawColor(...rgb);
-    doc.setLineWidth(width);
+  const rule = (y) => {
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.2);
     doc.line(M, y, right, y);
   };
 
@@ -241,6 +231,39 @@ const drawBill = (doc, delivery, { logo, gpay, upiQr }, billName) => {
 
   y += logoSize + 4;
   rule(y);
+
+  return y;
+};
+
+/** Draws the bill and returns the y where the content ends. */
+const drawBill = (doc, delivery, { logo, gpay, upiQr }, billName) => {
+  const W = WIDTH;
+  const right = W - M;
+
+  const total = Number(delivery.totalAmount || 0);
+  const paid = Number(delivery.paidAmount || 0);
+  const due = Math.max(total - paid, 0);
+  const change = Number(delivery.changeGiven || 0);
+  const customerCredit = Number(delivery.customerCredit || 0);
+  const customer = delivery.customer && typeof delivery.customer === "object" ? delivery.customer : {};
+
+  const items = delivery.items?.length > 0 ? delivery.items : [{ name: "Order", amount: total }];
+  const itemsSum = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const roundOff = total - itemsSum;
+
+  const color = (rgb) => doc.setTextColor(...rgb);
+  const font = (style, size) => {
+    doc.setFont("helvetica", style);
+    doc.setFontSize(size);
+  };
+  const text = (value, x, y, options) => doc.text(String(value ?? ""), x, y, options);
+  const rule = (y, rgb = LINE, width = 0.2) => {
+    doc.setDrawColor(...rgb);
+    doc.setLineWidth(width);
+    doc.line(M, y, right, y);
+  };
+
+  let y = drawShopHeader(doc, { logo, gpay }, W);
 
   // Bill no / date + status
   y += 5;

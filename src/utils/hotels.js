@@ -1,0 +1,81 @@
+import { formatCurrency } from "./format";
+
+// Small helpers for the hotels screens (dates are local YYYY-MM-DD strings,
+// which is how the ledger stores its business dates).
+
+const pad = (value) => String(value).padStart(2, "0");
+
+export const toDateKey = (date = new Date()) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+export const todayKey = () => toDateKey(new Date());
+
+/** { from, to } for a calendar month; offset 0 = this month, -1 = last month. */
+export const monthRange = (offset = 0) => {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
+  return { from: toDateKey(first), to: toDateKey(last) };
+};
+
+/** "12 Dec 2026" from a YYYY-MM-DD key (no timezone shift). */
+export const formatDay = (key) => {
+  if (!key) {
+    return "—";
+  }
+
+  const [y, m, d] = String(key).slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+};
+
+/** Pending text: positive = due, negative = advance. */
+export const pendingLabel = (amount) =>
+  Number(amount) < 0 ? `Advance ${formatCurrency(-amount)}` : formatCurrency(amount);
+
+export const pendingTone = (amount) => (Number(amount) < 0 ? "success" : Number(amount) > 0 ? "danger" : "neutral");
+
+export const entryLabel = (entry) => {
+  switch (entry.type) {
+    case "supply":
+      return `Supply ${entry.billNumber || ""}`.trim();
+    case "payment":
+      return `Payment received · ${entry.mode === "upi" ? "UPI" : "Cash"}`;
+    case "food":
+      return "Food taken";
+    case "adjust":
+      return entry.direction === "plus" ? "Adjustment (+)" : "Adjustment (−)";
+    default:
+      return entry.type;
+  }
+};
+
+export const statusMeta = {
+  paid: { label: "Paid", tone: "success" },
+  partly: { label: "Partly", tone: "warning" },
+  due: { label: "Due", tone: "danger" },
+};
+
+export const newId = () =>
+  typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** A hotel bill in the shape the PDF bill builder expects. */
+export const hotelBillAsOrder = ({ bill, hotel, status, billPayment }) => {
+  const paid = Number(status?.paidAmount || 0);
+  const amount = Number(bill.amount || 0);
+
+  return {
+    _id: bill._id,
+    invoiceNumber: bill.billNumber,
+    deliveryDate: `${bill.date}T12:00:00`,
+    updatedAt: bill.updatedAt,
+    customer: { _id: hotel._id, name: hotel.name, phone: hotel.phone, place: hotel.place },
+    place: hotel.place,
+    items: bill.items?.length ? bill.items : [{ name: "Chicken", amount }],
+    totalAmount: amount,
+    paidAmount: paid,
+    paymentStatus: paid >= amount ? "PAID" : paid > 0 ? "PARTIAL" : "PENDING",
+    paymentMethod: billPayment ? (billPayment.mode === "upi" ? "GPAY" : "CASH") : null,
+  };
+};

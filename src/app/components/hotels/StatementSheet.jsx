@@ -1,0 +1,63 @@
+"use client";
+
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { FiShare2 } from "react-icons/fi";
+
+import { getErrorMessage } from "@/utils/errorMessage";
+import { formatCurrency } from "@/utils/format";
+import { formatDay, pendingLabel } from "@/utils/hotels";
+import { sharePdf } from "@/utils/shareBill";
+import { buildStatementPdf } from "@/utils/statementPdf";
+
+import { Button, Row, Sheet } from "../ui/kit";
+
+/**
+ * Share the ledger for the selected period as a PDF (to the hotel's WhatsApp
+ * in the Android app).
+ * @param {{ open, hotel, passbook, range, onClose }} props
+ */
+export default function StatementSheet({ open, hotel, passbook, range, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const supplied = passbook.rows.reduce((sum, row) => sum + row.debit, 0);
+  const received = passbook.rows.reduce((sum, row) => sum + row.credit, 0);
+
+  const share = async () => {
+    setBusy(true);
+    try {
+      const { doc, fileName } = await buildStatementPdf({ hotel, passbook, range });
+      await sharePdf({ doc, fileName, title: `Statement ${hotel.name}`, phone: hotel.phone });
+      onClose();
+    } catch (error) {
+      console.error(error);
+      toast.error(getErrorMessage(error, "Couldn't share the statement"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      dismissable={!busy}
+      title="Share statement"
+      subtitle={range.from ? `${formatDay(range.from)} – ${formatDay(range.to)}` : "All entries"}
+      footer={
+        <Button block size="lg" icon={FiShare2} onClick={share} loading={busy} loadingText="Making PDF">
+          {hotel.phone ? "Send on WhatsApp" : "Share PDF"}
+        </Button>
+      }
+    >
+      <div className="divide-y divide-line rounded-xl bg-surface-2 px-4 py-1">
+        <Row label="Opening balance" value={pendingLabel(passbook.opening.balance)} />
+        <Row label={`Supplied (${passbook.rows.filter((row) => row.debit).length})`} value={formatCurrency(supplied)} />
+        <Row label="Received / deducted" value={formatCurrency(received)} tone="success" />
+        <Row label="Closing balance" value={pendingLabel(passbook.closing)} strong />
+      </div>
+      <p className="mt-3 text-sm text-subtle">
+        Change the period with the date chips on the hotel page before sharing.
+      </p>
+    </Sheet>
+  );
+}

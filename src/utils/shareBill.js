@@ -82,11 +82,19 @@ export const sendBillOnWhatsapp = async (order) => {
  */
 export const shareBillPdf = async (order, options) => {
   const { doc, fileName } = await buildBillPdf(order, options);
-  const title = `Bill ${order.invoiceNumber || ""}`.trim();
 
+  return sharePdf({ doc, fileName, title: `Bill ${order.invoiceNumber || ""}`.trim(), phone: order?.customer?.phone });
+};
+
+/**
+ * Share any jsPDF document: straight to `phone`'s WhatsApp chat in the
+ * Android app when possible, else the share sheet, else a download.
+ * @returns {Promise<"whatsapp" | "share" | "download">}
+ */
+export const sharePdf = async ({ doc, fileName, title, phone: rawPhone }) => {
   if (isNative()) {
     if (!Capacitor.isPluginAvailable("Share") || !Capacitor.isPluginAvailable("Filesystem")) {
-      throw new Error("Update the app to share bills as PDF");
+      throw new Error("Update the app to share PDFs");
     }
 
     // Destructure the modules: never resolve a promise with a plugin proxy.
@@ -96,7 +104,7 @@ export const shareBillPdf = async (order, options) => {
     ]);
     const base64 = doc.output("datauristring").split(",")[1];
     const { uri } = await Filesystem.writeFile({ path: fileName, data: base64, directory: Directory.Cache });
-    const phone = toWhatsappPhone(order?.customer?.phone);
+    const phone = toWhatsappPhone(rawPhone);
 
     if (phone.length >= 11 && Capacitor.isPluginAvailable("WhatsAppShare")) {
       try {
@@ -108,7 +116,7 @@ export const shareBillPdf = async (order, options) => {
     }
 
     try {
-      await Share.share({ title, files: [uri], dialogTitle: "Send bill" });
+      await Share.share({ title, files: [uri], dialogTitle: `Send ${title}` });
     } catch (error) {
       // Closing the share sheet is not an error.
       if (!/cancel/i.test(String(error?.message || error))) {

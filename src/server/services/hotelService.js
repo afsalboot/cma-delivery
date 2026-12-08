@@ -161,6 +161,7 @@ export const getHotelDetailService = async (id, { from, to, asOf = new Date() } 
     },
     passbook: buildPassbook({ ...account, from: isoDate(from, "From") || null, to: isoDate(to, "To") || null }),
     bills,
+    entries,
   };
 };
 
