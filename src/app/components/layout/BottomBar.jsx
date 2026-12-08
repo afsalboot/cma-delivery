@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   FiBarChart2,
+  FiCoffee,
   FiHome,
   FiPackage,
   FiPlus,
-  FiUsers,
 } from "react-icons/fi";
 
 import useKeyboardOpen from "@/hooks/useKeyboardOpen";
@@ -18,7 +18,7 @@ const menus = [
   { label: "Home", href: "/", icon: FiHome },
   { label: "Orders", href: "/deliveries", icon: FiPackage },
   { label: "New order", href: "/deliveries/new", icon: FiPlus, featured: true },
-  { label: "Customers", href: "/customers", icon: FiUsers },
+  { label: "Hotels", href: "/hotels", icon: FiCoffee },
   { label: "Reports", href: "/reports", icon: FiBarChart2, also: ["/accounts"] },
 ];
 

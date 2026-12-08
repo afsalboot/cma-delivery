@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
   FiArrowRight,
   FiBookOpen,
   FiClock,
+  FiCoffee,
   FiCreditCard,
   FiMapPin,
   FiPackage,
@@ -18,6 +19,7 @@ import {
 } from "react-icons/fi";
 
 import { useDashboard } from "@/context/DashboardContext";
+import { getHotels } from "@/service/hotelApi";
 import { usePayment } from "@/context/PaymentContext";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { getGreeting } from "@/utils/format";
@@ -50,6 +52,48 @@ const QuickLink = ({ href, icon: Icon, label }) => (
     <span className="text-sm font-medium text-ink">{label}</span>
   </Link>
 );
+
+// Hotels pending card (separate module; loads on its own so the dashboard
+// never waits for it, and stays hidden if hotels aren't set up).
+function HotelsCard() {
+  const [totals, setTotals] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    getHotels()
+      .then((data) => active && data.hotels.length > 0 && setTotals(data.totals))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!totals) {
+    return null;
+  }
+
+  return (
+    <Link
+      href="/hotels"
+      className="animate-rise flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:bg-surface-2 active:scale-[0.99]"
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+        <FiCoffee size={19} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-muted">Hotels pending</span>
+        <span className="block text-sm text-subtle">
+          {totals.hotelsWithDues} hotel{totals.hotelsWithDues === 1 ? "" : "s"} with dues
+          {totals.overdue15 > 0 ? ` · ${totals.overdue15} overdue` : ""}
+        </span>
+      </span>
+      <span className="tabular shrink-0 text-xl font-bold text-ink">
+        <AnimatedNumber value={totals.pending} />
+      </span>
+      <FiArrowRight className="shrink-0 text-subtle" />
+    </Link>
+  );
+}
 
 export default function Home() {
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -148,6 +192,8 @@ export default function Home() {
         <QuickLink href="/summary" icon={FiSend} label="Tell the shop" />
         <QuickLink href="/dues" icon={FiMapPin} label="Dues by area" />
       </div>
+
+      <HotelsCard />
 
       {/* Actionable lists */}
       <SectionTitle
