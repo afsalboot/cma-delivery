@@ -8,9 +8,11 @@ import {
   FiBookOpen,
   FiClock,
   FiCreditCard,
+  FiMapPin,
   FiPackage,
   FiPlus,
   FiRefreshCw,
+  FiSend,
   FiSmartphone,
   FiUsers,
 } from "react-icons/fi";
@@ -141,6 +143,10 @@ export default function Home() {
         <QuickLink href="/deliveries" icon={FiPackage} label="Orders" />
         <QuickLink href="/customers" icon={FiUsers} label="Customers" />
         <QuickLink href="/accounts" icon={FiBookOpen} label="Accounts" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <QuickLink href="/summary" icon={FiSend} label="Tell the shop" />
+        <QuickLink href="/dues" icon={FiMapPin} label="Dues by area" />
       </div>
 
       {/* Actionable lists */}

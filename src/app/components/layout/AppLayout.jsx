@@ -2,6 +2,7 @@
 
 import Navbar from "./Navbar";
 import BottomBar from "./BottomBar";
+import ReminderScheduler from "./ReminderScheduler";
 
 export default function AppLayout({ children }) {
   return (
@@ -13,6 +14,7 @@ export default function AppLayout({ children }) {
       </main>
 
       <BottomBar />
+      <ReminderScheduler />
     </div>
   );
 }

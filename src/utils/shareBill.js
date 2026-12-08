@@ -25,6 +25,17 @@ export const toWhatsappPhone = (phone) => {
   return digits;
 };
 
+/** Open a WhatsApp chat with `text` typed in (app: hands off to WhatsApp). */
+export const openWhatsappText = (phone, text) => {
+  const url = `https://wa.me/${toWhatsappPhone(phone)}?text=${encodeURIComponent(text || "")}`;
+
+  if (isNative()) {
+    window.location.href = url;
+  } else if (!window.open(url, "_blank")) {
+    window.location.href = url;
+  }
+};
+
 /**
  * Open WhatsApp with the text bill for this order's customer.
  * In the Android app the WebView hands wa.me links to WhatsApp, so navigate

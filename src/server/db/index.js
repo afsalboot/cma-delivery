@@ -368,6 +368,50 @@ export const transactions = {
   },
 };
 
+// Cash handovers (cash given to the shop) ---------------------------------------
+
+const toHandover = (row) =>
+  row && {
+    _id: row.id,
+    amount: Number(row.amount || 0),
+    notes: row.notes || "",
+    createdAt: row.created_at,
+  };
+
+export const handovers = {
+  async find({ from, to } = {}) {
+    let query = db().from("cash_handovers").select("*");
+
+    if (from) {
+      query = query.gte("created_at", from);
+    }
+
+    if (to) {
+      query = query.lt("created_at", to);
+    }
+
+    const rows = unwrap(await query.order("created_at", { ascending: false }));
+    return rows.map(toHandover);
+  },
+
+  async earliest() {
+    const rows = unwrap(
+      await db().from("cash_handovers").select("created_at").order("created_at", { ascending: true }).limit(1),
+    );
+    return rows[0]?.created_at || null;
+  },
+
+  async create({ amount, notes = "" }) {
+    const rows = unwrap(await db().from("cash_handovers").insert({ amount, notes }).select("*"));
+    return toHandover(rows[0]);
+  },
+
+  async remove(id) {
+    const rows = unwrap(await db().from("cash_handovers").delete().eq("id", id).select("*"));
+    return toHandover(rows[0]);
+  },
+};
+
 export const nextInvoiceSequence = async () =>
   Number(unwrap(await db().rpc("next_invoice_sequence")));
 
