@@ -183,7 +183,7 @@ const paidSeal = (doc, cx, cy, r, { top, bottom }) => {
 };
 
 /** Draws the bill and returns the y where the content ends. */
-const drawBill = (doc, delivery, { logo, gpay }) => {
+const drawBill = (doc, delivery, { logo, gpay }, billName) => {
   const W = WIDTH;
   const right = W - M;
 
@@ -267,19 +267,20 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
   text(status.label, right - stampW / 2, y + 0.7, { align: "center" });
   }
 
-  // Customer
-  y += 10;
-  color(MUTED);
-  font("normal", 7);
-  text("TO", M, y);
-  color(INK);
-  font("bold", 10);
-  text(customer.name || "Customer", M + 6, y);
-  const contact = [customer.phone, delivery.place || customer.place].filter(Boolean).join("  ·  ");
-  if (contact) {
-    color(MUTED);
-    font("normal", 7.5);
-    text(contact, M + 6, y + 4);
+  // Customer (name chosen when sharing; empty = no customer section)
+  if (billName) {
+    y += 10;
+    color(INK);
+    font("bold", 10);
+    text(billName, M, y);
+    const contact = [customer.phone, delivery.place || customer.place].filter(Boolean).join("  ·  ");
+    if (contact) {
+      color(MUTED);
+      font("normal", 7.5);
+      text(contact, M, y + 4);
+      y += 4;
+    }
+  } else {
     y += 4;
   }
 
@@ -378,12 +379,19 @@ const drawBill = (doc, delivery, { logo, gpay }) => {
   return y + 4;
 };
 
-/** @returns {Promise<{ doc: import("jspdf").jsPDF, fileName: string }>} */
-export const buildBillPdf = async (delivery) => {
+/**
+ * @param {object} delivery
+ * @param {{ billName?: string }} [options]  billName: name printed on the bill;
+ *   "" prints no customer section; undefined uses the customer's name.
+ * @returns {Promise<{ doc: import("jspdf").jsPDF, fileName: string }>}
+ */
+export const buildBillPdf = async (delivery, { billName } = {}) => {
+  const customerName = delivery.customer && typeof delivery.customer === "object" ? delivery.customer.name : "";
+  const name = String(billName ?? customerName ?? "").trim();
   const [{ jsPDF }, images] = await Promise.all([import("jspdf"), loadImages()]);
 
   // Measure on a tall scratch page, then draw on a page cut to fit.
-  const height = drawBill(new jsPDF({ unit: "mm", format: [WIDTH, 2000] }), delivery, images);
+  const height = drawBill(new jsPDF({ unit: "mm", format: [WIDTH, 2000] }), delivery, images, name);
   const pageHeight = Math.max(height + 2, 60);
   // jsPDF swaps width/height to match the orientation, so set it explicitly.
   const doc = new jsPDF({
@@ -391,7 +399,7 @@ export const buildBillPdf = async (delivery) => {
     format: [WIDTH, pageHeight],
     orientation: pageHeight >= WIDTH ? "portrait" : "landscape",
   });
-  const end = drawBill(doc, delivery, images);
+  const end = drawBill(doc, delivery, images, name);
 
   doc.setFillColor(...RED);
   doc.rect(0, end + 0.5, WIDTH, 1.5, "F");

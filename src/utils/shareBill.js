@@ -43,10 +43,11 @@ export const sendBillOnWhatsapp = async (order) => {
 
 /**
  * Share the bill as a PDF (pick WhatsApp in the share sheet).
+ * options.billName: name printed on the bill ("" = none).
  * Falls back to downloading the PDF where sharing files isn't supported.
  */
-export const shareBillPdf = async (order) => {
-  const { doc, fileName } = await buildBillPdf(order);
+export const shareBillPdf = async (order, options) => {
+  const { doc, fileName } = await buildBillPdf(order, options);
   const title = `Bill ${order.invoiceNumber || ""}`.trim();
 
   if (isNative()) {

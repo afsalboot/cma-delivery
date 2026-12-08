@@ -23,8 +23,9 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency, formatDateTime } from "@/utils/format";
 import { getDueAmount, getItemName, getOrderStatus } from "@/utils/orderStatus";
-import { sendBillOnWhatsapp, shareBillPdf } from "@/utils/shareBill";
+import { sendBillOnWhatsapp } from "@/utils/shareBill";
 
+import BillPdfSheet from "../../components/deliveries/BillPdfSheet";
 import PaymentModal from "../../components/payments/PaymentModal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PageLoader from "../../components/ui/Loader";
@@ -49,7 +50,7 @@ export default function DeliveryDetailPage() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [settleDialogOpen, setSettleDialogOpen] = useState(false);
   const [settleLoading, setSettleLoading] = useState(false);
-  const [sharingPdf, setSharingPdf] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
 
   const delivery = deliveries.find((item) => item._id === id);
 
@@ -93,17 +94,6 @@ export default function DeliveryDetailPage() {
     }
   };
 
-  const handleSharePdf = async () => {
-    setSharingPdf(true);
-    try {
-      await shareBillPdf(delivery);
-    } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error, "Failed to share bill PDF"));
-    } finally {
-      setSharingPdf(false);
-    }
-  };
 
   const confirmSettleCustomerCredit = async () => {
     try {
@@ -187,7 +177,7 @@ export default function DeliveryDetailPage() {
           >
             {phone ? "Send bill on WhatsApp" : "No phone number for WhatsApp"}
           </Button>
-          <Button variant="secondary" block icon={FiFileText} onClick={handleSharePdf} loading={sharingPdf} loadingText="Making PDF">
+          <Button variant="secondary" block icon={FiFileText} onClick={() => setPdfOpen(true)}>
             Share bill as PDF
           </Button>
         </div>
@@ -264,6 +254,8 @@ export default function DeliveryDetailPage() {
           {changeGiven > 0 && <Row label="Change given" value={formatCurrency(changeGiven)} />}
         </div>
       </Card>
+
+      <BillPdfSheet key={pdfOpen ? "open" : "closed"} order={pdfOpen ? delivery : null} onClose={() => setPdfOpen(false)} />
 
       <PaymentModal
         key={`${delivery._id}-${paymentModalOpen}`}

@@ -12,9 +12,10 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, formatDateHeading, getDateKey } from "@/utils/format";
 import { getOrderStatus, isOrderOpen } from "@/utils/orderStatus";
 import { deleteCustomer } from "@/service/customerApi";
-import { sendBillOnWhatsapp, shareBillPdf } from "@/utils/shareBill";
+import { sendBillOnWhatsapp } from "@/utils/shareBill";
 
 import CustomerCard from "../components/deliveries/CustomerCard";
+import BillPdfSheet from "../components/deliveries/BillPdfSheet";
 import PaymentModal from "../components/payments/PaymentModal";
 import PayAllSheet from "../components/payments/PayAllSheet";
 import MassPaySheet from "../components/payments/MassPaySheet";
@@ -63,6 +64,7 @@ export default function DeliveriesPage() {
   const { submitPayment, settleCustomerCredit, payAll, giveBackAll, massPay, loading: paymentLoading } = usePayment();
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [pdfOrder, setPdfOrder] = useState(null);
   const [payAllTarget, setPayAllTarget] = useState(null); // { customer, orders }
   // Mass payment selection (order ids).
   const [selectMode, setSelectMode] = useState(false);
@@ -188,14 +190,6 @@ export default function DeliveriesPage() {
     }
   };
 
-  const handleSharePdf = async (order) => {
-    try {
-      await shareBillPdf(order);
-    } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error, "Failed to share bill PDF"));
-    }
-  };
 
   const handlePayAll = async (payload) => {
     try {
@@ -546,7 +540,7 @@ export default function DeliveriesPage() {
                     onPayAll={(customer, orders) => setPayAllTarget({ customer, orders })}
                     onGiveBackAll={handleGiveBackAll}
                     onWhatsapp={handleWhatsapp}
-                    onSharePdf={handleSharePdf}
+                    onSharePdf={setPdfOrder}
                     selecting={selecting}
                     selectedIds={selectedIds}
                     onToggleOrders={toggleOrders}
@@ -662,6 +656,8 @@ export default function DeliveriesPage() {
           </div>
         </div>
       </Sheet>
+
+      <BillPdfSheet key={pdfOrder?._id || "none"} order={pdfOrder} onClose={() => setPdfOrder(null)} />
 
       <PaymentModal
         key={selectedOrder?._id || "none"}
