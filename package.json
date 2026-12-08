@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.mjs\"",
     "cap:sync": "cap sync android",
     "android:open": "cap open android",
     "android:debug": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-build.ps1 debug",
