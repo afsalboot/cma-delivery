@@ -418,8 +418,20 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
         )}
 
         {/* Scan-to-pay QR for the GPay part */}
-        {method === "GPAY" && <UpiQr amount={receivedAmount} note={`Bill ${order.invoiceNumber || ""}`.trim()} />}
-        {method === "MIXED" && <UpiQr amount={gpayAmount} note={`Bill ${order.invoiceNumber || ""}`.trim()} />}
+        {method === "GPAY" && (
+          <UpiQr
+            amount={receivedAmount}
+            note={`Bill ${order.invoiceNumber || ""}`.trim()}
+            label={[order.invoiceNumber, order.customer?.name].filter(Boolean).join(" · ")}
+          />
+        )}
+        {method === "MIXED" && (
+          <UpiQr
+            amount={gpayAmount}
+            note={`Bill ${order.invoiceNumber || ""}`.trim()}
+            label={[order.invoiceNumber, order.customer?.name].filter(Boolean).join(" · ")}
+          />
+        )}
 
         {isPartialCashPayment && (
           <p className="text-sm text-warning">

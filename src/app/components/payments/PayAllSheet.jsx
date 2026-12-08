@@ -116,8 +116,8 @@ export default function PayAllSheet({ open, customer, orders = [], loading, onCl
           </Field>
         )}
 
-        {method === "GPAY" && <UpiQr amount={amount} note={`${sorted.length} bills`} />}
-        {method === "MIXED" && <UpiQr amount={gpay} note={`${sorted.length} bills`} />}
+        {method === "GPAY" && <UpiQr amount={amount} note={`${sorted.length} bills`} label={`${customer?.name || "Customer"} · ${sorted.length} orders`} />}
+        {method === "MIXED" && <UpiQr amount={gpay} note={`${sorted.length} bills`} label={`${customer?.name || "Customer"} · ${sorted.length} orders`} />}
 
         {short > 0 && received > 0 && (
           <p className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-warning">

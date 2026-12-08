@@ -731,3 +731,17 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     opacity: 0;
   }
 }
+
+/* QR zoom (full-screen scan view) ---------------------------------------- */
+@keyframes qr-zoom-fade {
+  from { opacity: 0; }
+}
+@keyframes qr-zoom-pop {
+  from { opacity: 0; transform: scale(0.88); }
+}
+.qr-zoom-backdrop { animation: qr-zoom-fade 0.18s ease-out; }
+.qr-zoom-card { animation: qr-zoom-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@media (prefers-reduced-motion: reduce) {
+  .qr-zoom-backdrop,
+  .qr-zoom-card { animation: none; }
+}

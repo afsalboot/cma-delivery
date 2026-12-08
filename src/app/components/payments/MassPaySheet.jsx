@@ -90,7 +90,7 @@ export default function MassPaySheet({ open, orders = [], loading, onClose, onSu
           ]}
         />
 
-        {method === "GPAY" && <UpiQr amount={total} note={`${orders.length} bills`} />}
+        {method === "GPAY" && <UpiQr amount={total} note={`${orders.length} bills`} label={`${orders.length} orders · ${people.length} customers`} />}
 
         <p className="text-sm text-subtle">
           Every selected order is marked fully paid by {method === "CASH" ? "cash" : "GPay"}.
