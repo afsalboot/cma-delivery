@@ -5,6 +5,7 @@ export const paymentMethodLabels = {
   SHOP_CREDIT: "Credit",
   CUSTOMER_CREDIT: "Customer Credit",
   MIXED: "Mixed",
+  OTHER: "Other",
 };
 
 export const paymentStatusLabels = {

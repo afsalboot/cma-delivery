@@ -20,7 +20,7 @@ export const chartPalettes = {
     tooltipBorder: "#e2e5ea",
     text: "#111827",
     muted: "#6b7280",
-    methods: { CASH: "#059669", GPAY: "#2563eb", MIXED: "#7c3aed", SHOP_CREDIT: "#dc2626", CREDIT: "#dc2626", CUSTOMER_CREDIT: "#8b5cf6", PENDING: "#9ca3af" },
+    methods: { CASH: "#059669", GPAY: "#2563eb", MIXED: "#7c3aed", SHOP_CREDIT: "#dc2626", CREDIT: "#dc2626", CUSTOMER_CREDIT: "#8b5cf6", OTHER: "#64748b", PENDING: "#9ca3af" },
   },
   dark: {
     surface: "#15181d",
@@ -35,7 +35,7 @@ export const chartPalettes = {
     tooltipBorder: "#39404b",
     text: "#f3f4f6",
     muted: "#8b95a3",
-    methods: { CASH: "#34d399", GPAY: "#60a5fa", MIXED: "#a78bfa", SHOP_CREDIT: "#f87171", CREDIT: "#f87171", CUSTOMER_CREDIT: "#c4b5fd", PENDING: "#6b7280" },
+    methods: { CASH: "#34d399", GPAY: "#60a5fa", MIXED: "#a78bfa", SHOP_CREDIT: "#f87171", CREDIT: "#f87171", CUSTOMER_CREDIT: "#c4b5fd", OTHER: "#94a3b8", PENDING: "#6b7280" },
   },
 };
 

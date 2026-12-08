@@ -1,6 +1,7 @@
 import { deliveries, transactions } from "../db";
 import { orderDue } from "@/lib/dues";
 import { addMonthsToKey, buildInsights } from "@/lib/insights";
+import { rangeChart, validateRange } from "@/lib/periods";
 import { addDaysToKey, istDateKey, istDayStart, istMonthKey, istStartOfMonth, istStartOfToday } from "@/lib/ist";
 import { loadDueOrders } from "./duesService";
 
@@ -68,21 +69,24 @@ const getDeliveryBoyPayoutSummary = (allDeliveries) => {
 };
 
 // `preloaded` lets the dashboard bundle reuse one query for every report.
-const generateReport = async (startDate, preloaded = null, preloadedPayments = null) => {
+// endDate (exclusive) is optional: open-ended "since startDate" otherwise.
+const generateReport = async (startDate, preloaded = null, preloadedPayments = null, endDate = null) => {
   const [allDeliveries, payments] = await Promise.all([
     preloaded || deliveries.find({ columns: REPORT_COLUMNS }),
     preloadedPayments || loadPaymentsByDelivery(),
   ]);
-  const periodDeliveries = allDeliveries.filter(
-    (delivery) => new Date(delivery.createdAt) >= startDate,
-  );
+  const periodDeliveries = allDeliveries.filter((delivery) => {
+    const created = new Date(delivery.createdAt);
+    return created >= startDate && (!endDate || created < endDate);
+  });
 
   const breakdown = new Map();
   let totalCollected = 0;
   let totalCredit = 0;
 
   for (const delivery of periodDeliveries) {
-    const method = delivery.paymentMethod ?? "PENDING";
+    // Paid orders saved without a method (old data) aren't "not paid".
+    const method = delivery.paymentMethod ?? (delivery.paymentStatus === "PAID" ? "OTHER" : "PENDING");
     const collected = collectedFor(delivery, payments);
     const due = orderDue(delivery);
 
@@ -241,4 +245,34 @@ export const getInsightsService = async ({ now = new Date() } = {}) => {
   ]);
 
   return buildInsights({ orders, openOrders, payments, now });
+};
+
+/**
+ * Report for any IST date range (inclusive keys): totals, how customers
+ * paid, and the trend chart (see rangeChart for its shape). Payout figures
+ * are all-time, as on the dashboard.
+ */
+export const getPeriodReportService = async ({ from, to, now = new Date() } = {}) => {
+  const range = validateRange({ from, to }, now);
+  const start = istDayStart(range.from);
+  const end = istDayStart(addDaysToKey(range.to, 1));
+  // Short ranges chart the 12 days ending on `to`, so read from there.
+  const readFrom = range.days < 7 ? istDayStart(addDaysToKey(range.to, -11)) : start;
+
+  const [allDeliveries, payments] = await Promise.all([
+    deliveries.find({ columns: REPORT_COLUMNS, ascending: true }),
+    loadPaymentsByDelivery(),
+  ]);
+
+  const report = await generateReport(start, allDeliveries, payments, end);
+  const chartOrders = allDeliveries.filter((delivery) => {
+    const created = new Date(delivery.createdAt);
+    return created >= readFrom && created < end;
+  });
+
+  return {
+    range,
+    report,
+    chart: rangeChart({ orders: chartOrders, collectedOf: (delivery) => collectedFor(delivery, payments), from: range.from, to: range.to, now }),
+  };
 };

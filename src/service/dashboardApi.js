@@ -72,3 +72,10 @@ export const getReportInsights = async () => {
 
   return res.data.data;
 };
+
+// Reports for an IST date range (inclusive "YYYY-MM-DD" keys).
+export const getPeriodReport = async ({ from, to }) => {
+  const res = await api.get("/reports/period", { params: { from, to } });
+
+  return res.data.data;
+};

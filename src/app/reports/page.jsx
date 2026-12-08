@@ -18,6 +18,7 @@ import {
   FiArrowRight,
   FiBarChart2,
   FiBookOpen,
+  FiCalendar,
   FiCreditCard,
   FiRefreshCw,
   FiTruck,
@@ -26,14 +27,16 @@ import {
 import { useDashboard } from "@/context/DashboardContext";
 import { useTheme } from "@/context/ThemeContext";
 import { getAccounts } from "@/service/accountApi";
-import { takeDeliveryBoyPayout } from "@/service/dashboardApi";
+import { getPeriodReport, takeDeliveryBoyPayout } from "@/service/dashboardApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency, plural } from "@/utils/format";
 import TransactionRow from "../components/accounts/TransactionRow";
 import { ChartTooltip, chartPalettes, compactCurrency } from "../components/reports/chartTheme";
 import Insights from "../components/reports/Insights";
-import { invalidateQueries } from "@/utils/queryCache";
+import { invalidateQueries, useQuery } from "@/utils/queryCache";
+import { PRESETS, presetRange, rangeLabel, validateRange } from "@/lib/periods";
+import { istDateKey as todayKey } from "@/lib/ist";
 import PayoutSheet from "../components/reports/PayoutSheet";
 import PageLoader from "../components/ui/Loader";
 import {
@@ -44,19 +47,25 @@ import {
   IconButton,
   Page,
   PageHeader,
-  Segmented,
+  ChipGroup,
+  Field,
+  Input,
 } from "../components/ui/kit";
 import { AnimatedNumber, GrowBar, riseDelay } from "../components/ui/motion";
 
-const formatChartLabel = (value, period) => {
-  if (!value) return "";
+// Chosen period, kept while the app is open (coming back to Reports keeps it).
+let rememberedPeriod = { preset: "today", custom: null };
 
-  const date = new Date(period === "daily" ? `${value}T00:00:00` : `${value}-01T00:00:00`);
+const PERIOD_TEXT = { today: "today", yesterday: "yesterday" };
 
-  return period === "daily"
-    ? date.toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-    : date.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
-};
+const periodSkeleton = (
+  <div className="space-y-4" aria-busy="true">
+    <span className="sr-only">Loading report</span>
+    <span className="skeleton block h-44 rounded-2xl" />
+    <span className="skeleton block h-48 rounded-2xl" />
+    <span className="skeleton block h-72 rounded-2xl" />
+  </div>
+);
 
 const getCollectionRate = (report) => {
   const revenue = Number(report?.totalRevenue || 0);
@@ -66,10 +75,47 @@ const getCollectionRate = (report) => {
 };
 
 export default function ReportsPage() {
-  const { dailyReport, monthlyReport, dailyChart, monthlyChart, loading, loadDashboard } = useDashboard();
+  // Bundle: payout figures (all-time) and the page's first load.
+  const { dailyReport, loading, loadDashboard } = useDashboard();
   const { resolved } = useTheme();
   const palette = chartPalettes[resolved] || chartPalettes.light;
-  const [period, setPeriod] = useState("daily");
+  const [preset, setPresetState] = useState(rememberedPeriod.preset);
+  const [custom, setCustomState] = useState(() => rememberedPeriod.custom || presetRange("month"));
+  const setPreset = (value) => {
+    rememberedPeriod = { ...rememberedPeriod, preset: value };
+    setPresetState(value);
+  };
+  const setCustom = (updater) =>
+    setCustomState((current) => {
+      const next = typeof updater === "function" ? updater(current) : updater;
+      rememberedPeriod = { ...rememberedPeriod, custom: next };
+      return next;
+    });
+
+  const today = todayKey();
+  const { range, rangeError } = useMemo(() => {
+    // Noon IST of `today`, so ranges move on after midnight.
+    const now = new Date(`${today}T12:00:00+05:30`);
+    if (preset !== "custom") {
+      return { range: presetRange(preset, now), rangeError: "" };
+    }
+    try {
+      const checked = validateRange(custom, now);
+      return { range: { from: checked.from, to: checked.to }, rangeError: "" };
+    } catch (error) {
+      return { range: null, rangeError: error.message };
+    }
+  }, [preset, custom, today]);
+
+  const includesToday = range?.to === today;
+  const { data: periodData, error: periodError } = useQuery(
+    range ? `dashboard:period:${range.from}:${range.to}` : null,
+    () => getPeriodReport(range),
+    { staleTime: 15000, refetchInterval: includesToday ? 30000 : 0 },
+  );
+  const presetLabel = PRESETS.find((option) => option.value === preset)?.label;
+  const periodLabel = preset === "custom" && range ? rangeLabel(range) : presetLabel;
+  const periodText = PERIOD_TEXT[preset] || "in this period";
   const [accountTransactions, setAccountTransactions] = useState([]);
   const [takingPayout, setTakingPayout] = useState(false);
   const [payoutConfirmOpen, setPayoutConfirmOpen] = useState(false);
@@ -84,21 +130,22 @@ export default function ReportsPage() {
     }
   }, []);
 
-  const activeReport = period === "daily" ? dailyReport : monthlyReport;
-  const activeChart = period === "daily" ? dailyChart : monthlyChart;
+  const activeReport = periodData?.report;
+  const activeChart = periodData?.chart;
+  const chartKey = range ? `${range.from}-${range.to}` : "none";
   const totalRevenue = Number(activeReport?.totalRevenue || 0);
-  const payout = activeReport?.deliveryBoyPayout || {};
+  const payout = dailyReport?.deliveryBoyPayout || {};
   const collectionRate = getCollectionRate(activeReport);
 
   const chartData = useMemo(
     () =>
-      (activeChart || []).slice(-12).map((item) => ({
-        label: formatChartLabel(item[period === "daily" ? "date" : "month"], period),
+      (activeChart?.points || []).map((item) => ({
+        label: item.label,
         revenue: Number(item.revenue || 0),
         collected: Number(item.collected || 0),
         credit: Number(item.credit || 0),
       })),
-    [activeChart, period],
+    [activeChart],
   );
 
   const breakdown = useMemo(
@@ -135,7 +182,7 @@ export default function ReportsPage() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([loadDashboard(), loadAccountPreview(), invalidateQueries("dashboard:insights")]);
+    await Promise.all([loadDashboard(), loadAccountPreview(), invalidateQueries("dashboard:")]);
     setRefreshing(false);
   };
 
@@ -143,7 +190,7 @@ export default function ReportsPage() {
   const handleTakePayout = async (amount) => {
     try {
       setTakingPayout(true);
-      const response = await takeDeliveryBoyPayout({ period, amount });
+      const response = await takeDeliveryBoyPayout({ period: preset, amount });
       const { paidAmount = 0, remainingOrders = 0 } = response.data || {};
 
       toast.success(
@@ -167,7 +214,6 @@ export default function ReportsPage() {
     return <PageLoader variant="reports" label="Loading reports" />;
   }
 
-  const periodLabel = period === "daily" ? "Today" : "This month";
 
   return (
     <Page>
@@ -184,15 +230,47 @@ export default function ReportsPage() {
         }
       />
 
-      <Segmented
-        value={period}
-        onChange={setPeriod}
-        options={[
-          { value: "daily", label: "Today" },
-          { value: "monthly", label: "This month" },
-        ]}
-      />
+      {/* Period: presets in one scrollable row, Custom shows two dates. */}
+      <div className="space-y-3">
+        <ChipGroup value={preset} onChange={setPreset} options={PRESETS} />
+        {preset === "custom" && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="From">
+              <Input
+                type="date"
+                value={custom.from}
+                max={custom.to || today}
+                onChange={(event) => setCustom((value) => ({ ...value, from: event.target.value }))}
+              />
+            </Field>
+            <Field label="To">
+              <Input
+                type="date"
+                value={custom.to}
+                min={custom.from}
+                max={today}
+                onChange={(event) => setCustom((value) => ({ ...value, to: event.target.value }))}
+              />
+            </Field>
+          </div>
+        )}
+        {range && preset !== "custom" && (
+          <p className="text-sm text-muted">{rangeLabel(range)}</p>
+        )}
+      </div>
 
+      {rangeError ? (
+        <Card>
+          <EmptyState icon={FiCalendar} title="Check the dates" text={rangeError} />
+        </Card>
+      ) : !periodData && periodError ? (
+        <Card>
+          <EmptyState title="Couldn't load this report" text={getErrorMessage(periodError, "Try again in a moment.")} />
+        </Card>
+      ) : !periodData ? (
+        periodSkeleton
+      ) : (
+      <>
       {/* Period summary */}
       <Card className="animate-rise p-4">
         <div className="flex items-start justify-between gap-3">
@@ -224,7 +302,7 @@ export default function ReportsPage() {
       <Card>
         <CardHeader title="How customers paid" subtitle={periodLabel} icon={FiCreditCard} />
         {breakdown.length === 0 ? (
-          <EmptyState title="No orders yet" text={`Nothing billed ${period === "daily" ? "today" : "this month"} so far.`} />
+          <EmptyState title="No orders yet" text={`Nothing billed ${periodText}.`} />
         ) : (
           <div className="p-4">
             <div className="flex h-3 overflow-hidden rounded-full bg-surface-3">
@@ -241,7 +319,7 @@ export default function ReportsPage() {
             <ul className="mt-3 divide-y divide-line">
               {breakdown.map((item, index) => (
                 <li
-                  key={`${period}-${item.method}`}
+                  key={`${chartKey}-${item.method}`}
                   className="animate-rise flex items-center gap-3 py-2.5"
                   style={riseDelay(index)}
                 >
@@ -274,8 +352,8 @@ export default function ReportsPage() {
       {/* Trend */}
       <Card>
         <CardHeader
-          title={period === "daily" ? "Last 12 days" : "Last 12 months"}
-          subtitle={period === "daily" ? "Billed vs collected · today included" : "Billed vs collected"}
+          title={activeChart?.title || "Trend"}
+          subtitle="Billed vs collected"
           icon={FiBarChart2}
         />
         {chartData.length === 0 ? (
@@ -283,7 +361,7 @@ export default function ReportsPage() {
         ) : (
           <div className="h-64 px-1 pb-3 pt-4">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart key={period} data={chartData} margin={{ top: 4, right: 12, bottom: 0, left: -12 }}>
+              <ComposedChart key={chartKey} data={chartData} margin={{ top: 4, right: 12, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke={palette.grid} vertical={false} />
                 <XAxis
                   dataKey="label"
@@ -341,6 +419,9 @@ export default function ReportsPage() {
           </div>
         )}
       </Card>
+
+      </>
+      )}
 
       {/* Delivery boy payout */}
       <Card>

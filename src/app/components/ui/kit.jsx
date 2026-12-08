@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId } from "react";
+import { createContext, useContext, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -626,8 +626,23 @@ export function ActionSheet({ open, onClose, title, subtitle, items = [] }) {
 
 // Horizontal, scrollable filter chips.
 export function ChipGroup({ options, value, onChange, className }) {
+  const rowRef = useRef(null);
+
+  // Keep the selected chip in view (e.g. "This year" at the end of the row).
+  useEffect(() => {
+    const row = rowRef.current;
+    const chip = row?.querySelector('[aria-pressed="true"]');
+
+    if (row && chip) {
+      const left = chip.offsetLeft - row.offsetLeft;
+      if (left < row.scrollLeft || left + chip.offsetWidth > row.scrollLeft + row.clientWidth) {
+        row.scrollTo({ left: Math.max(0, left - 16), behavior: "smooth" });
+      }
+    }
+  }, [value]);
+
   return (
-    <div className={cn("-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]", className)}>
+    <div ref={rowRef} className={cn("-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]", className)}>
       {options.map((option) => {
         const active = option.value === value;
 
