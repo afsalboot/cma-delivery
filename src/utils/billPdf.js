@@ -442,11 +442,11 @@ export const buildBillPdf = async (delivery, { billName } = {}) => {
   doc.setFillColor(...RED);
   doc.rect(0, end + 0.5, WIDTH, 1.5, "F");
 
-  // What the customer sees in WhatsApp, e.g.
-  // "CMA Chicken Stall - Bill INV-0375 - 8 Dec 2026.pdf"
+  // Customer name, bill number, date, e.g. "Afsal demo - INV-0375 - 8 Dec 2026.pdf"
+  // (no name when "Skip name" was chosen).
   const fileName = `${[
-    SHOP.name,
-    `Bill ${delivery.invoiceNumber || String(delivery._id).slice(-6)}`,
+    name.slice(0, 40),
+    delivery.invoiceNumber || String(delivery._id).slice(-6),
     dateText(delivery.deliveryDate || delivery.createdAt),
   ]
     .filter(Boolean)
