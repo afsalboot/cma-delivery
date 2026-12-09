@@ -1,18 +1,33 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 // Back / forward lands where you were on that page (open an order, go back:
 // same spot in the list). New visits still start at the top (Next does that).
-// The list may need a few frames to reach its old height, so restoring retries
-// for a short while, and stops as soon as the user scrolls themselves.
+//
+// The spot is saved when a page is left, from a layout-effect cleanup: React
+// runs it in the same commit, before the old page is removed and before Next
+// scrolls the new page to the top. (Saving from scroll events was too late:
+// Next's scroll-to-top could land first and overwrite the list's position.)
 
 const RESTORE_FOR_MS = 1200;
+const positions = new Map();
+
+/** Remounted (via key) on every page change; its cleanup records the old page's spot. */
+export function ScrollSaver({ path }) {
+  useLayoutEffect(
+    () => () => {
+      positions.set(path, window.scrollY);
+    },
+    [path],
+  );
+
+  return null;
+}
 
 export default function ScrollMemory() {
   const pathname = usePathname();
-  const positions = useRef(new Map());
   // Set on back/forward: where to scroll once that page has rendered.
   const pending = useRef(null);
 
@@ -22,27 +37,13 @@ export default function ScrollMemory() {
       window.history.scrollRestoration = "manual";
     }
 
-    // Saved under the URL at the time of the scroll. Next updates the URL
-    // before it scrolls a new page to the top, so that 0 never overwrites the
-    // list's position.
-    const onScroll = () => {
-      if (pending.current === null) {
-        positions.current.set(window.location.pathname, window.scrollY);
-      }
-    };
-    // The URL is already the page we're going back to; read its spot now,
-    // before the old page unmounting moves the scroll.
+    // The URL is already the page we're going back to.
     const onPopState = () => {
-      pending.current = positions.current.get(window.location.pathname) || 0;
+      pending.current = positions.get(window.location.pathname) ?? 0;
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("popstate", onPopState);
-
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("popstate", onPopState);
-    };
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   useEffect(() => {
@@ -51,19 +52,14 @@ export default function ScrollMemory() {
     }
 
     const target = pending.current;
+    pending.current = null;
     const startedAt = performance.now();
     let frame = 0;
     let done = false;
 
     const finish = () => {
-      if (done) {
-        return;
-      }
-
       done = true;
       cancelAnimationFrame(frame);
-      pending.current = null;
-      positions.current.set(window.location.pathname, window.scrollY);
     };
     const restore = () => {
       if (done) {

@@ -64,6 +64,10 @@ export const scheduleDuesReminder = async ({ enabled, time, count = 0, total = 0
         smallIcon: "ic_stat_notify",
         iconColor: "#E3262D",
         schedule: { on: { hour, minute }, allowWhileIdle: true },
+        // A few minutes late is fine for this reminder. Exact alarms need the
+        // "Alarms & reminders" permission, and asking for it opened that
+        // settings screen on every reschedule (whenever dues changed).
+        isExactNotification: false,
         extra: { route: REMINDER_ROUTE },
       },
     ],
