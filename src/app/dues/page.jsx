@@ -14,7 +14,7 @@ import { remindedToday, sendDueReminder, useReminded } from "@/utils/dueReminder
 import { getErrorMessage } from "@/utils/errorMessage";
 
 import PageLoader from "../components/ui/Loader";
-import { Button, Card, EmptyState, Input, Page, PageHeader, Sheet, cn } from "../components/ui/kit";
+import { Badge, Button, Card, EmptyState, Input, Page, PageHeader, Segmented, Sheet, cn } from "../components/ui/kit";
 
 const remind = (row) => {
   try {
@@ -23,6 +23,82 @@ const remind = (row) => {
     toast.error(getErrorMessage(error, "Could not open WhatsApp"));
   }
 };
+
+// Unpaid for this many days: orange, then red.
+const LATE_DAYS = 7;
+const OLD_DAYS = 30;
+
+const DAY = 24 * 60 * 60 * 1000;
+
+const daysSince = (when) => {
+  if (!when) return 0;
+  const start = new Date(when);
+  start.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((today - start) / DAY));
+};
+
+const ageLevel = (days) => (days > OLD_DAYS ? "old" : days > LATE_DAYS ? "late" : "fresh");
+
+const ageText = (days) => (days === 0 ? "today" : days === 1 ? "1 day" : `${days} days`);
+
+function DueRow({ row, reminded, showPlace = false }) {
+  const days = daysSince(row.oldest);
+  const level = ageLevel(days);
+  const done = remindedToday(reminded, row.id);
+
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-2 border-l-4 py-1 pl-3 pr-2",
+        level === "old" ? "border-l-danger" : level === "late" ? "border-l-warning" : "border-l-transparent",
+      )}
+    >
+      <Link href={`/deliveries/customer/${row.id}`} className="min-w-0 flex-1 py-2">
+        <span className="block truncate font-semibold text-ink">{row.name}</span>
+        <span className="block truncate text-sm text-muted">
+          {showPlace && row.place ? `${row.place} · ` : ""}
+          {plural(row.orders, "order")} · since {formatDate(row.oldest)}
+        </span>
+        <span
+          className={cn(
+            "mt-0.5 block text-xs font-semibold",
+            level === "old" ? "text-danger" : level === "late" ? "text-warning" : "text-subtle",
+          )}
+        >
+          {days === 0 ? "Unpaid since today" : `Unpaid ${ageText(days)}`}
+        </span>
+      </Link>
+      <span className="tabular shrink-0 font-bold text-ink">{formatCurrency(row.due)}</span>
+      {row.phone && (
+        <button
+          type="button"
+          onClick={() => remind(row)}
+          aria-label={`Send ${row.name} a WhatsApp reminder`}
+          className={cn(
+            "relative grid size-10 shrink-0 place-items-center rounded-xl transition active:scale-95",
+            done ? "bg-success-soft text-success" : "text-[#25D366] hover:bg-success-soft",
+          )}
+        >
+          <SiWhatsapp size={18} />
+          {done && <FiCheck size={11} strokeWidth={3} className="absolute bottom-1 right-1 rounded-full bg-success text-white" />}
+        </button>
+      )}
+      {row.phone ? (
+        <a
+          href={`tel:${row.phone}`}
+          aria-label={`Call ${row.name}`}
+          className="grid size-10 shrink-0 place-items-center rounded-xl text-success transition hover:bg-success-soft active:scale-95"
+        >
+          <FiPhone size={18} />
+        </a>
+      ) : (
+        <span className="size-10 shrink-0" />
+      )}
+    </li>
+  );
+}
 
 // Steps through everyone with a phone number: send, and the next one is ready
 // when you come back from WhatsApp.
@@ -99,6 +175,7 @@ export default function DuesByAreaPage() {
   const [search, setSearch] = useState("");
   const [closed, setClosed] = useState(() => new Set());
   const [remindAll, setRemindAll] = useState(false);
+  const [view, setView] = useState("area");
   const reminded = useReminded();
 
   const dues = useMemo(() => data?.rows || [], [data]);
@@ -111,6 +188,30 @@ export default function DuesByAreaPage() {
 
     return groupDuesByArea(matching);
   }, [dues, search]);
+
+  const oldestFirst = useMemo(
+    () =>
+      areas
+        .flatMap((area) => area.people)
+        .sort((a, b) => new Date(a.oldest || 0) - new Date(b.oldest || 0)),
+    [areas],
+  );
+
+  // Counted over everyone who owes, not just the search result.
+  const oldCount = useMemo(() => {
+    const count = { old: 0, oldTotal: 0, late: 0, lateTotal: 0 };
+    for (const row of dues) {
+      const level = ageLevel(daysSince(row.oldest));
+      if (level === "old") {
+        count.old += 1;
+        count.oldTotal += row.due;
+      } else if (level === "late") {
+        count.late += 1;
+        count.lateTotal += row.due;
+      }
+    }
+    return count;
+  }, [dues]);
 
   const total = data?.total || 0;
   // Everyone with a phone, in the order shown (area by area).
@@ -160,7 +261,43 @@ export default function DuesByAreaPage() {
         </span>
       )}
 
-      {areas.length === 0 ? (
+      {dues.length > 0 && (
+        <Segmented
+          label="How to show dues"
+          size="sm"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "area", label: "By area" },
+            { value: "oldest", label: "Oldest first" },
+          ]}
+        />
+      )}
+
+      {dues.length > 0 && (oldCount.late > 0 || oldCount.old > 0) && (
+        <p className="flex flex-wrap gap-2 text-sm">
+          {oldCount.old > 0 && (
+            <Badge tone="danger">
+              {plural(oldCount.old, "customer")} over {OLD_DAYS} days · {formatCurrency(oldCount.oldTotal)}
+            </Badge>
+          )}
+          {oldCount.late > 0 && (
+            <Badge tone="warning">
+              {plural(oldCount.late, "customer")} over {LATE_DAYS} days · {formatCurrency(oldCount.lateTotal)}
+            </Badge>
+          )}
+        </p>
+      )}
+
+      {view === "oldest" && areas.length > 0 ? (
+        <Card className="animate-rise overflow-hidden">
+          <ul className="divide-y divide-line">
+            {oldestFirst.map((row) => (
+              <DueRow key={row.id} row={row} reminded={reminded} showPlace />
+            ))}
+          </ul>
+        </Card>
+      ) : areas.length === 0 ? (
         <Card>
           <EmptyState
             icon={FiMapPin}
@@ -196,42 +333,7 @@ export default function DuesByAreaPage() {
               {open && (
                 <ul className="divide-y divide-line border-t border-line">
                   {area.people.map((row) => (
-                    <li key={row.id} className="flex items-center gap-2 py-1 pl-4 pr-2">
-                      <Link href={`/deliveries/customer/${row.id}`} className="min-w-0 flex-1 py-2">
-                        <span className="block truncate font-semibold text-ink">{row.name}</span>
-                        <span className="block truncate text-sm text-muted">
-                          {row.orders} order{row.orders === 1 ? "" : "s"} · since {formatDate(row.oldest)}
-                        </span>
-                      </Link>
-                      <span className="tabular shrink-0 font-bold text-ink">{formatCurrency(row.due)}</span>
-                      {row.phone && (
-                        <button
-                          type="button"
-                          onClick={() => remind(row)}
-                          aria-label={`Send ${row.name} a WhatsApp reminder`}
-                          className={cn(
-                            "relative grid size-10 shrink-0 place-items-center rounded-xl transition active:scale-95",
-                            remindedToday(reminded, row.id) ? "bg-success-soft text-success" : "text-[#25D366] hover:bg-success-soft",
-                          )}
-                        >
-                          <SiWhatsapp size={18} />
-                          {remindedToday(reminded, row.id) && (
-                            <FiCheck size={11} strokeWidth={3} className="absolute bottom-1 right-1 rounded-full bg-success text-white" />
-                          )}
-                        </button>
-                      )}
-                      {row.phone ? (
-                        <a
-                          href={`tel:${row.phone}`}
-                          aria-label={`Call ${row.name}`}
-                          className="grid size-10 shrink-0 place-items-center rounded-xl text-success transition hover:bg-success-soft active:scale-95"
-                        >
-                          <FiPhone size={18} />
-                        </a>
-                      ) : (
-                        <span className="size-10 shrink-0" />
-                      )}
-                    </li>
+                    <DueRow key={row.id} row={row} reminded={reminded} />
                   ))}
                 </ul>
               )}

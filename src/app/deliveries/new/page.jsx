@@ -39,6 +39,8 @@ import {
 } from "../../components/ui/kit";
 import TodayRateButton from "../../components/deliveries/TodayRateButton";
 import PlacePicker, { usePlaces } from "../../components/places/PlacePicker";
+import PhoneInput from "../../components/ui/PhoneInput";
+import { phoneKey } from "@/utils/contactPicker";
 
 
 const numericProps = (integer = false) => ({
@@ -140,6 +142,22 @@ export default function NewDelivery() {
       setSuggestions(searchSavedCustomers(value));
     }
     setShowSuggestions(true);
+  };
+
+  // A number picked from the phone's contacts: if a saved customer has it,
+  // choose that customer; otherwise fill the phone (and the name if empty).
+  const pickedContact = ({ name, phone }) => {
+    const key = phoneKey(phone);
+    const existing =
+      key.length === 10 && (getQueryData("customers") || []).find((customer) => phoneKey(customer.phone) === key);
+
+    if (existing) {
+      selectCustomer(existing);
+      toast.success(`${existing.name} is already saved`);
+      return;
+    }
+
+    setForm((current) => ({ ...current, phone, customerName: current.customerName.trim() ? current.customerName : name }));
   };
 
   // Fill name, phone and place from the customer (an old spelling of a place,
@@ -346,12 +364,11 @@ export default function NewDelivery() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Phone" optional>
-                <Input
+                <PhoneInput
                   name="phone"
-                  type="tel"
-                  inputMode="tel"
                   value={form.phone}
                   onChange={handleChange}
+                  onPick={pickedContact}
                   placeholder="For WhatsApp bills"
                 />
               </Field>

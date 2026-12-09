@@ -10,6 +10,7 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, plural } from "@/utils/format";
 import PageLoader from "../components/ui/Loader";
 import PlacePicker from "../components/places/PlacePicker";
+import PhoneInput from "../components/ui/PhoneInput";
 import { setQueryData, useQuery } from "@/utils/queryCache";
 import {
   Avatar,
@@ -295,11 +296,10 @@ export default function CustomersPage() {
             />
           </Field>
           <Field label="Phone" optional>
-            <Input
-              type="tel"
-              inputMode="tel"
+            <PhoneInput
               value={form.phone}
               onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
+              onPick={({ phone }) => setForm((current) => ({ ...current, phone }))}
               placeholder="Mobile number"
             />
           </Field>
