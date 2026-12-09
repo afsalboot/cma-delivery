@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { useRemembered } from "@/utils/pageMemory";
 import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
+import { FiMapPin, FiPackage, FiPhone, FiPlus, FiRepeat } from "react-icons/fi";
+import { SiWhatsapp } from "react-icons/si";
 
 import { getDeliveries } from "@/service/deliveryApi";
 import { useQuery } from "@/utils/queryCache";
@@ -13,6 +14,7 @@ import { usePayment } from "@/context/PaymentContext";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency } from "@/utils/format";
 import { getDueAmount, isOrderOpen } from "@/utils/orderStatus";
+import { remindedToday, sendDueReminder, useReminded } from "@/utils/dueReminder";
 
 import OrderCard from "../../../components/dashboard/OrderCard";
 import PaymentModal from "../../../components/payments/PaymentModal";
@@ -43,6 +45,7 @@ export default function CustomerDeliveriesPage() {
   const [view, setView] = useRemembered(`customer:${customerId}:view`, "all");
   const [visible, setVisible] = useRemembered(`customer:${customerId}:visible`, ORDERS_PER_PAGE);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const reminded = useReminded();
 
   const customerOrders = useMemo(
     () =>
@@ -72,6 +75,23 @@ export default function CustomerDeliveriesPage() {
   const shownOrders = view === "due" ? customerOrders.filter(isOrderOpen) : customerOrders;
   const customer = customerOrders[0]?.customer;
   const phone = String(customer?.phone || "").replace(/\D/g, "");
+
+  const oldestOpen = customerOrders.filter(isOrderOpen).at(-1);
+
+  const remind = () => {
+    try {
+      sendDueReminder({
+        id: customerId,
+        name: customer?.name,
+        phone: customer?.phone,
+        due: summary.due,
+        orders: summary.open,
+        oldest: oldestOpen?.deliveryDate || oldestOpen?.createdAt,
+      });
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not open WhatsApp"));
+    }
+  };
 
   const handlePayment = async (payment) => {
     try {
@@ -132,6 +152,21 @@ export default function CustomerDeliveriesPage() {
                   {formatCurrency(summary.due)}
                 </p>
               </div>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Button href={`/deliveries/new?customer=${customerId}&repeat=1`} variant="secondary" icon={FiRepeat} size="sm">
+                Same again
+              </Button>
+              {summary.due > 0 && phone ? (
+                <Button variant="soft" icon={SiWhatsapp} size="sm" onClick={remind}>
+                  {remindedToday(reminded, customerId) ? "Remind again" : "Remind on WhatsApp"}
+                </Button>
+              ) : (
+                <Button href={`/deliveries/new?customer=${customerId}`} variant="secondary" icon={FiPlus} size="sm">
+                  New order
+                </Button>
+              )}
             </div>
           </Card>
 

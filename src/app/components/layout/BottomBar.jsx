@@ -16,7 +16,7 @@ import { cn } from "../ui/kit";
 
 const menus = [
   // `also`: pages without their own tab light up their parent tab.
-  { label: "Home", href: "/", icon: FiHome, also: ["/dues", "/summary", "/customers"] },
+  { label: "Home", href: "/", icon: FiHome, also: ["/dues", "/summary", "/customers", "/places"] },
   { label: "Orders", href: "/deliveries", icon: FiPackage },
   { label: "New order", href: "/deliveries/new", icon: FiPlus, featured: true },
   { label: "Hotels", href: "/hotels", icon: FiCoffee },

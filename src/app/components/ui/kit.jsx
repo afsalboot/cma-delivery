@@ -530,13 +530,20 @@ export function Sheet({
   dismissable = true,
   centered = false,
 }) {
+  const dialogRef = useRef(null);
+
   useEffect(() => {
     if (!open) {
       return undefined;
     }
 
+    // Only the sheet on top closes (a place list opened from an edit sheet
+    // must not close the edit sheet too on Esc / the back button).
     const onKey = (event) => {
-      if (event.key === "Escape" && dismissable) {
+      const modals = document.querySelectorAll('[aria-modal="true"]');
+      const onTop = modals[modals.length - 1] === dialogRef.current;
+
+      if (event.key === "Escape" && dismissable && onTop) {
         onClose?.();
       }
     };
@@ -571,6 +578,7 @@ export function Sheet({
         className="animate-fade absolute inset-0 bg-overlay backdrop-blur-[2px]"
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         className={cn(

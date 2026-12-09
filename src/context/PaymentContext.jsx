@@ -9,7 +9,13 @@ import {
   receivePayment,
   settleCustomerCredit,
 } from "@/service/paymentApi";
-import { loadDeliveries, markOrderTotalsStale, patchDeliveries } from "@/context/DeliveryContext";
+import { DELIVERIES_KEY, loadDeliveries, markOrderTotalsStale, patchDeliveries } from "@/context/DeliveryContext";
+import { enqueue, isNetworkError, newId } from "@/utils/outbox";
+import { getQueryData } from "@/utils/queryCache";
+
+// The order as last shown (detail screen or the orders list).
+const findOrder = (id) =>
+  getQueryData(`delivery:${id}`) || (getQueryData(DELIVERIES_KEY) || []).find((order) => order._id === id) || null;
 import { createContext, useContext, useState } from "react";
 
 const PaymentContext = createContext(null);
@@ -52,9 +58,72 @@ export const PaymentProvider = ({ children }) => {
     }
   };
 
-  const handleReceivePayment = (payload) => run(() => receivePayment(payload));
-  const handleMarkCredit = (deliveryId, payload = {}) => run(() => markCredit(deliveryId, payload));
-  const handleCreateCustomerCredit = (payload) => run(() => createCustomerCredit(payload));
+  // Without internet: keep the payment on the phone, show it on the order now,
+  // upload later. `requestId` lets the server apply it only once.
+  const runOrQueue = async ({ url, body, call, label, patch }) => {
+    const withId = { ...body, requestId: body.requestId || newId() };
+
+    try {
+      return await run(() => call(withId));
+    } catch (error) {
+      if (!isNetworkError(error)) {
+        throw error;
+      }
+
+      const order = findOrder(withId.deliveryId);
+      enqueue({ kind: "payment", url, body: withId, deliveryId: withId.deliveryId, label: `${label} · ${order?.customer?.name || "order"}` });
+
+      if (order) {
+        patchDeliveries([{ ...order, ...patch(order), offline: true }]);
+      }
+
+      return { offline: true };
+    }
+  };
+
+  const handleReceivePayment = (payload) =>
+    runOrQueue({
+      url: "/payments",
+      body: payload,
+      call: receivePayment,
+      label: `Payment ₹${Number(payload.amount || 0)}`,
+      patch: (order) => {
+        const paidAmount = Number(order.paidAmount || 0) + Number(payload.amount || 0);
+        const total = Number(payload.roundedTotalAmount || order.totalAmount || 0);
+        return {
+          paidAmount,
+          changeGiven: Number(payload.changeGiven || 0),
+          paymentMethod: payload.method,
+          paymentStatus: paidAmount >= total ? "PAID" : "PARTIAL",
+        };
+      },
+    });
+
+  const handleMarkCredit = (deliveryId, payload = {}) =>
+    runOrQueue({
+      url: "/payments/credit",
+      body: { deliveryId, ...payload },
+      call: ({ deliveryId: id, ...rest }) => markCredit(id, rest),
+      label: "Pay later",
+      patch: (order) => ({
+        paymentMethod: "SHOP_CREDIT",
+        creditAmount: Math.max(0, Number(order.totalAmount || 0) - Number(order.paidAmount || 0)),
+      }),
+    });
+
+  const handleCreateCustomerCredit = (payload) =>
+    runOrQueue({
+      url: "/payments/customer-credit",
+      body: payload,
+      call: createCustomerCredit,
+      label: `Payment ₹${Number(payload.paidAmount || 0)}`,
+      patch: (order) => ({
+        paidAmount: Number(order.totalAmount || 0),
+        customerCredit: Math.max(0, Number(payload.paidAmount || 0) - Number(order.totalAmount || 0)),
+        paymentMethod: payload.method,
+        paymentStatus: "PAID",
+      }),
+    });
   const handleUseCustomerCredit = (payload) => run(() => applyCustomerCredit(payload));
   const handleSettleCustomerCredit = (payload) => run(() => settleCustomerCredit(payload));
 

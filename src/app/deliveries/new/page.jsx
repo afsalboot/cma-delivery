@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
@@ -8,18 +8,23 @@ import {
   FiCheck,
   FiEdit3,
   FiGift,
+  FiRepeat,
   FiScissors,
   FiUser,
   FiX,
 } from "react-icons/fi";
 
 import { useDeliveryActions } from "@/context/DeliveryContext";
-import { searchCustomers } from "@/service/customerApi";
+import { getCustomer, searchCustomers } from "@/service/customerApi";
+import { getDeliveries } from "@/service/deliveryApi";
+import { DELIVERIES_KEY } from "@/context/DeliveryContext";
+import { findPlace } from "@/lib/places";
+import { getQueryData } from "@/utils/queryCache";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { roundCashAmount } from "@/utils/paymentMath";
 import { getTodayRate } from "@/utils/chickenRate";
 import { DELIVERY_CHARGE, getCuttingCharge } from "@/utils/chickenBill";
-import { formatCurrency, plural } from "@/utils/format";
+import { formatCurrency, formatDate, plural } from "@/utils/format";
 import {
   Avatar,
   Button,
@@ -33,6 +38,7 @@ import {
   Segmented,
 } from "../../components/ui/kit";
 import TodayRateButton from "../../components/deliveries/TodayRateButton";
+import PlacePicker, { usePlaces } from "../../components/places/PlacePicker";
 
 
 const numericProps = (integer = false) => ({
@@ -41,6 +47,25 @@ const numericProps = (integer = false) => ({
   pattern: integer ? "[0-9]*" : "[0-9]*[.]?[0-9]*",
   autoComplete: "off",
 });
+
+// Saved customers matching a search, for when the server can't be reached.
+const searchSavedCustomers = (value) => {
+  const term = value.trim().toLowerCase();
+  return (getQueryData("customers") || [])
+    .filter((customer) => `${customer.name} ${customer.phone || ""} ${customer.place || ""}`.toLowerCase().includes(term))
+    .slice(0, 10);
+};
+
+// A customer's newest order: from the server, or the saved list offline.
+const loadLastOrder = async (customerId) => {
+  try {
+    return (await getDeliveries({ customerId, limit: 1 })).data?.[0] || null;
+  } catch {
+    return (getQueryData(DELIVERIES_KEY) || []).find((order) => order.customer?._id === customerId) || null;
+  }
+};
+
+const chickenItemOf = (order) => (order?.items || []).find((item) => Number(item.kg || 0) > 0) || null;
 
 export default function NewDelivery() {
   const router = useRouter();
@@ -64,6 +89,9 @@ export default function NewDelivery() {
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [lastOrder, setLastOrder] = useState(null);
+  const { data: placeData } = usePlaces();
+  const places = placeData?.places || [];
 
   const kg = Number(form.kg || 0);
   const rate = Number(form.rate || 0);
@@ -107,22 +135,71 @@ export default function NewDelivery() {
     try {
       const result = await searchCustomers(value);
       setSuggestions(result.data || []);
-      setShowSuggestions(true);
     } catch (error) {
       console.error(error);
+      setSuggestions(searchSavedCustomers(value));
     }
+    setShowSuggestions(true);
   };
 
-  const selectCustomer = (customer) => {
+  // Fill name, phone and place from the customer (an old spelling of a place,
+  // e.g. "knprm", becomes the place name; saving the order updates the customer).
+  const selectCustomer = (customer, { repeat = false } = {}) => {
     setSelectedCustomer(customer);
     setForm((current) => ({
       ...current,
       customerName: customer.name || "",
       phone: customer.phone || "",
-      place: customer.place || "",
+      place: findPlace(places, customer.place)?.name || customer.place || "",
     }));
     setShowSuggestions(false);
+    setLastOrder(null);
+
+    loadLastOrder(customer._id).then((order) => {
+      setLastOrder(order);
+      if (repeat && order) repeatOrder(order);
+    });
   };
+
+  // "Same as last time": weight and chickens again at today's rate, or the same amount.
+  const repeatOrder = (order) => {
+    const item = chickenItemOf(order);
+
+    if (item) {
+      const savedRate = getTodayRate();
+      setAmountMode("chicken");
+      setForm((current) => ({
+        ...current,
+        kg: String(item.kg),
+        chickenCount: String(item.quantity || 1),
+        rate: String(savedRate || item.pricePerKg || current.rate || ""),
+      }));
+    } else {
+      setAmountMode("manual");
+      setForm((current) => ({ ...current, totalAmount: String(Number(order.totalAmount || 0)) }));
+    }
+  };
+
+  // Opened from a customer's page: /deliveries/new?customer=<id>&repeat=1
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("customer");
+
+    if (!id) {
+      return;
+    }
+
+    const saved = (getQueryData("customers") || []).find((customer) => customer._id === id);
+    const pick = (customer) => customer && selectCustomer(customer, { repeat: params.get("repeat") === "1" });
+
+    if (saved) {
+      pick(saved);
+    } else {
+      getCustomer(id).then((result) => pick(result?.data || result)).catch((error) => console.error(error));
+    }
+    // Run once on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleTodayRateChange = (nextRate) => {
     setTodayRate(nextRate);
@@ -134,6 +211,7 @@ export default function NewDelivery() {
 
   const clearCustomer = () => {
     setSelectedCustomer(null);
+    setLastOrder(null);
     setForm((current) => ({ ...current, customerName: "", phone: "", place: "" }));
   };
 
@@ -145,6 +223,11 @@ export default function NewDelivery() {
       return;
     }
 
+    if (!form.place.trim()) {
+      toast.error("Choose the place");
+      return;
+    }
+
     if (amountMode === "chicken" && (kg <= 0 || rate <= 0 || chickenCount <= 0)) {
       toast.error("Enter kg, rate and number of chickens");
       return;
@@ -153,7 +236,8 @@ export default function NewDelivery() {
     try {
       setLoading(true);
 
-      await addDelivery({
+      const saved = await addDelivery({
+        customerId: selectedCustomer?._id,
         customerName: form.customerName.trim(),
         phone: form.phone.trim(),
         place: form.place.trim(),
@@ -174,7 +258,11 @@ export default function NewDelivery() {
             : [],
       });
 
-      toast.success("Delivery saved");
+      if (saved?.offline) {
+        toast.success("No internet: saved on phone. It uploads by itself.", { duration: 4000 });
+      } else {
+        toast.success("Delivery saved");
+      }
       // Replace the form in history: back from the list must not reopen it.
       router.replace("/deliveries");
     } catch (error) {
@@ -267,10 +355,28 @@ export default function NewDelivery() {
                   placeholder="For WhatsApp bills"
                 />
               </Field>
-              <Field label="Place">
-                <Input name="place" value={form.place} onChange={handleChange} required placeholder="Delivery place" />
-              </Field>
+              <PlacePicker
+                value={form.place}
+                onChange={(place) => setForm((current) => ({ ...current, place }))}
+                hint={selectedCustomer ? `Changing it also updates ${selectedCustomer.name}'s place` : undefined}
+              />
             </div>
+
+            {lastOrder && (
+              <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 p-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm text-muted">Last order · {formatDate(lastOrder.deliveryDate || lastOrder.createdAt)}</span>
+                  <span className="block truncate font-semibold text-ink">
+                    {chickenItemOf(lastOrder)
+                      ? `${chickenItemOf(lastOrder).kg} kg · ${plural(chickenItemOf(lastOrder).quantity || 1, "chicken")} · ${formatCurrency(lastOrder.totalAmount)}`
+                      : formatCurrency(lastOrder.totalAmount)}
+                  </span>
+                </span>
+                <Button size="sm" variant="soft" icon={FiRepeat} onClick={() => repeatOrder(lastOrder)}>
+                  Same again
+                </Button>
+              </div>
+            )}
 
             {(previousCredit > 0 || customerCreditBalance > 0) && (
               <div className="space-y-2">

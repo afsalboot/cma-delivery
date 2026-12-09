@@ -6,31 +6,32 @@ import {
 } from "@/server/services/paymentService";
 
 import { deliveries } from "@/server/db";
+import { onceForRequest } from "@/server/lib/clientRequest";
 
 export const POST = async (request) => {
   try {
     const body = await request.json();
 
-    let payment;
+    const payment = await onceForRequest(body.requestId, body.deliveryId, async () => {
+      if (body.method === "CUSTOMER_CREDIT") {
+        const delivery = await deliveries.findById(body.deliveryId);
 
-    if (body.method === "CUSTOMER_CREDIT") {
-      const delivery = await deliveries.findById(body.deliveryId);
+        if (!delivery) {
+          throw new Error("Delivery not found");
+        }
 
-      if (!delivery) {
-        throw new Error("Delivery not found");
+        return customerCreditService({
+          customerId: delivery.customer,
+          deliveryId: body.deliveryId,
+          amount: body.amount,
+          roundedTotalAmount: body.roundedTotalAmount,
+        });
+      } else {
+        return receivePaymentService(
+          body
+        );
       }
-
-      payment = await customerCreditService({
-        customerId: delivery.customer,
-        deliveryId: body.deliveryId,
-        amount: body.amount,
-        roundedTotalAmount: body.roundedTotalAmount,
-      });
-    } else {
-      payment = await receivePaymentService(
-        body
-      );
-    }
+    });
 
     return NextResponse.json(
       {

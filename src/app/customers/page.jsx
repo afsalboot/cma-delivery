@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { FiEdit2, FiSearch, FiUsers } from "react-icons/fi";
+import { FiEdit2, FiMapPin, FiSearch, FiUsers } from "react-icons/fi";
 
 import { getCustomers, updateCustomer } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, plural } from "@/utils/format";
 import PageLoader from "../components/ui/Loader";
+import PlacePicker from "../components/places/PlacePicker";
 import { setQueryData, useQuery } from "@/utils/queryCache";
 import {
   Avatar,
@@ -157,6 +158,11 @@ export default function CustomersPage() {
       <PageHeader
         title="Customers"
         subtitle={`${plural(customers.length, "customer")} · ${formatCurrency(totalDue)} to collect`}
+        actions={
+          <Button href="/places" variant="secondary" size="sm" icon={FiMapPin}>
+            Places
+          </Button>
+        }
       />
 
       <label className="relative block">
@@ -297,13 +303,11 @@ export default function CustomersPage() {
               placeholder="Mobile number"
             />
           </Field>
-          <Field label="Place" optional>
-            <Input
-              value={form.place}
-              onChange={(event) => setForm((current) => ({ ...current, place: event.target.value }))}
-              placeholder="Place"
-            />
-          </Field>
+          <PlacePicker
+            value={form.place}
+            optional
+            onChange={(place) => setForm((current) => ({ ...current, place }))}
+          />
           <button type="submit" hidden />
         </form>
       </Sheet>

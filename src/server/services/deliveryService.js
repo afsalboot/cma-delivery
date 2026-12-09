@@ -70,6 +70,8 @@ const syncDeliveryPaymentState = (delivery) => {
   }
 };
 
+const VALID_CLIENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const createDeliveryService = async (payload) => {
   const phone = payload.phone?.trim();
   const customerName = payload.customerName?.trim();
@@ -92,11 +94,44 @@ export const createDeliveryService = async (payload) => {
     throw new Error("Customer name is required");
   }
 
+  // Orders saved offline carry an id made on the phone. Uploading the same
+  // order twice (lost reply, retry) must not create it twice.
+  const clientId = VALID_CLIENT_ID.test(String(payload.clientId || "")) ? String(payload.clientId) : null;
+
+  if (clientId) {
+    const existing = await deliveries.findById(clientId, { withCustomer: true });
+
+    if (existing) {
+      return existing;
+    }
+  }
+
+  // A customer picked from the list is used as is (their place may have been
+  // changed on the form: save it). Otherwise look them up by phone or name+place.
+  const chosen = payload.customerId ? await customers.findById(String(payload.customerId)) : null;
+
   // Independent lookups: run together.
   let [customer, invoiceNumber] = await Promise.all([
-    findExistingCustomer({ phone, normalizedName, normalizedPlace }),
+    chosen || findExistingCustomer({ phone, normalizedName, normalizedPlace }),
     generateInvoiceNumber(),
   ]);
+
+  if (chosen) {
+    const patch = {};
+
+    if (place && place !== chosen.place) {
+      patch.place = place;
+      patch.normalizedPlace = normalizedPlace;
+    }
+
+    if (phone && !chosen.phone) {
+      patch.phone = phone;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      customer = (await customers.update(chosen._id, patch)) || chosen;
+    }
+  }
 
   if (!customer) {
     if (!customerName) {
@@ -121,7 +156,17 @@ export const createDeliveryService = async (payload) => {
   const isDirectPayment = paymentMode === "DIRECT";
   const isShopCredit = paymentMode === "CREDIT";
 
+  // Saved offline: keep the time it was saved on the phone (within the last
+  // 3 days, never in the future), not the upload time.
+  const savedAt = clientId && payload.savedAt ? new Date(payload.savedAt) : null;
+  const offlineTime =
+    savedAt && !Number.isNaN(savedAt.getTime()) && savedAt <= new Date() && Date.now() - savedAt.getTime() < 3 * 86400000
+      ? savedAt.toISOString()
+      : null;
+
   const delivery = await deliveries.create({
+    ...(clientId ? { _id: clientId } : {}),
+    ...(offlineTime ? { deliveryDate: offlineTime, createdAt: offlineTime } : {}),
     invoiceNumber,
     customer: customer._id,
     place,

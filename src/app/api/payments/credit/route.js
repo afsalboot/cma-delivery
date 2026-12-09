@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { markCreditService } from "@/server/services/paymentService";
+import { onceForRequest } from "@/server/lib/clientRequest";
 
 export const POST = async (request) => {
   try {
-    const { deliveryId, roundedTotalAmount } = await request.json();
+    const { deliveryId, roundedTotalAmount, requestId } = await request.json();
 
     if (!deliveryId) {
       return NextResponse.json(
@@ -18,7 +19,7 @@ export const POST = async (request) => {
       );
     }
 
-    const delivery = await markCreditService(deliveryId, roundedTotalAmount);
+    const delivery = await onceForRequest(requestId, deliveryId, () => markCreditService(deliveryId, roundedTotalAmount));
 
     return NextResponse.json(
       {

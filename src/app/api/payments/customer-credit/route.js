@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   addCustomerCreditService,
 } from "@/server/services/paymentService";
+import { onceForRequest } from "@/server/lib/clientRequest";
 
 export const POST = async (
   request
@@ -13,6 +14,7 @@ export const POST = async (
       paidAmount,
       method,
       roundedTotalAmount,
+      requestId,
     } = await request.json();
 
     if (
@@ -33,12 +35,14 @@ export const POST = async (
     }
 
     const result =
-      await addCustomerCreditService({
-        deliveryId,
-        paidAmount,
-        method,
-        roundedTotalAmount,
-      });
+      await onceForRequest(requestId, deliveryId, () =>
+        addCustomerCreditService({
+          deliveryId,
+          paidAmount,
+          method,
+          roundedTotalAmount,
+        }),
+      );
 
     return NextResponse.json(
       {

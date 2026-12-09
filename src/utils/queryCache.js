@@ -16,17 +16,63 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 const entries = new Map();
 const EMPTY = Object.freeze({ data: undefined, error: null, updatedAt: 0, fetching: false });
 
+// Main lists are also kept on the phone, so they still show without internet
+// (and at once after the app restarts). They count as stale, so they are
+// refreshed as soon as a screen shows them.
+const PERSISTED = new Set(["deliveries", "customers", "dues", "places", "dashboard"]);
+const STORE_PREFIX = "cma.cache.";
+const persistTimers = new Map();
+
+const readStored = (key) => {
+  if (!PERSISTED.has(key) || typeof window === "undefined") {
+    return undefined;
+  }
+
+  try {
+    const raw = localStorage.getItem(STORE_PREFIX + key);
+    return raw ? JSON.parse(raw).data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const persist = (key) => {
+  if (!PERSISTED.has(key) || typeof window === "undefined") {
+    return;
+  }
+
+  window.clearTimeout(persistTimers.get(key));
+  persistTimers.set(
+    key,
+    window.setTimeout(() => {
+      try {
+        const data = entries.get(key)?.data;
+
+        if (data === undefined) {
+          localStorage.removeItem(STORE_PREFIX + key);
+        } else {
+          localStorage.setItem(STORE_PREFIX + key, JSON.stringify({ data, savedAt: Date.now() }));
+        }
+      } catch {
+        // Storage full: the in-memory copy still works.
+      }
+    }, 600),
+  );
+};
+
 const entryFor = (key) => {
   if (!entries.has(key)) {
+    const stored = readStored(key);
+
     entries.set(key, {
-      data: undefined,
+      data: stored,
       error: null,
       updatedAt: 0,
       promise: null,
       version: 0,
       fetcher: null,
       listeners: new Set(),
-      snapshot: EMPTY,
+      snapshot: stored === undefined ? EMPTY : { ...EMPTY, data: stored },
     });
   }
 
@@ -69,6 +115,7 @@ export const fetchQuery = (key, fetcher) => {
           entry.data = data;
           entry.error = null;
           entry.updatedAt = Date.now();
+          persist(key);
           break;
         }
       }
@@ -102,6 +149,7 @@ export const setQueryData = (key, updater) => {
 
   entry.version += 1;
   entry.data = next;
+  persist(key);
   emit(entry);
 };
 
@@ -127,7 +175,21 @@ export const invalidateQueries = (...prefixes) => {
 };
 
 /** Forget everything (logout). */
-export const clearQueries = () => entries.clear();
+export const clearQueries = () => {
+  entries.clear();
+
+  if (typeof window !== "undefined") {
+    persistTimers.forEach((timer) => window.clearTimeout(timer));
+    persistTimers.clear();
+    PERSISTED.forEach((key) => {
+      try {
+        localStorage.removeItem(STORE_PREFIX + key);
+      } catch {
+        // ignore
+      }
+    });
+  }
+};
 
 const MIN_REFRESH_GAP_MS = 4000;
 

@@ -2,15 +2,94 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FiChevronDown, FiMapPin, FiPhone, FiSearch } from "react-icons/fi";
+import toast from "react-hot-toast";
+import { FiCheck, FiChevronDown, FiMapPin, FiPhone, FiSearch, FiSend } from "react-icons/fi";
+import { SiWhatsapp } from "react-icons/si";
 
 import { getDues } from "@/service/cashApi";
 import { groupDuesByArea } from "@/utils/dues";
 import { useQuery } from "@/utils/queryCache";
 import { formatCurrency, formatDate, plural } from "@/utils/format";
+import { remindedToday, sendDueReminder, useReminded } from "@/utils/dueReminder";
+import { getErrorMessage } from "@/utils/errorMessage";
 
 import PageLoader from "../components/ui/Loader";
-import { Card, EmptyState, Input, Page, PageHeader, cn } from "../components/ui/kit";
+import { Button, Card, EmptyState, Input, Page, PageHeader, Sheet, cn } from "../components/ui/kit";
+
+const remind = (row) => {
+  try {
+    sendDueReminder(row);
+  } catch (error) {
+    toast.error(getErrorMessage(error, "Could not open WhatsApp"));
+  }
+};
+
+// Steps through everyone with a phone number: send, and the next one is ready
+// when you come back from WhatsApp.
+function RemindAllSheet({ open, onClose, rows, reminded }) {
+  const [index, setIndex] = useState(0);
+  const row = rows[index];
+  const done = index >= rows.length;
+
+  const next = () => setIndex((current) => current + 1);
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Remind everyone"
+      subtitle={done ? "All done" : `${index + 1} of ${rows.length} · on WhatsApp`}
+      footer={
+        done ? (
+          <Button block size="lg" onClick={onClose}>
+            Done
+          </Button>
+        ) : (
+          <div className="grid grid-cols-[1fr_2fr] gap-3">
+            <Button variant="secondary" size="lg" onClick={next}>
+              Skip
+            </Button>
+            <Button
+              size="lg"
+              icon={SiWhatsapp}
+              onClick={() => {
+                remind(row);
+                next();
+              }}
+            >
+              Send
+            </Button>
+          </div>
+        )
+      }
+    >
+      {done ? (
+        <EmptyState icon={FiCheck} title="Everyone is done" text={`${plural(rows.length, "customer")} went through.`} />
+      ) : (
+        <div className="space-y-3">
+          <div className="rounded-xl bg-surface-2 p-4">
+            <p className="text-lg font-bold text-ink">{row.name}</p>
+            <p className="text-sm text-muted">
+              {[row.place, row.phone].filter(Boolean).join(" · ")}
+            </p>
+            <p className="tabular mt-3 text-2xl font-bold text-danger">{formatCurrency(row.due)}</p>
+            <p className="text-sm text-muted">
+              {plural(row.orders, "order")} · since {formatDate(row.oldest)}
+            </p>
+            {remindedToday(reminded, row.id) && (
+              <p className="mt-2 flex items-center gap-1 text-sm font-medium text-success">
+                <FiCheck size={14} /> Already reminded today
+              </p>
+            )}
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
+            <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${(index / rows.length) * 100}%` }} />
+          </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
 
 // Customers who owe money, grouped by place, so on the route you can see who to
 // collect from on each street.
@@ -19,6 +98,8 @@ export default function DuesByAreaPage() {
   const { data, loading } = useQuery("dues", () => getDues(), { staleTime: 15000, refetchInterval: 30000 });
   const [search, setSearch] = useState("");
   const [closed, setClosed] = useState(() => new Set());
+  const [remindAll, setRemindAll] = useState(false);
+  const reminded = useReminded();
 
   const dues = useMemo(() => data?.rows || [], [data]);
 
@@ -32,6 +113,8 @@ export default function DuesByAreaPage() {
   }, [dues, search]);
 
   const total = data?.total || 0;
+  // Everyone with a phone, in the order shown (area by area).
+  const withPhone = useMemo(() => areas.flatMap((area) => area.people).filter((row) => row.phone), [areas]);
 
   const toggle = (key) =>
     setClosed((current) => {
@@ -54,6 +137,13 @@ export default function DuesByAreaPage() {
         title="Dues by area"
         subtitle={dues.length > 0 ? `${formatCurrency(total)} from ${plural(dues.length, "customer")}` : "Nobody owes money"}
         back
+        actions={
+          withPhone.length > 0 && (
+            <Button size="sm" variant="soft" icon={FiSend} onClick={() => setRemindAll(true)}>
+              Remind all
+            </Button>
+          )
+        }
       />
 
       {dues.length > 0 && (
@@ -114,6 +204,22 @@ export default function DuesByAreaPage() {
                         </span>
                       </Link>
                       <span className="tabular shrink-0 font-bold text-ink">{formatCurrency(row.due)}</span>
+                      {row.phone && (
+                        <button
+                          type="button"
+                          onClick={() => remind(row)}
+                          aria-label={`Send ${row.name} a WhatsApp reminder`}
+                          className={cn(
+                            "relative grid size-10 shrink-0 place-items-center rounded-xl transition active:scale-95",
+                            remindedToday(reminded, row.id) ? "bg-success-soft text-success" : "text-[#25D366] hover:bg-success-soft",
+                          )}
+                        >
+                          <SiWhatsapp size={18} />
+                          {remindedToday(reminded, row.id) && (
+                            <FiCheck size={11} strokeWidth={3} className="absolute bottom-1 right-1 rounded-full bg-success text-white" />
+                          )}
+                        </button>
+                      )}
                       {row.phone ? (
                         <a
                           href={`tel:${row.phone}`}
@@ -133,6 +239,9 @@ export default function DuesByAreaPage() {
           );
         })
       )}
+
+      {/* Keyed so each opening starts from the first customer. */}
+      <RemindAllSheet key={remindAll ? "open" : "closed"} open={remindAll} onClose={() => setRemindAll(false)} rows={withPhone} reminded={reminded} />
     </Page>
   );
 }

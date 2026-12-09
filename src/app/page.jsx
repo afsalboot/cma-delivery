@@ -9,6 +9,7 @@ import {
   FiClock,
   FiCoffee,
   FiCreditCard,
+  FiMap,
   FiMapPin,
   FiPackage,
   FiPlus,
@@ -184,9 +185,10 @@ export default function Home() {
         <QuickLink href="/customers" icon={FiUsers} label="Customers" />
         <QuickLink href="/accounts" icon={FiBookOpen} label="Accounts" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <QuickLink href="/summary" icon={FiSend} label="Tell the shop" />
         <QuickLink href="/dues" icon={FiMapPin} label="Dues by area" />
+        <QuickLink href="/places" icon={FiMap} label="Places" />
       </div>
 
       <HotelsCard />

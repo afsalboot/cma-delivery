@@ -16,6 +16,7 @@ import {
   setQueryData,
   useQuery,
 } from "@/utils/queryCache";
+import { enqueue, getOutboxJobs, isNetworkError, newId } from "@/utils/outbox";
 
 // Orders. The full list is loaded only by screens that show it (orders,
 // order details) — not on every page. Changes are applied from the server's
@@ -41,7 +42,16 @@ const mergeOrder = (current, updated) => ({
 /** Totals that depend on orders (Home, dues, summary, customers) are stale. */
 export const markOrderTotalsStale = () => invalidateQueries("dashboard", "dues", "cash", "customers", "customer:", "accounts:");
 
-const fetchAllDeliveries = async () => (await getDeliveries()).data || [];
+// Orders saved offline and not uploaded yet stay in the list.
+const withWaitingOrders = (list) => {
+  const waiting = getOutboxJobs()
+    .filter((job) => job.kind === "delivery" && !list.some((order) => order._id === job.body.clientId))
+    .map((job) => offlineOrder(job.body));
+
+  return waiting.length ? [...waiting, ...list].sort((a, b) => orderTime(b) - orderTime(a)) : list;
+};
+
+const fetchAllDeliveries = async () => withWaitingOrders((await getDeliveries()).data || []);
 
 /** Apply orders returned by the server right away (payments, edits). */
 export const patchDeliveries = (updated = []) => {
@@ -67,15 +77,89 @@ export const patchDeliveries = (updated = []) => {
 /** Refresh the list if a screen is showing it (otherwise on next visit). */
 export const loadDeliveries = () => invalidateQueries(DELIVERIES_KEY, "delivery:");
 
-const getDeliveryById = async (id) => (await getDelivery(id)).data;
+// Without internet, fall back to the copy in the saved orders list.
+const getDeliveryById = async (id) => {
+  try {
+    return (await getDelivery(id)).data;
+  } catch (error) {
+    const saved = (getQueryData(DELIVERIES_KEY) || []).find((order) => order._id === id);
 
-const addDelivery = async (payload) => {
-  const created = (await createDelivery(payload)).data;
+    if (saved && isNetworkError(error)) {
+      return saved;
+    }
 
-  if (created?._id && getQueryData(DELIVERIES_KEY)) {
+    throw error;
+  }
+};
+
+// The order as the app shows it until it has been uploaded.
+const offlineOrder = (body) => {
+  const now = body.savedAt;
+
+  return {
+    _id: body.clientId,
+    invoiceNumber: "Not uploaded",
+    customer: {
+      _id: body.customerId || `offline:${body.clientId}`,
+      name: body.customerName,
+      phone: body.phone || null,
+      place: body.place,
+      totalCredit: 0,
+    },
+    place: body.place,
+    items: body.items || [],
+    totalAmount: Number(body.totalAmount || 0),
+    paidAmount: 0,
+    creditAmount: 0,
+    customerCredit: 0,
+    changeGiven: 0,
+    paymentStatus: "PENDING",
+    paymentMethod: null,
+    deliveryDate: now,
+    createdAt: now,
+    updatedAt: now,
+    offline: true,
+  };
+};
+
+const showOrder = (order) => {
+  setQueryData(`delivery:${order._id}`, order);
+
+  if (getQueryData(DELIVERIES_KEY)) {
     setQueryData(DELIVERIES_KEY, (current) =>
-      [created, ...current.filter((order) => order._id !== created._id)].sort((a, b) => orderTime(b) - orderTime(a)),
+      [order, ...current.filter((item) => item._id !== order._id)].sort((a, b) => orderTime(b) - orderTime(a)),
     );
+  }
+};
+
+/**
+ * Save a new order. Without internet it is kept on the phone and uploaded
+ * later (returned with `offline: true`); the id made here stops a retry from
+ * creating it twice.
+ */
+const addDelivery = async (payload) => {
+  const body = { ...payload, clientId: payload.clientId || newId(), savedAt: new Date().toISOString() };
+  let created;
+
+  try {
+    created = (await createDelivery(body)).data;
+  } catch (error) {
+    if (!isNetworkError(error)) {
+      throw error;
+    }
+
+    enqueue({
+      kind: "delivery",
+      url: "/deliveries",
+      body,
+      deliveryId: body.clientId,
+      label: `New order · ${body.customerName || "Customer"} · ₹${Number(body.totalAmount || 0)}`,
+    });
+    created = offlineOrder(body);
+  }
+
+  if (created?._id) {
+    showOrder(created);
   }
 
   markOrderTotalsStale();

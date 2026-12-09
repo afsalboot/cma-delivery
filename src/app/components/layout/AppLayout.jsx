@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Navbar from "./Navbar";
 import BottomBar from "./BottomBar";
 import ReminderScheduler from "./ReminderScheduler";
+import OfflineSync from "./OfflineSync";
 import ScrollMemory, { ScrollSaver } from "./ScrollMemory";
 
 export default function AppLayout({ children }) {
@@ -17,6 +18,7 @@ export default function AppLayout({ children }) {
       <ScrollSaver key={pathname} path={pathname} />
 
       <main className="px-4 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] pt-3">
+        <OfflineSync />
         {children}
       </main>
 
