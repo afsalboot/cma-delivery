@@ -136,7 +136,9 @@ export const fetchQuery = (key, fetcher) => {
 };
 
 /** Current cached value (or undefined). */
-export const getQueryData = (key) => entries.get(key)?.data;
+// entryFor, not entries.get: after an app restart the saved copy (customers,
+// deliveries…) is only on the phone until something loads it.
+export const getQueryData = (key) => entryFor(key).data;
 
 /** Replace cached data from a server reply. updater(current) → next. */
 export const setQueryData = (key, updater) => {

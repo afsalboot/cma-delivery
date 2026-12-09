@@ -146,10 +146,18 @@ export default function NewDelivery() {
 
   // A number picked from the phone's contacts: if a saved customer has it,
   // choose that customer; otherwise fill the phone (and the name if empty).
-  const pickedContact = ({ name, phone }) => {
+  const pickedContact = async ({ name, phone }) => {
     const key = phoneKey(phone);
-    const existing =
-      key.length === 10 && (getQueryData("customers") || []).find((customer) => phoneKey(customer.phone) === key);
+    const samePhone = (customer) => phoneKey(customer.phone) === key;
+    let existing = null;
+
+    if (key.length === 10) {
+      try {
+        existing = ((await searchCustomers(key)).data || []).find(samePhone) || null;
+      } catch {
+        existing = (getQueryData("customers") || []).find(samePhone) || null;
+      }
+    }
 
     if (existing) {
       selectCustomer(existing);
