@@ -4,9 +4,9 @@ import { upiQrDataUrl } from "./upi";
 import { formatPaymentMethod } from "./paymentLabels";
 
 // Customer bill as a compact PDF: fixed width, page height fits the content
-// (receipt style, easy to read on a phone in WhatsApp). The delivery charge is
-// never shown as its own line: it stays inside the item amount, so Total, Paid
-// and Balance match what the app records.
+// (receipt style, easy to read on a phone in WhatsApp). Cutting, delivery and
+// round off are never shown as their own lines: they stay inside the item
+// amount and the total, so Total, Paid and Balance match what the app records.
 
 export { SHOP };
 
@@ -248,8 +248,6 @@ const drawBill = (doc, delivery, { logo, gpay, upiQr }, billName) => {
   const customer = delivery.customer && typeof delivery.customer === "object" ? delivery.customer : {};
 
   const items = delivery.items?.length > 0 ? delivery.items : [{ name: "Order", amount: total }];
-  const itemsSum = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const roundOff = total - itemsSum;
 
   const color = (rgb) => doc.setTextColor(...rgb);
   const font = (style, size) => {
@@ -343,12 +341,6 @@ const drawBill = (doc, delivery, { logo, gpay, upiQr }, billName) => {
     text(value, right - 2, y, { align: "right" });
     y += 4.8;
   };
-
-  if (Math.abs(roundOff) >= 0.01) {
-    row("Subtotal", money(itemsSum));
-    row("Round off", `${roundOff > 0 ? "+" : "-"} ${money(Math.abs(roundOff))}`);
-    y += 1.5;
-  }
 
   doc.setFillColor(...SOFT);
   doc.roundedRect(labelX - 2, y - 4.2, right - labelX + 2, 7, 1.5, 1.5, "F");
