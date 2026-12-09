@@ -175,7 +175,8 @@ export default function NewDelivery() {
       });
 
       toast.success("Delivery saved");
-      router.push("/deliveries");
+      // Replace the form in history: back from the list must not reopen it.
+      router.replace("/deliveries");
     } catch (error) {
       console.error(error);
       toast.error(getErrorMessage(error, "Save failed"));

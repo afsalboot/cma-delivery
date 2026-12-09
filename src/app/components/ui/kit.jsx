@@ -483,6 +483,38 @@ export function Checkbox({ checked, onChange, label, className, disabled = false
 
 // Overlays ------------------------------------------------------------------------------
 
+// Shared page scroll lock. Each open overlay takes one lock; the page scrolls
+// again only when the last one is released. (Saving/restoring the previous
+// `overflow` value per overlay breaks when two overlays overlap and close in a
+// different order: the last one restores "hidden" and the page stays frozen.)
+let scrollLocks = 0;
+
+export function lockPageScroll() {
+  scrollLocks += 1;
+  document.body.style.overflow = "hidden";
+  let released = false;
+
+  return () => {
+    if (released) {
+      return;
+    }
+    released = true;
+    scrollLocks = Math.max(0, scrollLocks - 1);
+    if (scrollLocks === 0) {
+      document.body.style.overflow = "";
+    }
+  };
+}
+
+// Safety net, called on every page change: if no overlay is open, nothing may
+// keep the page locked.
+export function clearStaleScrollLock() {
+  if (!document.querySelector('[aria-modal="true"]')) {
+    scrollLocks = 0;
+    document.body.style.overflow = "";
+  }
+}
+
 // Bottom sheet on phones, centred dialog on larger screens.
 // centered: a centred card on phones too (used for confirmations).
 // Rendered into <body> via a portal: an ancestor with backdrop-filter or
@@ -503,21 +535,22 @@ export function Sheet({
       return undefined;
     }
 
-    const previous = document.body.style.overflow;
     const onKey = (event) => {
       if (event.key === "Escape" && dismissable) {
         onClose?.();
       }
     };
 
-    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
 
     return () => {
-      document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
   }, [open, onClose, dismissable]);
+
+  // Separate effect keyed on `open` only: an inline onClose would otherwise
+  // release and re-take the lock on every parent render.
+  useEffect(() => (open ? lockPageScroll() : undefined), [open]);
 
   if (!open || typeof document === "undefined") {
     return null;

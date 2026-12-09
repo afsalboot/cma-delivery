@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { FiX } from "react-icons/fi";
 
 import { formatCurrency } from "@/utils/format";
+import { lockPageScroll } from "../ui/kit";
 
 /**
  * Full-screen QR for the customer to scan.
@@ -54,8 +55,7 @@ export default function QrZoomModal({ open, onClose, qrSrc, getQrSrc, amount, up
       }
     };
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
     window.addEventListener("keydown", onKey, true);
 
     let wakeLock = null;
@@ -75,7 +75,7 @@ export default function QrZoomModal({ open, onClose, qrSrc, getQrSrc, amount, up
 
     return () => {
       released = true;
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       window.removeEventListener("keydown", onKey, true);
       try {
         wakeLock?.release();

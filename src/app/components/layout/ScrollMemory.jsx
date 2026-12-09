@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { clearStaleScrollLock } from "../ui/kit";
 
 // Back / forward lands where you were on that page (open an order, go back:
 // same spot in the list). New visits still start at the top (Next does that).
@@ -47,8 +48,8 @@ const restoreScroll = (target) => {
     cancelAnimationFrame(frame);
     window.clearTimeout(timer);
     observer?.disconnect();
-    window.removeEventListener("touchstart", finish);
-    window.removeEventListener("wheel", finish);
+    window.removeEventListener("touchstart", finish, { capture: true });
+    window.removeEventListener("wheel", finish, { capture: true });
   };
   const attempt = () => {
     if (done) {
@@ -62,9 +63,10 @@ const restoreScroll = (target) => {
     }
   };
 
-  // Any touch or wheel means the user is scrolling: don't fight them.
-  window.addEventListener("touchstart", finish, { passive: true });
-  window.addEventListener("wheel", finish, { passive: true });
+  // Any touch or wheel means the user is scrolling: stop at once. Capture
+  // phase, so no component that stops propagation can hide the touch.
+  window.addEventListener("touchstart", finish, { passive: true, capture: true });
+  window.addEventListener("wheel", finish, { passive: true, capture: true });
   observer = new ResizeObserver(attempt);
   observer.observe(document.body);
   timer = window.setTimeout(finish, RESTORE_FOR_MS);
@@ -107,6 +109,7 @@ export default function ScrollMemory() {
 
   useEffect(() => {
     rendered.current = pathname;
+    clearStaleScrollLock();
 
     if (pending.current === null) {
       return;
