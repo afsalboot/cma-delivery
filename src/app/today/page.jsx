@@ -180,7 +180,7 @@ export default function TodayRoutePage() {
     <Page>
       <PageHeader
         title="Today's route"
-        subtitle={`${plural(totals.delivered, "delivery")} · ${formatCurrency(totals.todayTotal)}`}
+        subtitle={`${plural(totals.delivered, "delivery", "deliveries")} · ${formatCurrency(totals.todayTotal)}`}
         back
         actions={
           groups.length > 1 && (
@@ -252,7 +252,7 @@ export default function TodayRoutePage() {
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate font-semibold", group.key ? "text-ink" : "text-muted")}>{group.name}</span>
                     <span className="block truncate text-sm text-muted">
-                      {[group.delivered > 0 && plural(group.delivered, "delivery"), group.collect > 0 && `collect ${formatCurrency(group.collect)}`]
+                      {[group.delivered > 0 && plural(group.delivered, "delivery", "deliveries"), group.collect > 0 && `collect ${formatCurrency(group.collect)}`]
                         .filter(Boolean)
                         .join(" · ") || plural(group.people.length, "customer")}
                     </span>

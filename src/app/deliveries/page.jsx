@@ -729,7 +729,7 @@ export default function DeliveriesPage() {
       <ConfirmDialog
         open={confirmDialog.type === "delivery"}
         title="Delete this order?"
-        description="The order and its payment records will be removed permanently. This cannot be undone."
+        description="The order and its payment records will be removed. You can undo it for a few seconds after deleting."
         confirmLabel="Delete order"
         loadingText="Deleting order"
         busyAnimation="delete"
@@ -741,7 +741,7 @@ export default function DeliveriesPage() {
       <ConfirmDialog
         open={confirmDialog.type === "customer"}
         title={`Delete ${dialogCustomerName}?`}
-        description={`This permanently deletes the customer, all ${confirmDialog.orders?.length || 0} of their orders shown here and every payment record. This cannot be undone.`}
+        description={`This deletes the customer, all ${confirmDialog.orders?.length || 0} of their orders shown here and every payment record. You can undo it for a few seconds after deleting.`}
         confirmLabel="Delete customer"
         loadingText="Deleting customer"
         busyAnimation="delete"
