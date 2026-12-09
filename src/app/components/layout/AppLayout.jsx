@@ -6,6 +6,7 @@ import Navbar from "./Navbar";
 import BottomBar from "./BottomBar";
 import ReminderScheduler from "./ReminderScheduler";
 import OfflineSync from "./OfflineSync";
+import AppShortcuts from "./AppShortcuts";
 import ScrollMemory, { ScrollSaver } from "./ScrollMemory";
 
 export default function AppLayout({ children }) {
@@ -24,6 +25,7 @@ export default function AppLayout({ children }) {
 
       <BottomBar />
       <ReminderScheduler />
+      <AppShortcuts />
       <ScrollMemory />
     </div>
   );

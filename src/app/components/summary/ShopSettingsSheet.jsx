@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { isReminderSupported, requestReminderPermission } from "@/utils/duesReminder";
 import { getShopSettings, saveShopSettings } from "@/utils/shopSettings";
 
-import { Button, Checkbox, Field, Input, Sheet } from "../ui/kit";
+import { Button, Checkbox, Field, Input, Segmented, Sheet } from "../ui/kit";
 
 /**
  * Shop WhatsApp number for the summary and the evening reminder time.
@@ -17,6 +17,7 @@ export default function ShopSettingsSheet({ open, onClose }) {
   const [shopWhatsapp, setShopWhatsapp] = useState(saved.shopWhatsapp);
   const [reminderEnabled, setReminderEnabled] = useState(saved.reminderEnabled);
   const [reminderTime, setReminderTime] = useState(saved.reminderTime);
+  const [messageLanguage, setMessageLanguage] = useState(saved.messageLanguage);
   const [saving, setSaving] = useState(false);
   const canRemind = isReminderSupported();
 
@@ -34,6 +35,7 @@ export default function ShopSettingsSheet({ open, onClose }) {
         shopWhatsapp: shopWhatsapp.replace(/[^\d+]/g, ""),
         reminderEnabled: enabled,
         reminderTime: reminderTime || "19:00",
+        messageLanguage,
       });
       toast.success(enabled ? `Settings saved. Reminder at ${reminderTime || "19:00"}` : "Settings saved");
       onClose();
@@ -50,7 +52,7 @@ export default function ShopSettingsSheet({ open, onClose }) {
       open={open}
       onClose={onClose}
       dismissable={!saving}
-      title="Summary settings"
+      title="Settings"
       footer={
         <Button block size="lg" onClick={save} loading={saving} loadingText="Saving" busyAnimation="save">
           Save
@@ -66,6 +68,18 @@ export default function ShopSettingsSheet({ open, onClose }) {
             onChange={(event) => setShopWhatsapp(event.target.value)}
             placeholder="Shop owner's number"
             autoComplete="off"
+          />
+        </Field>
+
+        <Field label="Messages to customers" hint="WhatsApp bills and due reminders are written in this language.">
+          <Segmented
+            label="Message language"
+            value={messageLanguage}
+            onChange={setMessageLanguage}
+            options={[
+              { value: "en", label: "English" },
+              { value: "ml", label: "മലയാളം" },
+            ]}
           />
         </Field>
 

@@ -5,15 +5,17 @@ import {
 } from "@/server/services/whatsappService";
 
 export const GET = async (
-  _request,
+  request,
   context
 ) => {
   try {
     const { id } = await context.params;
+    const lang = request.nextUrl.searchParams.get("lang") === "ml" ? "ml" : "en";
 
     const message =
       await generateWhatsappMessage(
-        id
+        id,
+        { lang }
       );
 
     return NextResponse.json({

@@ -13,6 +13,8 @@ export const DEFAULT_SETTINGS = {
   shopWhatsapp: SHOP.phone,
   reminderEnabled: false,
   reminderTime: "19:00",
+  // Language of WhatsApp messages to customers (bills, due reminders): "en" or "ml".
+  messageLanguage: "en",
 };
 
 const listeners = new Set();

@@ -8,6 +8,7 @@ import {
   FiCheck,
   FiEdit3,
   FiGift,
+  FiMic,
   FiRepeat,
   FiScissors,
   FiUser,
@@ -24,7 +25,7 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { roundCashAmount } from "@/utils/paymentMath";
 import { getTodayRate } from "@/utils/chickenRate";
 import { DELIVERY_CHARGE, getCuttingCharge } from "@/utils/chickenBill";
-import { formatCurrency, formatDate, plural } from "@/utils/format";
+import { formatCurrency, formatDate, formatTime, plural } from "@/utils/format";
 import {
   Avatar,
   Button,
@@ -40,7 +41,10 @@ import {
 import TodayRateButton from "../../components/deliveries/TodayRateButton";
 import PlacePicker, { usePlaces } from "../../components/places/PlacePicker";
 import PhoneInput from "../../components/ui/PhoneInput";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { phoneKey } from "@/utils/contactPicker";
+import { canUseVoice, listenOnce } from "@/utils/voiceInput";
+import { parseVoiceOrder } from "@/lib/voiceOrder";
 
 
 const numericProps = (integer = false) => ({
@@ -56,6 +60,27 @@ const searchSavedCustomers = (value) => {
   return (getQueryData("customers") || [])
     .filter((customer) => `${customer.name} ${customer.phone || ""} ${customer.place || ""}`.toLowerCase().includes(term))
     .slice(0, 10);
+};
+
+// Same customer and amount saved in the last few minutes: probably a double
+// tap or a retry on slow internet. Looks at the saved list, which also holds
+// orders waiting on the phone.
+const SAME_ORDER_MINUTES = 15;
+
+const findRecentSameOrder = ({ customerId, customerName, totalAmount }) => {
+  const since = Date.now() - SAME_ORDER_MINUTES * 60 * 1000;
+  const name = customerName.trim().toLowerCase();
+
+  return (
+    (getQueryData(DELIVERIES_KEY) || []).find((order) => {
+      const when = new Date(order.createdAt || order.deliveryDate || 0).getTime();
+      if (when < since || Number(order.totalAmount) !== Number(totalAmount)) return false;
+
+      return customerId
+        ? order.customer?._id === customerId
+        : Boolean(name) && (order.customer?.name || "").trim().toLowerCase() === name;
+    }) || null
+  );
 };
 
 // A customer's newest order: from the server, or the saved list offline.
@@ -92,6 +117,11 @@ export default function NewDelivery() {
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
+  // A same-looking order saved a few minutes ago: ask before saving again.
+  const [duplicate, setDuplicate] = useState(null);
+  // Voice works in the Android app only; known after the first render.
+  const [voiceReady, setVoiceReady] = useState(false);
+  const [listening, setListening] = useState(false);
   const { data: placeData } = usePlaces();
   const places = placeData?.places || [];
 
@@ -142,6 +172,71 @@ export default function NewDelivery() {
       setSuggestions(searchSavedCustomers(value));
     }
     setShowSuggestions(true);
+  };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- native check, client only
+    setVoiceReady(canUseVoice());
+  }, []);
+
+  // "Ummer 2 kilo 3 chicken Mankulam" → customer, weight, chickens, place.
+  // "Arafath 320 rupees" → customer and amount.
+  const speakOrder = async () => {
+    let heard;
+    setListening(true);
+    try {
+      heard = await listenOnce("Say name, kilo or amount, and place");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Voice input is not available"));
+      return;
+    } finally {
+      setListening(false);
+    }
+    if (!heard) return;
+
+    const said = parseVoiceOrder(heard, places);
+
+    if (said.name) {
+      let found = [];
+      try {
+        found = (await searchCustomers(said.name)).data || [];
+      } catch {
+        found = searchSavedCustomers(said.name);
+      }
+      const key = said.name.toLowerCase();
+      const match =
+        found.find((customer) => (customer.name || "").trim().toLowerCase() === key) ||
+        (found.length === 1 ? found[0] : null);
+
+      if (match) {
+        selectCustomer(match);
+      } else {
+        // Several or none: show the name with the list to pick from.
+        setSelectedCustomer(null);
+        setLastOrder(null);
+        setForm((current) => ({ ...current, customerName: said.name, phone: "" }));
+        setSuggestions(found);
+        setShowSuggestions(found.length > 0);
+      }
+    }
+
+    if (said.place) {
+      setForm((current) => ({ ...current, place: said.place.name }));
+    }
+
+    if (said.kg) {
+      setAmountMode("chicken");
+      setForm((current) => ({
+        ...current,
+        kg: String(said.kg),
+        chickenCount: String(said.chickens || current.chickenCount || 1),
+      }));
+    } else if (said.amount) {
+      setAmountMode("manual");
+      setForm((current) => ({ ...current, totalAmount: String(said.amount) }));
+    }
+
+    toast.success(`Heard: “${heard}”`, { duration: 4000 });
   };
 
   // A number picked from the phone's contacts: if a saved customer has it,
@@ -259,6 +354,23 @@ export default function NewDelivery() {
       return;
     }
 
+    const same = findRecentSameOrder({
+      customerId: selectedCustomer?._id,
+      customerName: form.customerName,
+      totalAmount,
+    });
+
+    if (same) {
+      setDuplicate(same);
+      return;
+    }
+
+    saveOrder();
+  };
+
+  const saveOrder = async () => {
+    setDuplicate(null);
+
     try {
       setLoading(true);
 
@@ -301,7 +413,17 @@ export default function NewDelivery() {
 
   return (
     <Page width="max-w-xl">
-      <PageHeader title="New delivery" back />
+      <PageHeader
+        title="New delivery"
+        back
+        actions={
+          voiceReady && (
+            <Button size="sm" variant="soft" icon={FiMic} onClick={speakOrder} loading={listening} loadingText="Listening">
+              Speak
+            </Button>
+          )
+        }
+      />
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Card>
@@ -524,6 +646,21 @@ export default function NewDelivery() {
           </div>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={Boolean(duplicate)}
+        tone="warning"
+        title="Already saved this one?"
+        description={
+          duplicate
+            ? `${duplicate.customer?.name || "This customer"} already has a ${formatCurrency(duplicate.totalAmount)} order from ${formatTime(duplicate.createdAt || duplicate.deliveryDate)}. Save another one?`
+            : ""
+        }
+        confirmLabel="Save again"
+        cancelLabel="Don't save"
+        onClose={() => setDuplicate(null)}
+        onConfirm={saveOrder}
+      />
     </Page>
   );
 }

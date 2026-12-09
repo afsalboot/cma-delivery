@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 import api from "./api";
+import { getShopSettings } from "./shopSettings";
 import { buildBillPdf } from "./billPdf";
 
 const isNative = () => Capacitor.isNativePlatform();
@@ -49,7 +50,7 @@ export const sendBillOnWhatsapp = async (order) => {
   }
 
   if (isNative()) {
-    const { data } = await api.get(`/whatsapp/${order._id}`);
+    const { data } = await api.get(`/whatsapp/${order._id}`, { params: { lang: getShopSettings().messageLanguage } });
     window.location.href = `https://wa.me/${phone}?text=${encodeURIComponent(data?.message || "")}`;
     return;
   }
@@ -58,7 +59,7 @@ export const sendBillOnWhatsapp = async (order) => {
   const tab = window.open("", "_blank");
 
   try {
-    const { data } = await api.get(`/whatsapp/${order._id}`);
+    const { data } = await api.get(`/whatsapp/${order._id}`, { params: { lang: getShopSettings().messageLanguage } });
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(data?.message || "")}`;
 
     if (tab) {

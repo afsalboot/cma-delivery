@@ -4,4 +4,11 @@
     <string name="title_activity_main">CMA Delivery</string>
     <string name="package_name">com.cma.delivery</string>
     <string name="custom_url_scheme">com.cma.delivery</string>
+    <!-- App icon shortcuts (res/xml/shortcuts.xml) -->
+    <string name="shortcut_new_short">New order</string>
+    <string name="shortcut_new_long">New delivery</string>
+    <string name="shortcut_dues_short">Dues</string>
+    <string name="shortcut_dues_long">Dues by area</string>
+    <string name="shortcut_route_short">Route</string>
+    <string name="shortcut_route_long">Today\'s route</string>
 </resources>

@@ -3,14 +3,25 @@
 import { useSyncExternalStore } from "react";
 
 import { SHOP } from "./shop";
+import { getShopSettings } from "./shopSettings";
 import { formatCurrency, formatDate } from "./format";
 import { openWhatsappText } from "./shareBill";
 
 // WhatsApp reminders to customers who owe money.
 
-/** Message for one customer: { name, due, orders, oldest }. */
-export const dueReminderText = ({ name, due, orders, oldest }) =>
-  [
+/** Message for one customer: { name, due, orders, oldest }, in the shop's message language. */
+export const dueReminderText = ({ name, due, orders, oldest }, lang = getShopSettings().messageLanguage) =>
+  lang === "ml"
+    ? [
+        `നമസ്കാരം ${String(name || "").trim()},`.replace(" ,", ","),
+        "",
+        `${SHOP.name}-ൽ നിന്നുള്ള ഒരു ഓർമ്മപ്പെടുത്തൽ.`,
+        `അടയ്ക്കാനുള്ള തുക: *${formatCurrency(due)}*${orders ? ` (${orders} ഓർഡർ${oldest ? `, ${formatDate(oldest)} മുതൽ` : ""})` : ""}.`,
+        "",
+        `${SHOP.gpay} എന്ന നമ്പറിലേക്ക് GPay ചെയ്യാം.`,
+        "നന്ദി!",
+      ].join("\n")
+    : [
     `Hi ${String(name || "").trim() || "there"},`,
     "",
     `This is a friendly reminder from ${SHOP.name}.`,

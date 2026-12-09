@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: jump straight to a page. The web app reads the
+     path from the link (src/app/components/layout/AppShortcuts.jsx). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_order"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new"
+        android:shortcutShortLabel="@string/shortcut_new_short"
+        android:shortcutLongLabel="@string/shortcut_new_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.cma.delivery"
+            android:targetClass="com.cma.delivery.MainActivity"
+            android:data="cmadelivery://open/deliveries/new" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="dues"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_dues"
+        android:shortcutShortLabel="@string/shortcut_dues_short"
+        android:shortcutLongLabel="@string/shortcut_dues_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.cma.delivery"
+            android:targetClass="com.cma.delivery.MainActivity"
+            android:data="cmadelivery://open/dues" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="route"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_route"
+        android:shortcutShortLabel="@string/shortcut_route_short"
+        android:shortcutLongLabel="@string/shortcut_route_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.cma.delivery"
+            android:targetClass="com.cma.delivery.MainActivity"
+            android:data="cmadelivery://open/today" />
+    </shortcut>
+</shortcuts>
