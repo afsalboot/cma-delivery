@@ -11,7 +11,7 @@ import { usePathname } from "next/navigation";
 // scrolls the new page to the top. (Saving from scroll events was too late:
 // Next's scroll-to-top could land first and overwrite the list's position.)
 
-const RESTORE_FOR_MS = 1200;
+const RESTORE_FOR_MS = 8000;
 const positions = new Map();
 
 /** Remounted (via key) on every page change; its cleanup records the old page's spot. */
@@ -53,38 +53,41 @@ export default function ScrollMemory() {
 
     const target = pending.current;
     pending.current = null;
-    const startedAt = performance.now();
-    let frame = 0;
     let done = false;
+    let frame = 0;
 
-    const finish = () => {
-      done = true;
-      cancelAnimationFrame(frame);
-    };
-    const restore = () => {
+    // Going back can first show the route's loading skeleton while Next
+    // refetches the page, so the list may arrive seconds later. Try again
+    // every time the page grows, until the spot is reached, the user
+    // touches the screen, or RESTORE_FOR_MS runs out.
+    const attempt = () => {
       if (done) {
         return;
       }
 
       window.scrollTo(0, target);
 
-      if (Math.abs(window.scrollY - target) < 2 || performance.now() - startedAt > RESTORE_FOR_MS) {
+      if (Math.abs(window.scrollY - target) < 2) {
         finish();
-      } else {
-        frame = requestAnimationFrame(restore);
       }
     };
-
-    // Any touch or wheel means the user is scrolling: don't fight them.
-    window.addEventListener("touchstart", finish, { passive: true });
-    window.addEventListener("wheel", finish, { passive: true });
-    frame = requestAnimationFrame(restore);
-
-    return () => {
-      finish();
+    const observer = new ResizeObserver(attempt);
+    const timer = window.setTimeout(() => finish(), RESTORE_FOR_MS);
+    const finish = () => {
+      done = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.clearTimeout(timer);
       window.removeEventListener("touchstart", finish);
       window.removeEventListener("wheel", finish);
     };
+
+    window.addEventListener("touchstart", finish, { passive: true });
+    window.addEventListener("wheel", finish, { passive: true });
+    observer.observe(document.body);
+    frame = requestAnimationFrame(attempt);
+
+    return finish;
   }, [pathname]);
 
   return null;
