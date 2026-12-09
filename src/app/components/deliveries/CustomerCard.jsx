@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+
+import { useRemembered } from "@/utils/pageMemory";
 import {
   FiChevronDown,
   FiCornerUpLeft,
@@ -63,8 +65,10 @@ export default function CustomerCard({
   selecting = false,
   selectedIds,
   onToggleOrders,
+  memoryKey,
 }) {
-  const [expanded, setExpanded] = useState(false);
+  // Remembered (when the list gives a key) so going back keeps cards open.
+  const [expanded, setExpanded] = useRemembered(memoryKey || `card:${customer?._id}`, false);
   const [menu, setMenu] = useState(null);
 
   const sortedOrders = useMemo(() => [...orders].sort(byNewest), [orders]);

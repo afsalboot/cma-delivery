@@ -11,8 +11,10 @@ export const REMINDER_ROUTE = "/summary";
 export const isReminderSupported = () =>
   Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LocalNotifications");
 
-// Destructure the module: never resolve a promise with a plugin proxy.
-const plugin = async () => (await import("@capacitor/local-notifications")).LocalNotifications;
+// Never resolve a promise with a plugin proxy: it answers `then`, so the
+// await never finishes (the "Enable" button kept loading). Load the module
+// and read .LocalNotifications only after the await.
+const loadModule = () => import("@capacitor/local-notifications");
 
 /** Ask for notification permission; true if allowed. */
 export const requestReminderPermission = async () => {
@@ -20,7 +22,13 @@ export const requestReminderPermission = async () => {
     return false;
   }
 
-  const LocalNotifications = await plugin();
+  const { LocalNotifications } = await loadModule();
+  const current = await LocalNotifications.checkPermissions();
+
+  if (current.display === "granted") {
+    return true;
+  }
+
   const { display } = await LocalNotifications.requestPermissions();
 
   return display === "granted";
@@ -37,7 +45,7 @@ export const scheduleDuesReminder = async ({ enabled, time, count = 0, total = 0
     return;
   }
 
-  const LocalNotifications = await plugin();
+  const { LocalNotifications } = await loadModule();
   await LocalNotifications.cancel({ notifications: [{ id: REMINDER_ID }] });
 
   if (!enabled) {
@@ -71,7 +79,7 @@ export const onReminderTap = (onOpen) => {
   let handle = null;
   let cancelled = false;
 
-  plugin().then(async (LocalNotifications) => {
+  loadModule().then(async ({ LocalNotifications }) => {
     const listener = await LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
       onOpen(notification?.extra?.route || REMINDER_ROUTE);
     });

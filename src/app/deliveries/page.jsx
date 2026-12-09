@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+
+import { useRemembered } from "@/utils/pageMemory";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { FiCheckSquare, FiPackage, FiPlus, FiSearch, FiSliders, FiX } from "react-icons/fi";
@@ -101,8 +103,9 @@ export default function DeliveriesPage() {
   }, [selecting, massPayOpen]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState({ type: null, loading: false, typedName: "" });
-  const [filters, setFilters] = useState(emptyFilters);
-  const [visibleGroups, setVisibleGroups] = useState(GROUPS_PER_PAGE);
+  // Remembered while the app is open, so going back to the list keeps them.
+  const [filters, setFilters] = useRemembered("orders:filters", emptyFilters);
+  const [visibleGroups, setVisibleGroups] = useRemembered("orders:visible", GROUPS_PER_PAGE);
 
   const updateFilter = (name, value) => {
     setVisibleGroups(GROUPS_PER_PAGE);
@@ -527,6 +530,7 @@ export default function DeliveriesPage() {
                 {dateGroup.groups.map((group) => (
                   <CustomerCard
                     key={group.key}
+                    memoryKey={`orders:card:${group.key}`}
                     customer={group.customer}
                     orders={group.orders}
                     dateKey={group.dateKey}

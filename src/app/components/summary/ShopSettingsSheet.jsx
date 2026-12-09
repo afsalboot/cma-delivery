@@ -35,8 +35,11 @@ export default function ShopSettingsSheet({ open, onClose }) {
         reminderEnabled: enabled,
         reminderTime: reminderTime || "19:00",
       });
-      toast.success("Settings saved");
+      toast.success(enabled ? `Settings saved. Reminder at ${reminderTime || "19:00"}` : "Settings saved");
       onClose();
+    } catch (error) {
+      console.error(error);
+      toast.error("Could not turn on the reminder. Please try again.");
     } finally {
       setSaving(false);
     }

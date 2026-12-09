@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+
+import { useRemembered } from "@/utils/pageMemory";
 import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
@@ -38,8 +40,8 @@ export default function CustomerDeliveriesPage() {
   );
   const deliveries = useMemo(() => data || [], [data]);
   const { submitPayment, loading: paymentLoading } = usePayment();
-  const [view, setView] = useState("all");
-  const [visible, setVisible] = useState(ORDERS_PER_PAGE);
+  const [view, setView] = useRemembered(`customer:${customerId}:view`, "all");
+  const [visible, setVisible] = useRemembered(`customer:${customerId}:visible`, ORDERS_PER_PAGE);
   const [selectedOrder, setSelectedOrder] = useState(null);
 
   const customerOrders = useMemo(

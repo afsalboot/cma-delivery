@@ -3,6 +3,7 @@
 import Navbar from "./Navbar";
 import BottomBar from "./BottomBar";
 import ReminderScheduler from "./ReminderScheduler";
+import ScrollMemory from "./ScrollMemory";
 
 export default function AppLayout({ children }) {
   return (
@@ -15,6 +16,7 @@ export default function AppLayout({ children }) {
 
       <BottomBar />
       <ReminderScheduler />
+      <ScrollMemory />
     </div>
   );
 }

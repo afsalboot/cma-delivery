@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+
+import { useRemembered } from "@/utils/pageMemory";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiAlertCircle, FiCoffee, FiPlus, FiSearch } from "react-icons/fi";
@@ -25,9 +27,9 @@ export default function HotelsPage() {
   const router = useRouter();
   const { data, error: loadError } = useHotelsList();
   const error = loadError ? getErrorMessage(loadError, "Couldn't load hotels") : "";
-  const [filter, setFilter] = useState("all");
-  const [search, setSearch] = useState("");
-  const [showSettled, setShowSettled] = useState(false);
+  const [filter, setFilter] = useRemembered("hotels:filter", "all");
+  const [search, setSearch] = useRemembered("hotels:search", "");
+  const [showSettled, setShowSettled] = useRemembered("hotels:settled", false);
   const [formOpen, setFormOpen] = useState(false);
 
   const { visible, settledDaily } = useMemo(() => {
