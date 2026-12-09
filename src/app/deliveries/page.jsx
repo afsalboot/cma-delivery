@@ -62,7 +62,7 @@ const statusChips = [
 
 export default function DeliveriesPage() {
   const router = useRouter();
-  const { deliveries, loading, removeDelivery, loadDeliveries } = useDeliveries();
+  const { deliveries, loading, loadError, removeDelivery, loadDeliveries } = useDeliveries();
   const { submitPayment, settleCustomerCredit, payAll, giveBackAll, massPay, loading: paymentLoading } = usePayment();
 
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -503,7 +503,18 @@ export default function DeliveriesPage() {
           </div>
         )}
 
-        {dateCustomerGroups.length === 0 ? (
+        {loadError && (
+          <Card>
+            <EmptyState
+              icon={FiPackage}
+              title="Couldn't load orders"
+              text="No internet. New orders and payments are still saved on the phone."
+              action={<Button variant="secondary" onClick={() => loadDeliveries()}>Try again</Button>}
+            />
+          </Card>
+        )}
+
+        {loadError && dateCustomerGroups.length === 0 ? null : dateCustomerGroups.length === 0 ? (
           <Card>
             <EmptyState
               icon={FiPackage}

@@ -225,15 +225,18 @@ export const useDelivery = (id) => {
 
 /** The full order list (loads it, keeps it fresh while the screen is open). */
 export const useDeliveries = () => {
-  const { data, loading, refetch } = useQuery(DELIVERIES_KEY, fetchAllDeliveries, {
+  const { data, error, loading, refetch } = useQuery(DELIVERIES_KEY, fetchAllDeliveries, {
     staleTime: 4000,
     refetchInterval: AUTO_REFRESH_INTERVAL_MS,
   });
 
   return {
     ...actions,
-    deliveries: data || [],
+    // Not loaded (e.g. no internet): still show orders waiting to upload.
+    deliveries: data || withWaitingOrders([]),
     loading,
+    // Couldn't load and nothing saved on the phone to show instead.
+    loadError: !data && error ? error : null,
     loadDeliveries: refetch,
   };
 };

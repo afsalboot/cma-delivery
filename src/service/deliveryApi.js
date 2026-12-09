@@ -22,7 +22,9 @@ export const createDelivery =
     const res =
       await api.post(
         "/deliveries",
-        payload
+        payload,
+        // No reply in 15 s (weak signal): saved on the phone instead.
+        { timeout: 15000 }
       );
 
     return res.data;

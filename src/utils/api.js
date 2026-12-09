@@ -12,6 +12,15 @@ const api = axios.create({
 
 // Attach the access token, refreshing it first if it is about to expire.
 api.interceptors.request.use(async (config) => {
+  // The phone knows it has no connection: fail at once (saves fall back to
+  // the phone) instead of waiting for the request to time out.
+  if (config.method !== "get" && typeof navigator !== "undefined" && navigator.onLine === false) {
+    const offline = new Error("Network Error");
+    offline.code = "ERR_NETWORK";
+    offline.config = config;
+    throw offline;
+  }
+
   let session = getSession();
 
   if (session && isSessionExpiring(session)) {

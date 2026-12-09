@@ -3,9 +3,11 @@ import api from "@/utils/api";
 export const receivePayment = async (
   payload
 ) => {
+  // No reply in 15 s (weak signal): saved on the phone instead.
   const { data } = await api.post(
     "/payments",
-    payload
+    payload,
+    { timeout: 15000 }
   );
 
   return data;
@@ -20,7 +22,8 @@ export const markCredit = async (
     {
       deliveryId,
       ...payload,
-    }
+    },
+    { timeout: 15000 }
   );
 
   return data;
@@ -30,7 +33,8 @@ export const createCustomerCredit =
   async (payload) => {
     const { data } = await api.post(
       "/payments/customer-credit",
-      payload
+      payload,
+      { timeout: 15000 }
     );
 
     return data;
