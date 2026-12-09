@@ -22,7 +22,7 @@ import { deleteHotel, deleteHotelBill, deleteHotelEntry } from "@/service/hotelA
 import { getErrorMessage } from "@/utils/errorMessage";
 import { invalidateHotels, useHotelDetail } from "@/utils/hotelQueries";
 import { formatCurrency, plural } from "@/utils/format";
-import { entryLabel, formatDay, hotelBillAsOrder, monthRange, pendingLabel, statusMeta, todayKey } from "@/utils/hotels";
+import { entryLabel, formatDay, hotelBillAsOrder, monthRange, payModeLabel, statusMeta, todayKey } from "@/utils/hotels";
 
 import BillPdfSheet from "../../components/deliveries/BillPdfSheet";
 import BillDetailSheet from "../../components/hotels/BillDetailSheet";
@@ -62,7 +62,7 @@ const rangeFor = (key, custom) => {
   return { from: "", to: "" };
 };
 
-const QuickAction = ({ icon: Icon, label, onClick, tone }) => (
+const QuickAction = ({ icon: Icon, label, hint, onClick, tone }) => (
   <button
     type="button"
     onClick={onClick}
@@ -71,58 +71,46 @@ const QuickAction = ({ icon: Icon, label, onClick, tone }) => (
     <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tone)}>
       <Icon size={18} />
     </span>
-    <span className="text-[15px] font-semibold text-ink">{label}</span>
+    <span className="min-w-0">
+      <span className="block text-[15px] font-semibold leading-tight text-ink">{label}</span>
+      <span className="block text-xs text-subtle">{hint}</span>
+    </span>
   </button>
 );
 
-const LEDGER_GRID = "sm:grid-cols-[4.5rem_minmax(120px,1fr)_5.5rem_5.5rem_6rem] sm:gap-x-3";
+// Short day for table rows: "9 Dec".
+const shortDay = (key) => (key ? formatDay(key).replace(/ \d{4}$/, "") : "—");
 
-function LedgerRow({ date, title, note, link = false, debit = 0, credit = 0, balance, strong = false, onClick }) {
+// "₹6,802 owed" / "₹500 advance" / "₹0".
+const balanceText = (amount) =>
+  amount > 0 ? formatCurrency(amount) : amount < 0 ? `${formatCurrency(-amount)} adv.` : formatCurrency(0);
+
+// Entries table: Date | Details | Amount | Balance. Fits a phone screen.
+const TABLE_GRID = "grid grid-cols-[3.25rem_minmax(0,1fr)_4.75rem_5.25rem] items-start gap-x-2";
+
+function EntryRow({ date, title, note, link = false, debit = 0, credit = 0, balance, onClick }) {
   const Tag = onClick ? "button" : "div";
 
   return (
     <Tag
       {...(onClick ? { type: "button", onClick } : {})}
-      className={cn(
-        LEDGER_GRID,
-        "block w-full border-b border-line px-3 py-2.5 text-left text-sm last:border-0 sm:grid sm:items-start",
-        onClick && "transition hover:bg-surface-2",
-      )}
+      className={cn(TABLE_GRID, "w-full border-b border-line px-3 py-2.5 text-left text-sm last:border-0", onClick && "transition hover:bg-surface-2")}
     >
-      <span className="flex items-baseline gap-2 sm:contents">
-        <span className="shrink-0 text-muted">{date ? formatDay(date).replace(/ \d{4}$/, "") : "—"}</span>
-        <span className="min-w-0 flex-1">
-          <span className={cn("block break-words font-medium", strong && "font-semibold", link ? "text-brand-text underline underline-offset-2" : "text-ink")}>
-            {title}
-          </span>
-          {note && <span className="block break-words text-xs text-subtle">{note}</span>}
-        </span>
+      <span className="text-muted">{shortDay(date)}</span>
+      <span className="min-w-0">
+        <span className={cn("block break-words font-medium", link ? "text-brand-text" : "text-ink")}>{title}</span>
+        {note && <span className="block break-words text-xs text-subtle">{note}</span>}
       </span>
-      <span className="mt-1 grid grid-cols-3 gap-2 text-[13px] sm:contents sm:text-sm">
-        <span className="tabular text-ink sm:text-right">
-          {debit ? (
-            <>
-              <span className="text-subtle sm:hidden">+ </span>
-              {formatCurrency(debit)}
-            </>
-          ) : null}
-        </span>
-        <span className="tabular text-success sm:text-right">
-          {credit ? (
-            <>
-              <span className="text-subtle sm:hidden">− </span>
-              {formatCurrency(credit)}
-            </>
-          ) : null}
-        </span>
-        <span className={cn("tabular text-right font-semibold", balance < 0 ? "text-success" : "text-ink")}>
-          <span className="font-normal text-subtle sm:hidden">Bal </span>
-          {formatCurrency(balance)}
-        </span>
+      <span className={cn("tabular text-right font-semibold", debit ? "text-danger" : "text-success")}>
+        {debit ? `+${formatCurrency(debit)}` : credit ? `−${formatCurrency(credit)}` : ""}
       </span>
+      <span className="tabular text-right font-semibold text-ink">{balanceText(balance)}</span>
     </Tag>
   );
 }
+
+// Bills table: Bill | Amount | Still due.
+const BILL_GRID = "grid grid-cols-[minmax(0,1fr)_5rem_5.5rem] items-center gap-x-2";
 
 export default function HotelDetailPage() {
   const { id } = useParams();
@@ -219,6 +207,19 @@ export default function HotelDetailPage() {
 
   const { passbook } = data;
 
+  // Totals for the chosen period, for the strip under the balance.
+  const periodTotals = passbook.rows.reduce(
+    (sum, row) => {
+      if (row.type === "supply") sum.supplied += Number(row.debit || 0);
+      else if (row.type === "payment") sum.received += Number(row.credit || 0);
+      else if (row.type !== "opening") sum.other += Number(row.debit || 0) + Number(row.credit || 0);
+      return sum;
+    },
+    { supplied: 0, received: 0, other: 0 },
+  );
+  const rangeName = { this: "this month", last: "last month", all: "all time", custom: "the chosen dates" }[rangeKey];
+  const closingName = range.to && range.to < todayKey() ? `Balance on ${shortDay(range.to)}` : "Balance now";
+
   return (
     <Page>
       <PageHeader
@@ -234,32 +235,47 @@ export default function HotelDetailPage() {
       />
 
       <Card className="animate-rise overflow-hidden">
-        <div className={cn("p-4", pending < 0 ? "bg-success-soft" : "bg-danger-soft")}>
+        <div className={cn("p-4", pending > 0 ? "bg-danger-soft" : "bg-success-soft")}>
           <div className="flex items-center justify-between gap-2">
-            <p className={cn("text-sm font-semibold", pending < 0 ? "text-success" : "text-danger")}>{pending < 0 ? "Advance" : "Pending"}</p>
-            <Badge tone={hotel.paymentMode === "credit" ? "accent" : "info"}>{hotel.paymentMode === "credit" ? "Credit" : "Daily"}</Badge>
+            <p className={cn("text-sm font-semibold", pending > 0 ? "text-danger" : "text-success")}>
+              {pending > 0 ? `${hotel.name} owes you` : pending < 0 ? `${hotel.name} paid in advance` : "Nothing to collect"}
+            </p>
+            <Badge tone={hotel.paymentMode === "credit" ? "accent" : "info"}>{payModeLabel(hotel.paymentMode)}</Badge>
           </div>
-          <p className={cn("tabular mt-1 text-4xl font-bold", pending < 0 ? "text-success" : "text-ink")}>{formatCurrency(Math.abs(pending))}</p>
+          <p className={cn("tabular mt-1 text-4xl font-bold", pending > 0 ? "text-ink" : "text-success")}>{formatCurrency(Math.abs(pending))}</p>
           <p className="mt-1 text-sm text-muted">
             {unpaidBills.length > 0
-              ? `${unpaidBills.length} unpaid bill${unpaidBills.length === 1 ? "" : "s"} · oldest ${Math.max(...unpaidBills.map((bill) => bill.daysOutstanding ?? 0))} days`
-              : "All bills settled"}
+              ? `${plural(unpaidBills.length, "unpaid bill")} · oldest ${plural(Math.max(...unpaidBills.map((bill) => bill.daysOutstanding ?? 0)), "day")}`
+              : "All bills paid"}
           </p>
         </div>
+        <div className="grid grid-cols-3 divide-x divide-line border-t border-line text-center">
+          {[
+            { label: "Chicken bills", value: periodTotals.supplied, tone: "text-ink" },
+            { label: "Received", value: periodTotals.received, tone: "text-success" },
+            { label: "Food & fixes", value: periodTotals.other, tone: "text-ink" },
+          ].map((item) => (
+            <div key={item.label} className="px-2 py-2.5">
+              <p className={cn("tabular font-bold", item.tone)}>{formatCurrency(item.value)}</p>
+              <p className="text-xs text-subtle">{item.label}</p>
+            </div>
+          ))}
+        </div>
+        <p className="border-t border-line px-4 py-1.5 text-center text-xs text-subtle">Totals for {rangeName}</p>
       </Card>
 
       <div className="grid grid-cols-2 gap-3">
-        <QuickAction icon={FiDollarSign} label="Payment received" tone="bg-success-soft text-success" onClick={() => setEntrySheet({ type: "payment" })} />
-        <QuickAction icon={FiTruck} label="Supply bill" tone="bg-brand-soft text-brand-text" onClick={() => setBillSheet({})} />
-        <QuickAction icon={FiCoffee} label="Food taken" tone="bg-warning-soft text-warning" onClick={() => setEntrySheet({ type: "food" })} />
-        <QuickAction icon={FiSliders} label="Adjustment" tone="bg-surface-2 text-muted" onClick={() => setEntrySheet({ type: "adjust" })} />
+        <QuickAction icon={FiTruck} label="Chicken given" hint="Add a bill" tone="bg-brand-soft text-brand-text" onClick={() => setBillSheet({})} />
+        <QuickAction icon={FiDollarSign} label="Money received" hint="They paid you" tone="bg-success-soft text-success" onClick={() => setEntrySheet({ type: "payment" })} />
+        <QuickAction icon={FiCoffee} label="Food taken" hint="Taken off their dues" tone="bg-warning-soft text-warning" onClick={() => setEntrySheet({ type: "food" })} />
+        <QuickAction icon={FiSliders} label="Fix balance" hint="Correct a mistake" tone="bg-surface-2 text-muted" onClick={() => setEntrySheet({ type: "adjust" })} />
       </div>
 
       <Segmented
         value={activeTab}
         onChange={setTab}
         options={[
-          { value: "ledger", label: "Ledger", icon: FiBookOpen },
+          { value: "ledger", label: "All entries", icon: FiBookOpen },
           { value: "bills", label: "Bills", icon: FiList },
         ]}
       />
@@ -278,27 +294,26 @@ export default function HotelDetailPage() {
 
       {activeTab === "ledger" ? (
         <Card className="overflow-hidden">
-          {/* Under 640px each entry is a small card (date + details, then the
-              amounts); wider screens get a table whose Details column never
-              shrinks below its words. */}
-          <div className={cn(LEDGER_GRID, "hidden border-b border-line bg-surface-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-subtle sm:grid")}>
+          <div className={cn(TABLE_GRID, "border-b border-line bg-surface-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-subtle")}>
             <span>Date</span>
             <span>Details</span>
-            <span className="text-right">+Supply</span>
-            <span className="text-right">−Recd</span>
+            <span className="text-right">Amount</span>
             <span className="text-right">Balance</span>
           </div>
+          <p className="border-b border-line px-3 py-1.5 text-xs text-subtle">
+            <span className="font-semibold text-danger">+</span> adds to what they owe ·{" "}
+            <span className="font-semibold text-success">−</span> paid or taken off
+          </p>
 
-          <LedgerRow
+          <EntryRow
             date={passbook.opening.date}
-            title={range.from ? "Opening for period" : "Opening balance"}
-            note={range.from ? "Balance before this period" : ""}
+            title={range.from ? `Balance on ${shortDay(range.from)}` : "Starting balance"}
+            note={range.from ? "Before this period" : ""}
             balance={passbook.opening.balance}
-            strong
           />
 
           {passbook.rows.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-muted">No entries in this period.</p>
+            <p className="px-4 py-6 text-center text-sm text-muted">Nothing added in this period.</p>
           ) : (
             passbook.rows.map((row) => {
               const isOpening = row.type === "opening";
@@ -307,13 +322,13 @@ export default function HotelDetailPage() {
               const open = () => (isBill || (row.type === "payment" && row.source === "bill") ? setBillView(row.billId) : editable && setEntryMenu(row));
 
               return (
-                <LedgerRow
+                <EntryRow
                   key={row.id}
                   onClick={isOpening ? undefined : open}
                   date={row.date}
                   title={entryLabel(row)}
                   link={isBill}
-                  note={row.source === "bill" && row.type === "payment" ? `On bill ${row.billNumber || ""}` : row.note}
+                  note={row.source === "bill" && row.type === "payment" ? `With bill ${row.billNumber || ""}` : row.note}
                   debit={row.debit}
                   credit={row.credit}
                   balance={row.balance}
@@ -322,19 +337,26 @@ export default function HotelDetailPage() {
             })
           )}
 
-          <div className="flex items-center justify-between border-t border-line bg-surface-2 px-4 py-3">
-            <span className="font-semibold text-ink">Closing balance</span>
-            <span className={cn("tabular text-lg font-bold", passbook.closing < 0 ? "text-success" : "text-ink")}>{pendingLabel(passbook.closing)}</span>
+          <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2 px-4 py-3">
+            <span className="font-semibold text-ink">{closingName}</span>
+            <span className={cn("tabular text-right text-lg font-bold", passbook.closing < 0 ? "text-success" : passbook.closing > 0 ? "text-danger" : "text-ink")}>
+              {passbook.closing > 0 ? `Owes ${formatCurrency(passbook.closing)}` : passbook.closing < 0 ? `Advance ${formatCurrency(-passbook.closing)}` : "Nothing due"}
+            </span>
           </div>
         </Card>
       ) : (
-        <Card className="divide-y divide-line overflow-hidden">
+        <Card className="overflow-hidden">
+          <div className={cn(BILL_GRID, "border-b border-line bg-surface-2 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-subtle")}>
+            <span>Bill</span>
+            <span className="text-right">Amount</span>
+            <span className="text-right">Still due</span>
+          </div>
           {billRows.length === 0 ? (
-            <EmptyState icon={FiFileText} title="No bills in this period" text="Add a supply bill with the button above." />
+            <EmptyState icon={FiFileText} title="No bills in this period" text="Tap “Chicken given” above to add one." />
           ) : (
             billRows.map((row) => {
               const meta = statusMeta[row.status];
-              const label = row.kind === "opening" ? "Opening balance" : row.kind === "adjust" ? "Adjustment (+)" : row.billNumber;
+              const label = row.kind === "opening" ? "Old balance" : row.kind === "adjust" ? "Balance fix" : row.billNumber;
 
               return (
                 <button
@@ -342,32 +364,33 @@ export default function HotelDetailPage() {
                   type="button"
                   disabled={!row.billId}
                   onClick={() => row.billId && setBillView(row.billId)}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition enabled:hover:bg-surface-2"
+                  className={cn(BILL_GRID, "w-full border-b border-line px-4 py-3 text-left text-sm transition last:border-0 enabled:hover:bg-surface-2")}
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate font-semibold text-ink">{label}</span>
-                      <Badge tone={meta.tone}>{meta.label}</Badge>
-                    </span>
-                    <span className="block text-sm text-muted">
-                      {formatDay(row.date)} · {formatCurrency(row.billAmount)}
-                      {row.daysOutstanding !== null ? ` · ${plural(row.daysOutstanding, "day")}` : ""}
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold text-ink">{label}</span>
+                    <span className="block text-xs text-muted">
+                      {formatDay(row.date)}
+                      {row.dueAmount > 0 && row.daysOutstanding !== null ? ` · ${plural(row.daysOutstanding, "day")} ago` : ""}
                     </span>
                   </span>
-                  <span className={cn("tabular shrink-0 font-bold", row.dueAmount > 0 ? "text-danger" : "text-success")}>
-                    {row.dueAmount > 0 ? formatCurrency(row.dueAmount) : "Paid"}
+                  <span className="tabular text-right text-ink">{formatCurrency(row.billAmount)}</span>
+                  <span className="text-right">
+                    {row.dueAmount > 0 ? (
+                      <span className="tabular block font-bold text-danger">{formatCurrency(row.dueAmount)}</span>
+                    ) : null}
+                    <Badge tone={meta.tone} className="mt-0.5">{meta.label}</Badge>
                   </span>
                 </button>
               );
             })
           )}
-          <div className="flex items-center justify-between bg-surface-2 px-4 py-3">
-            <span className="font-semibold text-ink">Total due</span>
-            <span className="tabular text-lg font-bold text-ink">{formatCurrency(data.allocation.totalDue)}</span>
+          <div className="flex items-center justify-between border-t border-line bg-surface-2 px-4 py-3">
+            <span className="font-semibold text-ink">Total still due</span>
+            <span className="tabular text-lg font-bold text-danger">{formatCurrency(data.allocation.totalDue)}</span>
           </div>
           {data.allocation.advance > 0 && (
-            <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-muted">Advance held</span>
+            <div className="flex items-center justify-between border-t border-line px-4 py-3">
+              <span className="text-muted">Advance paid by them</span>
               <span className="tabular font-bold text-success">{formatCurrency(data.allocation.advance)}</span>
             </div>
           )}

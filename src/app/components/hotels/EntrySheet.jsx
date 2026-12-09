@@ -13,9 +13,9 @@ import UpiQr from "../payments/UpiQr";
 import { Button, ChipGroup, Field, Input, Segmented, Select, Sheet } from "../ui/kit";
 
 const TITLES = {
-  payment: "Payment received",
+  payment: "Money received",
   food: "Food taken",
-  adjust: "Adjustment",
+  adjust: "Fix balance",
 };
 
 const BUSY = { payment: "receive", food: "save", adjust: "save" };

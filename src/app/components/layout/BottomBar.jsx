@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   FiBarChart2,
-  FiCoffee,
   FiHome,
   FiPackage,
   FiPlus,
+  FiUsers,
 } from "react-icons/fi";
 
 import useKeyboardOpen from "@/hooks/useKeyboardOpen";
@@ -16,10 +16,10 @@ import { cn } from "../ui/kit";
 
 const menus = [
   // `also`: pages without their own tab light up their parent tab.
-  { label: "Home", href: "/", icon: FiHome, also: ["/dues", "/summary", "/customers", "/places", "/today"] },
+  { label: "Home", href: "/", icon: FiHome, also: ["/dues", "/summary", "/hotels", "/places", "/today"] },
   { label: "Orders", href: "/deliveries", icon: FiPackage },
   { label: "New order", href: "/deliveries/new", icon: FiPlus, featured: true },
-  { label: "Hotels", href: "/hotels", icon: FiCoffee },
+  { label: "Customers", href: "/customers", icon: FiUsers },
   { label: "Reports", href: "/reports", icon: FiBarChart2, also: ["/accounts"] },
 ];
 

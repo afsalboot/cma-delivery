@@ -9,8 +9,8 @@ import { FiAlertCircle, FiCoffee, FiPlus, FiSearch } from "react-icons/fi";
 
 import { invalidateHotels, useHotelsList } from "@/utils/hotelQueries";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatCurrency } from "@/utils/format";
-import { pendingLabel } from "@/utils/hotels";
+import { formatCurrency, plural } from "@/utils/format";
+import { payModeLabel } from "@/utils/hotels";
 
 import HotelFormSheet from "../components/hotels/HotelFormSheet";
 import { AnimatedNumber } from "../components/ui/motion";
@@ -18,9 +18,9 @@ import { Badge, Button, Card, ChipGroup, EmptyState, Input, ListSkeleton, Page, 
 
 const FILTERS = [
   { value: "all", label: "All" },
-  { value: "credit", label: "Credit" },
-  { value: "daily", label: "Daily with dues" },
-  { value: "overdue", label: "Overdue > 15 days" },
+  { value: "credit", label: "Pays later" },
+  { value: "daily", label: "Pays daily, owing" },
+  { value: "overdue", label: "Late (15+ days)" },
 ];
 
 export default function HotelsPage() {
@@ -56,7 +56,8 @@ export default function HotelsPage() {
     <Page>
       <PageHeader
         title="Hotels"
-        subtitle="Daily and credit accounts"
+        subtitle="Hotels you supply chicken to"
+        back
         actions={
           <Button size="sm" icon={FiPlus} onClick={() => setFormOpen(true)}>
             Hotel
@@ -66,13 +67,15 @@ export default function HotelsPage() {
 
       <Card className="animate-rise overflow-hidden">
         <div className="bg-brand-soft p-4">
-          <p className="text-sm font-semibold text-brand-text">Pending from hotels</p>
+          <p className="text-sm font-semibold text-brand-text">Hotels owe you</p>
           <p className="tabular mt-1 text-3xl font-bold text-ink">
             {totals ? <AnimatedNumber value={totals.pending} /> : "—"}
           </p>
           <p className="mt-1 text-sm text-muted">
             {totals
-              ? `${totals.hotelsWithDues} hotel${totals.hotelsWithDues === 1 ? "" : "s"} with dues${totals.overdue15 > 0 ? ` · ${totals.overdue15} overdue > 15 days` : ""}`
+              ? totals.hotelsWithDues > 0
+                ? `${plural(totals.hotelsWithDues, "hotel")} to collect from${totals.overdue15 > 0 ? ` · ${totals.overdue15} late (15+ days)` : ""}`
+                : "Nothing to collect"
               : "Loading…"}
           </p>
         </div>
@@ -113,25 +116,25 @@ export default function HotelsPage() {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className="truncate font-semibold text-ink">{hotel.name}</span>
-                  <Badge tone={hotel.paymentMode === "credit" ? "accent" : "info"}>{hotel.paymentMode === "credit" ? "Credit" : "Daily"}</Badge>
+                  <Badge tone={hotel.paymentMode === "credit" ? "accent" : "info"}>{payModeLabel(hotel.paymentMode)}</Badge>
                 </span>
                 <span className="block truncate text-sm text-muted">
-                  {[
-                    hotel.place,
-                    hotel.oldestDueDays !== null ? `oldest due ${hotel.oldestDueDays} day${hotel.oldestDueDays === 1 ? "" : "s"}` : "no dues",
-                  ]
+                  {[hotel.place, hotel.oldestDueDays !== null ? `unpaid for ${plural(hotel.oldestDueDays, "day")}` : "all paid"]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
               </span>
-              <span
-                className={cn(
-                  "tabular shrink-0 text-right font-bold",
-                  hotel.pending < 0 ? "text-success" : hotel.pending > 0 ? "text-danger" : "text-subtle",
-                  (hotel.oldestDueDays ?? 0) > 15 && "underline decoration-2 underline-offset-4",
-                )}
-              >
-                {pendingLabel(hotel.pending)}
+              <span className="shrink-0 text-right">
+                <span className="block text-xs text-subtle">{hotel.pending > 0 ? "Owes you" : hotel.pending < 0 ? "Advance" : ""}</span>
+                <span
+                  className={cn(
+                    "tabular block font-bold",
+                    hotel.pending < 0 ? "text-success" : hotel.pending > 0 ? "text-danger" : "text-subtle",
+                  )}
+                >
+                  {hotel.pending === 0 ? "Paid" : formatCurrency(Math.abs(hotel.pending))}
+                </span>
+                {(hotel.oldestDueDays ?? 0) > 15 && <Badge tone="danger" className="mt-0.5">Late</Badge>}
               </span>
             </Link>
           ))}
@@ -140,11 +143,11 @@ export default function HotelsPage() {
 
       {data && filter === "all" && !search && settledDaily.length > 0 && (
         <button type="button" onClick={() => setShowSettled((value) => !value)} className="w-full text-center text-sm font-semibold text-brand-text">
-          {showSettled ? "Hide settled daily hotels" : `Show ${settledDaily.length} settled daily hotel${settledDaily.length === 1 ? "" : "s"}`}
+          {showSettled ? "Hide hotels that have paid" : `Show ${plural(settledDaily.length, "hotel")} that ${settledDaily.length === 1 ? "has" : "have"} paid`}
         </button>
       )}
 
-      {totals?.advance > 0 && <p className="text-center text-sm text-subtle">Advances held: {formatCurrency(totals.advance)}</p>}
+      {totals?.advance > 0 && <p className="text-center text-sm text-subtle">Advance paid by hotels: {formatCurrency(totals.advance)}</p>}
 
       <HotelFormSheet
         key={formOpen ? "open" : "closed"}

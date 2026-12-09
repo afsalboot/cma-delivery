@@ -37,15 +37,15 @@ export const pendingTone = (amount) => (Number(amount) < 0 ? "success" : Number(
 export const entryLabel = (entry) => {
   switch (entry.type) {
     case "opening":
-      return "Opening balance";
+      return "Old balance brought forward";
     case "supply":
-      return `Supply ${entry.billNumber || ""}`.trim();
+      return `Chicken bill ${entry.billNumber || ""}`.trim();
     case "payment":
-      return `Payment received · ${entry.mode === "upi" ? "UPI" : "Cash"}`;
+      return `Paid by ${entry.mode === "upi" ? "UPI" : "cash"}`;
     case "food":
       return "Food taken";
     case "adjust":
-      return entry.direction === "plus" ? "Adjustment (+)" : "Adjustment (−)";
+      return entry.direction === "plus" ? "Balance fix (added)" : "Balance fix (removed)";
     default:
       return entry.type;
   }
@@ -53,9 +53,12 @@ export const entryLabel = (entry) => {
 
 export const statusMeta = {
   paid: { label: "Paid", tone: "success" },
-  partly: { label: "Partly", tone: "warning" },
-  due: { label: "Due", tone: "danger" },
+  partly: { label: "Part paid", tone: "warning" },
+  due: { label: "Not paid", tone: "danger" },
 };
+
+/** How a hotel pays, in plain words: daily = pays each bill, credit = pays later. */
+export const payModeLabel = (mode) => (mode === "daily" ? "Pays daily" : "Pays later");
 
 export const newId = () =>
   typeof crypto !== "undefined" && crypto.randomUUID

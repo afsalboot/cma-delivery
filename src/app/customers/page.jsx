@@ -60,6 +60,7 @@ export default function CustomersPage() {
       all: customers.length,
       due: customers.filter((customer) => Number(customer.totalDue || 0) > 0).length,
       balance: customers.filter((customer) => Number(customer.customerCreditBalance || 0) > 0).length,
+      nophone: customers.filter((customer) => !String(customer.phone || "").trim()).length,
     }),
     [customers],
   );
@@ -71,6 +72,7 @@ export default function CustomersPage() {
       .filter((customer) => {
         if (show === "due" && Number(customer.totalDue || 0) <= 0) return false;
         if (show === "balance" && Number(customer.customerCreditBalance || 0) <= 0) return false;
+        if (show === "nophone" && String(customer.phone || "").trim()) return false;
 
         return (
           !term ||
@@ -146,7 +148,7 @@ export default function CustomersPage() {
   if (loadError && customers.length === 0) {
     return (
       <Page>
-        <PageHeader title="Customers" back />
+        <PageHeader title="Customers" />
         <Card>
           <EmptyState title="Couldn't load customers" text={getErrorMessage(loadError, "Failed to load customers")} />
         </Card>
@@ -186,6 +188,7 @@ export default function CustomersPage() {
             { value: "all", label: "All", count: counts.all },
             { value: "due", label: "Owes money", count: counts.due },
             { value: "balance", label: "Has balance", count: counts.balance },
+            { value: "nophone", label: "No phone", count: counts.nophone },
           ]}
         />
       </div>
@@ -212,7 +215,13 @@ export default function CustomersPage() {
           <EmptyState
             icon={FiUsers}
             title="No customers found"
-            text={search ? "Try a different name, phone or place." : "Customers are added when you create a delivery."}
+            text={
+              search
+                ? "Try a different name, phone or place."
+                : show === "nophone"
+                  ? "Everyone has a phone number saved."
+                  : "Customers are added when you create a delivery."
+            }
           />
         </Card>
       ) : (

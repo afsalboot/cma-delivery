@@ -55,16 +55,17 @@ const QuickLink = ({ href, icon: Icon, label }) => (
   </Link>
 );
 
-// Hotels pending card (separate module; loads on its own so the dashboard
-// never waits for it, and stays hidden if hotels aren't set up).
+// Hotels card: the way into Hotels (no bottom tab). Loads on its own so the
+// dashboard never waits for it.
 function HotelsCard() {
-  // Shared with the Hotels tab (cached; refreshed in the background).
+  // Shared with the Hotels page (cached; refreshed in the background).
   const { data } = useHotelsList();
-  const totals = data?.hotels?.length > 0 ? data.totals : null;
 
-  if (!totals) {
+  if (!data) {
     return null;
   }
+
+  const totals = data.hotels?.length > 0 ? data.totals : null;
 
   return (
     <Link
@@ -75,15 +76,20 @@ function HotelsCard() {
         <FiCoffee size={19} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-muted">Hotels pending</span>
+        <span className="block text-sm font-medium text-muted">Hotels</span>
         <span className="block text-sm text-subtle">
-          {totals.hotelsWithDues} hotel{totals.hotelsWithDues === 1 ? "" : "s"} with dues
-          {totals.overdue15 > 0 ? ` · ${totals.overdue15} overdue` : ""}
+          {!totals
+            ? "Add the hotels you supply"
+            : totals.hotelsWithDues > 0
+              ? `${totals.hotelsWithDues} hotel${totals.hotelsWithDues === 1 ? "" : "s"} owe you${totals.overdue15 > 0 ? ` · ${totals.overdue15} late` : ""}`
+              : "Nothing to collect"}
         </span>
       </span>
-      <span className="tabular shrink-0 text-xl font-bold text-ink">
-        <AnimatedNumber value={totals.pending} />
-      </span>
+      {totals && (
+        <span className="tabular shrink-0 text-xl font-bold text-ink">
+          <AnimatedNumber value={totals.pending} />
+        </span>
+      )}
       <FiArrowRight className="shrink-0 text-subtle" />
     </Link>
   );

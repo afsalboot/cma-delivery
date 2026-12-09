@@ -86,8 +86,8 @@ export default function HotelFormSheet({ open, hotel, onClose, onSaved }) {
             value={form.paymentMode}
             onChange={(value) => setForm((current) => ({ ...current, paymentMode: value }))}
             options={[
-              { value: "daily", label: "Daily", icon: FiCalendar },
-              { value: "credit", label: "Credit", icon: FiClock },
+              { value: "daily", label: "Pays daily", icon: FiCalendar },
+              { value: "credit", label: "Pays later", icon: FiClock },
             ]}
           />
         </Field>

@@ -102,8 +102,8 @@ export default function HotelBillSheet({ open, hotel, bill, billPayment, pending
       open={open}
       onClose={onClose}
       dismissable={!saving}
-      title={editing ? `Edit ${bill.billNumber}` : "New supply bill"}
-      subtitle={`${hotel?.name || ""} · ${isDaily ? "Daily" : "Credit"}`}
+      title={editing ? `Edit ${bill.billNumber}` : "Chicken given"}
+      subtitle={`${hotel?.name || ""} · ${isDaily ? "Pays daily" : "Pays later"}`}
       footer={
         <Button block size="lg" onClick={save} loading={saving} loadingText="Saving bill" busyAnimation="deliver" disabled={amount <= 0}>
           {amount > 0 ? `Save bill ${formatCurrency(amount)}` : "Enter the bill amount"}
