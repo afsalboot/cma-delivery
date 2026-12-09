@@ -10,6 +10,7 @@ import {
   FiCoffee,
   FiCreditCard,
   FiMap,
+  FiNavigation,
   FiMapPin,
   FiPackage,
   FiPlus,
@@ -176,9 +177,14 @@ export default function Home() {
         </div>
       </Card>
 
-      <Button href="/deliveries/new" size="lg" block icon={FiPlus}>
-        New delivery
-      </Button>
+      <div className="grid grid-cols-[2fr_1fr] gap-3">
+        <Button href="/deliveries/new" size="lg" block icon={FiPlus}>
+          New delivery
+        </Button>
+        <Button href="/today" size="lg" block variant="secondary" icon={FiNavigation}>
+          Route
+        </Button>
+      </div>
 
       <div className="grid grid-cols-3 gap-3">
         <QuickLink href="/deliveries" icon={FiPackage} label="Orders" />

@@ -51,7 +51,60 @@ const withWaitingOrders = (list) => {
   return waiting.length ? [...waiting, ...list].sort((a, b) => orderTime(b) - orderTime(a)) : list;
 };
 
-const fetchAllDeliveries = async () => withWaitingOrders((await getDeliveries()).data || []);
+// Deleted with "Undo" still possible: hidden from lists, not deleted on the
+// server yet. A refresh in those seconds must not bring them back.
+const hiddenOrderIds = new Set();
+const hiddenCustomerIds = new Set();
+
+const isHidden = (order) => hiddenOrderIds.has(order._id) || hiddenCustomerIds.has(order.customer?._id);
+
+const fetchAllDeliveries = async () =>
+  withWaitingOrders(((await getDeliveries()).data || []).filter((order) => !isHidden(order)));
+
+/**
+ * Hide orders (by id) or a customer with all their orders from every list now.
+ * @returns restore() that puts them back.
+ */
+export const hideFromLists = ({ orderIds = [], customerId = null } = {}) => {
+  orderIds.forEach((id) => hiddenOrderIds.add(id));
+  if (customerId) hiddenCustomerIds.add(customerId);
+
+  const removedOrders = (getQueryData(DELIVERIES_KEY) || []).filter(isHidden);
+  const removedCustomer = customerId ? (getQueryData("customers") || []).find((item) => item._id === customerId) : null;
+
+  if (removedOrders.length && getQueryData(DELIVERIES_KEY)) {
+    setQueryData(DELIVERIES_KEY, (current) => current.filter((order) => !isHidden(order)));
+  }
+
+  if (removedCustomer) {
+    setQueryData("customers", (current) => current.filter((item) => item._id !== customerId));
+  }
+
+  return () => {
+    orderIds.forEach((id) => hiddenOrderIds.delete(id));
+    if (customerId) hiddenCustomerIds.delete(customerId);
+
+    if (removedOrders.length && getQueryData(DELIVERIES_KEY)) {
+      setQueryData(DELIVERIES_KEY, (current) =>
+        [...removedOrders.filter((order) => !current.some((item) => item._id === order._id)), ...current].sort(
+          (a, b) => orderTime(b) - orderTime(a),
+        ),
+      );
+    }
+
+    if (removedCustomer && getQueryData("customers")) {
+      setQueryData("customers", (current) =>
+        current.some((item) => item._id === customerId) ? current : [removedCustomer, ...current],
+      );
+    }
+  };
+};
+
+/** After the server delete: stop hiding (the server no longer has them). */
+export const forgetHidden = ({ orderIds = [], customerId = null } = {}) => {
+  orderIds.forEach((id) => hiddenOrderIds.delete(id));
+  if (customerId) hiddenCustomerIds.delete(customerId);
+};
 
 /** Apply orders returned by the server right away (payments, edits). */
 export const patchDeliveries = (updated = []) => {

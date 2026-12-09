@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { FiCheckSquare, FiPackage, FiPlus, FiSearch, FiSliders, FiX } from "react-icons/fi";
 
-import { useDeliveries } from "@/context/DeliveryContext";
+import { forgetHidden, hideFromLists, markOrderTotalsStale, useDeliveries } from "@/context/DeliveryContext";
+import { deleteWithUndo } from "@/utils/undoDelete";
 import { usePayment } from "@/context/PaymentContext";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { getErrorMessage } from "@/utils/errorMessage";
@@ -159,18 +160,37 @@ export default function DeliveriesPage() {
     }
   };
 
-  const confirmDeliveryDelete = () =>
-    runConfirmed(() => removeDelivery(confirmDialog.deliveryId), "Order deleted", "Delete failed");
+  // Deletes disappear at once with a few seconds to undo (utils/undoDelete).
+  const confirmDeliveryDelete = () => {
+    const id = confirmDialog.deliveryId;
+    const order = deliveries.find((item) => item._id === id);
+    setConfirmDialog({ type: null, loading: false, typedName: "" });
 
-  const confirmCustomerDelete = () =>
-    runConfirmed(
-      async () => {
-        await deleteCustomer(confirmDialog.customer._id);
-        loadDeliveries(); // background: the dialog closes as soon as the delete is done
+    deleteWithUndo({
+      label: order?.invoiceNumber ? `Order ${order.invoiceNumber} deleted` : "Order deleted",
+      hide: () => hideFromLists({ orderIds: [id] }),
+      commit: async () => {
+        await removeDelivery(id);
+        forgetHidden({ orderIds: [id] });
       },
-      "Customer deleted",
-      "Customer delete failed",
-    );
+    });
+  };
+
+  const confirmCustomerDelete = () => {
+    const customer = confirmDialog.customer;
+    setConfirmDialog({ type: null, loading: false, typedName: "" });
+
+    deleteWithUndo({
+      label: `${customer.name || "Customer"} deleted`,
+      hide: () => hideFromLists({ customerId: customer._id }),
+      commit: async () => {
+        await deleteCustomer(customer._id);
+        forgetHidden({ customerId: customer._id });
+        markOrderTotalsStale();
+        loadDeliveries();
+      },
+    });
+  };
 
   const confirmSettleCustomerCredit = () =>
     runConfirmed(
