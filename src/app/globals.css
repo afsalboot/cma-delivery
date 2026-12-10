@@ -875,12 +875,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 .form-burst { transform-origin: 50% 100%; animation: form-burst 0.45s cubic-bezier(0.22, 1.2, 0.36, 1); }
 
-.burst-dot:nth-child(even) { background: var(--highlight); }
+/* Burst dots in the same party colours as the confetti. */
+.burst-dot:nth-child(8n + 1) { background: #e3262d; }
+.burst-dot:nth-child(8n + 2) { background: #ffb020; }
+.burst-dot:nth-child(8n + 3) { background: #22c55e; }
+.burst-dot:nth-child(8n + 4) { background: #3b82f6; }
+.burst-dot:nth-child(8n + 5) { background: #a855f7; }
+.burst-dot:nth-child(8n + 6) { background: #ec4899; }
+.burst-dot:nth-child(8n + 7) { background: #06b6d4; }
+.burst-dot:nth-child(8n + 8) { background: #facc15; }
 
 /* After the burst: confetti spreads across the screen and fades (BottomBar). */
 @keyframes particle {
-  0% { transform: translate(-50%, -50%) scale(0.3) rotate(0); opacity: 1; }
-  70% { opacity: 1; }
+  0% { transform: translate(-50%, -50%) scale(0.5) rotate(0); opacity: 1; }
+  80% { opacity: 1; }
   100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--r)); opacity: 0; }
 }
 .particle {
@@ -888,7 +896,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   left: var(--x);
   top: var(--y);
   opacity: 0;
-  animation: particle 1.1s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) both;
+  animation: particle 1.4s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) both;
 }
 
 /* The + button breathes a soft ring every few seconds. */

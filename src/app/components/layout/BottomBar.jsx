@@ -24,6 +24,9 @@ const menus = [
   { label: "Reports", href: "/reports", icon: ChartIcon, also: ["/accounts"] },
 ];
 
+// Bright party colours for the confetti (logo red and amber first).
+const CONFETTI_COLORS = ["#e3262d", "#ffb020", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#06b6d4", "#facc15"];
+
 const isActive = (pathname, menu) => {
   if (menu.href === "/") {
     return (
@@ -63,7 +66,7 @@ export default function BottomBar() {
 
   useEffect(() => {
     if (!confetti) return undefined;
-    const timer = setTimeout(() => setConfetti(null), 1600);
+    const timer = setTimeout(() => setConfetti(null), 1900);
     return () => clearTimeout(timer);
   }, [confetti]);
 
@@ -82,11 +85,11 @@ export default function BottomBar() {
       id: Date.now(),
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
-      pieces: Array.from({ length: 28 }, (_, index) => {
+      pieces: Array.from({ length: 36 }, (_, index) => {
         // Mostly upward (the button sits at the bottom), fanned across the screen.
         const angle = (-180 + Math.random() * 180) * (Math.PI / 180);
         const distance = reach * (0.35 + Math.random() * 0.6);
-        const size = 6 + Math.random() * 7;
+        const size = 8 + Math.random() * 8;
 
         return {
           dx: Math.cos(angle) * distance,
@@ -94,13 +97,9 @@ export default function BottomBar() {
           rotate: Math.round(Math.random() * 540 - 270),
           size,
           round: index % 3 === 0,
-          color: [
-            "var(--brand)",
-            "var(--highlight)",
-            "var(--chrome)",
-            "var(--brand-hover)",
-          ][index % 4],
-          delay: 0.15 + Math.random() * 0.12,
+          color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+          // Leaves the button together with the dot burst, a few at a time.
+          delay: Math.random() * 0.08,
         };
       }),
     });
