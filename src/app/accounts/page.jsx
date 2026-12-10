@@ -249,10 +249,10 @@ export default function AccountsPage() {
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="From date">
-              <Input type="date" value={filters.fromDate} onChange={(event) => updateFilter("fromDate", event.target.value)} />
+              <Input type="date" clearable value={filters.fromDate} onChange={(event) => updateFilter("fromDate", event.target.value)} />
             </Field>
             <Field label="To date">
-              <Input type="date" value={filters.toDate} onChange={(event) => updateFilter("toDate", event.target.value)} />
+              <Input type="date" clearable value={filters.toDate} onChange={(event) => updateFilter("toDate", event.target.value)} />
             </Field>
           </div>
         </div>

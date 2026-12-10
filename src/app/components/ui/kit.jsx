@@ -1,11 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useRef } from "react";
+import { Children, createContext, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { FiArrowLeft, FiInbox, FiX } from "react-icons/fi";
+import { FiArrowLeft, FiCalendar, FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiInbox, FiX } from "react-icons/fi";
+
+import { istDateKey } from "@/lib/ist";
 
 import BusyAnimation from "./BusyAnimation";
 
@@ -410,15 +412,227 @@ export function Field({ label, hint, error, optional = false, className, childre
   );
 }
 
-export function Input({ className, ...props }) {
+export function Input(props) {
+  return props.type === "date" ? <DateInput {...props} /> : <TextInput {...props} />;
+}
+
+function TextInput({ className, ...props }) {
   return <input className={cn(inputClass, "aria-invalid:border-danger aria-invalid:ring-4 aria-invalid:ring-danger/10 aria-invalid:focus:border-danger aria-invalid:focus:ring-danger/15", className)} {...useFieldProps(props)} />;
 }
 
-export function Select({ className, children, ...props }) {
+// Text of an <option>: its children joined ("Bill H-1 · ₹500").
+const optionText = (children) =>
+  Children.toArray(children)
+    .map((child) => (typeof child === "string" || typeof child === "number" ? String(child) : ""))
+    .join("");
+
+// Title for a picker sheet: its Field's label ("From", "Date"), else a fallback.
+const fieldLabel = (id) => (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace("(optional)", "").trim() : "") || "";
+
+const pickerTrigger =
+  "flex items-center gap-2 text-left aria-invalid:border-danger aria-invalid:ring-4 aria-invalid:ring-danger/10";
+
+/**
+ * Dropdown in the app's own style: a field-like button that opens a list as a
+ * bottom sheet (the phone's built-in picker looks out of place). Same props as
+ * a <select> with <option> children; onChange gets { target: { value } }.
+ */
+export function Select({ className, children, value, onChange, disabled, title, ...props }) {
+  const [open, setOpen] = useState(false);
+  const fieldProps = useFieldProps(props);
+  const options = useMemo(
+    () =>
+      Children.toArray(children)
+        .filter((child) => isValidElement(child) && child.type === "option")
+        .map((child) => ({
+          value: String(child.props.value ?? optionText(child.props.children)),
+          label: optionText(child.props.children),
+          disabled: Boolean(child.props.disabled),
+        })),
+    [children],
+  );
+  const current = options.find((option) => option.value === String(value ?? "")) || options[0];
+
+  const choose = (next) => {
+    setOpen(false);
+    if (next !== String(value ?? "")) onChange?.({ target: { value: next, name: props.name } });
+  };
+
   return (
-    <select className={cn(inputClass, "pr-8", className)} {...useFieldProps(props)}>
-      {children}
-    </select>
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className={cn(inputClass, pickerTrigger, className)}
+        {...fieldProps}
+      >
+        <span className="min-w-0 flex-1 truncate">{current?.label || ""}</span>
+        <FiChevronDown size={18} className="shrink-0 text-subtle" aria-hidden="true" />
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={title || props["aria-label"] || fieldLabel(fieldProps.id) || "Choose one"}>
+        <div role="listbox" className="-mx-2 space-y-1">
+          {options.map((option) => {
+            const selected = option.value === current?.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                disabled={option.disabled}
+                onClick={() => choose(option.value)}
+                className={cn(
+                  "flex min-h-13 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] transition disabled:opacity-40",
+                  selected ? "bg-brand-soft font-semibold text-brand-text" : "font-medium text-ink hover:bg-surface-2",
+                )}
+              >
+                <span className="min-w-0 flex-1">{option.label}</span>
+                {selected && <FiCheck size={18} className="shrink-0" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+// Calendar ---------------------------------------------------------------------------
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const pad = (number) => String(number).padStart(2, "0");
+const keyOf = (year, month, day) => `${year}-${pad(month + 1)}-${pad(day)}`;
+const isDateKey = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""));
+
+/** "11 Dec 2026" from "2026-12-11". */
+const dateLabel = (key) => {
+  const [year, month, day] = key.split("-").map(Number);
+  return `${day} ${MONTHS[month - 1].slice(0, 3)} ${year}`;
+};
+
+function Calendar({ value, min, max, onPick }) {
+  const today = istDateKey();
+  const start = isDateKey(value) ? value : max && today > max ? max : today;
+  const [view, setView] = useState(() => ({ year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) - 1 }));
+
+  const firstWeekday = new Date(Date.UTC(view.year, view.month, 1)).getUTCDay();
+  const days = new Date(Date.UTC(view.year, view.month + 1, 0)).getUTCDate();
+  const cells = [...Array(firstWeekday).fill(null), ...Array.from({ length: days }, (_, index) => index + 1)];
+  const shift = (step) =>
+    setView(({ year, month }) => {
+      const next = new Date(Date.UTC(year, month + step, 1));
+      return { year: next.getUTCFullYear(), month: next.getUTCMonth() };
+    });
+  const monthStart = keyOf(view.year, view.month, 1);
+  const monthEnd = keyOf(view.year, view.month, days);
+  const canBack = !min || monthStart > min;
+  const canForward = !max || monthEnd < max;
+  const allowed = (key) => (!min || key >= min) && (!max || key <= max);
+
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <IconButton icon={FiChevronLeft} label="Previous month" variant="secondary" disabled={!canBack} onClick={() => shift(-1)} />
+        <p className="text-base font-bold text-ink" aria-live="polite">
+          {MONTHS[view.month]} {view.year}
+        </p>
+        <IconButton icon={FiChevronRight} label="Next month" variant="secondary" disabled={!canForward} onClick={() => shift(1)} />
+      </div>
+      <div className="grid grid-cols-7 gap-y-1 text-center">
+        {WEEKDAYS.map((day, index) => (
+          <span key={index} className="pb-1 text-xs font-semibold text-subtle">
+            {day}
+          </span>
+        ))}
+        {cells.map((day, index) => {
+          if (!day) return <span key={`blank-${index}`} />;
+          const key = keyOf(view.year, view.month, day);
+          const selected = key === value;
+          const isToday = key === today;
+
+          return (
+            <span key={key} className="grid place-items-center">
+              <button
+                type="button"
+                disabled={!allowed(key)}
+                aria-label={dateLabel(key)}
+                aria-pressed={selected}
+                onClick={() => onPick(key)}
+                className={cn(
+                  "tabular grid size-11 place-items-center rounded-full text-[15px] font-medium transition disabled:opacity-30",
+                  selected
+                    ? "bg-brand font-bold text-on-brand shadow-card"
+                    : isToday
+                      ? "border-2 border-brand text-brand-text"
+                      : "text-ink hover:bg-surface-2",
+                )}
+              >
+                {day}
+              </button>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Date box in the app's own style: shows "11 Dec 2026" and opens a calendar
+ * sheet. Value is "YYYY-MM-DD" (or ""), like <input type="date">; onChange gets
+ * { target: { value } }. `clearable` adds a Clear button (filters).
+ */
+export function DateInput({ className, value, onChange, min, max, disabled, placeholder = "Choose a date", clearable = false, title, type: _type, ...props }) {
+  const [open, setOpen] = useState(false);
+  const fieldProps = useFieldProps(props);
+  const today = istDateKey();
+  const todayAllowed = (!min || today >= min) && (!max || today <= max);
+
+  const pick = (next) => {
+    setOpen(false);
+    if (next !== value) onChange?.({ target: { value: next, name: props.name } });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className={cn(inputClass, pickerTrigger, className)}
+        {...fieldProps}
+      >
+        <FiCalendar size={17} className="shrink-0 text-subtle" aria-hidden="true" />
+        <span className={cn("tabular min-w-0 flex-1 truncate", !isDateKey(value) && "text-subtle")}>
+          {isDateKey(value) ? dateLabel(value) : placeholder}
+        </span>
+      </button>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title || props["aria-label"] || fieldLabel(fieldProps.id) || "Choose a date"}
+        footer={
+          <div className="flex gap-2">
+            {clearable && isDateKey(value) && (
+              <Button variant="secondary" block onClick={() => pick("")}>
+                Clear
+              </Button>
+            )}
+            <Button variant="soft" block disabled={!todayAllowed} onClick={() => pick(today)}>
+              Today
+            </Button>
+          </div>
+        }
+      >
+        <Calendar key={open ? "open" : "closed"} value={isDateKey(value) ? value : ""} min={min} max={max} onPick={pick} />
+      </Sheet>
+    </>
   );
 }
 
