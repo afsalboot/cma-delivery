@@ -51,3 +51,12 @@ next-env.d.ts
 
 # Local database backups (contain customer data)
 /backups/
+
+# crash dumps and local logs
+hs_err_pid*.log
+replay_pid*.log
+*.log
+*.err
+
+# supabase cli cache
+/supabase/.temp/
