@@ -1,18 +1,18 @@
 export const paymentMethodLabels = {
   CASH: "Cash",
   GPAY: "GPay",
-  CREDIT: "Credit",
-  SHOP_CREDIT: "Credit",
-  CUSTOMER_CREDIT: "Customer Credit",
+  CREDIT: "Pay later",
+  SHOP_CREDIT: "Pay later",
+  CUSTOMER_CREDIT: "Advance used",
   MIXED: "Mixed",
   OTHER: "Other",
 };
 
 export const paymentStatusLabels = {
-  PENDING: "Pending",
+  PENDING: "Not paid",
   PAID: "Paid",
-  PARTIAL: "Partial",
-  CREDIT: "Credit",
+  PARTIAL: "Part paid",
+  CREDIT: "Pay later",
 };
 
 const fallbackLabel = (value, fallback) => {
@@ -31,5 +31,5 @@ const fallbackLabel = (value, fallback) => {
 export const formatPaymentMethod = (method, fallback = "Not paid") =>
   paymentMethodLabels[method] || fallbackLabel(method, fallback);
 
-export const formatPaymentStatus = (status, fallback = "Pending") =>
+export const formatPaymentStatus = (status, fallback = "Not paid") =>
   paymentStatusLabels[status] || fallbackLabel(status, fallback);

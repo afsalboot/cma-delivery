@@ -65,7 +65,7 @@ export default function TransactionRow({ transaction, showCustomer = false }) {
         </p>
         {createdCredit > 0 && (
           <p className="truncate text-sm font-medium text-accent">
-            +{formatCurrency(createdCredit)} kept as customer balance
+            +{formatCurrency(createdCredit)} kept as advance
           </p>
         )}
         {isDueEntry && <p className="text-sm text-subtle">Still unpaid</p>}

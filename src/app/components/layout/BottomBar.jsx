@@ -19,7 +19,7 @@ const menus = [
     also: ["/dues", "/summary", "/hotels", "/places", "/today"],
   },
   { label: "Orders", href: "/deliveries", icon: BoxIcon },
-  { label: "New order", href: "/deliveries/new", icon: FiPlus, featured: true },
+  { label: "New delivery", href: "/deliveries/new", icon: FiPlus, featured: true },
   { label: "Customers", href: "/customers", icon: PeopleIcon },
   { label: "Reports", href: "/reports", icon: ChartIcon, also: ["/accounts"] },
 ];

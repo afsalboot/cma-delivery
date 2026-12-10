@@ -280,7 +280,7 @@ export default function CustomerCard({
           {/* 3. Earlier change still to give back */}
           {earlierChange.length > 0 && (
             <>
-              <SectionLabel amount={sumChange(earlierChange)} tone="text-accent">Earlier balance to give back</SectionLabel>
+              <SectionLabel amount={sumChange(earlierChange)} tone="text-accent">Change still to give from earlier</SectionLabel>
               <ul className="divide-y divide-line">
                 {earlierChange.map((order) => (
                   <li key={order._id} className="flex items-center gap-3 px-4 py-2.5">

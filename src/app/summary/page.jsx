@@ -203,7 +203,7 @@ export default function SummaryPage() {
               {cashInHand === null ? "—" : formatCurrency(cashInHand)}
             </p>
             <p className="mt-1 text-sm text-muted">
-              {cash ? `Cash collected − change − handed over, since ${formatDate(cash.cashInHand.since)}` : "Cash you are carrying"}
+              {cash ? `Cash collected, minus change given back and cash handed over, since ${formatDate(cash.cashInHand.since)}` : "Cash you are carrying"}
             </p>
           </div>
           <Button size="sm" icon={FiCornerUpLeft} onClick={() => setHandoverOpen(true)} disabled={!cash}>

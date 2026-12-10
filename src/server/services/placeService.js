@@ -4,7 +4,7 @@ import { DEFAULT_PLACES, cleanShortNames, placeKey, tidyPlaceName } from "@/lib/
 // Places list + keeping customers' and orders' place text in step with it.
 
 const SETUP_MESSAGE =
-  "Places are not set up yet. Run supabase/migrations/0005_places_offline.sql in the Supabase SQL editor.";
+  "The places list isn't set up on the server yet. Ask the app maker to finish setup.";
 
 // The table is missing until the migration has been run.
 const isMissingTable = (error) =>
@@ -120,7 +120,7 @@ const assertUniqueName = async (name, exceptId) => {
   const rows = unwrap(await db().from("places").select("id, name").ilike("name", likeExact(name)));
 
   if (rows.some((row) => row.id !== exceptId)) {
-    throw new Error(`"${name}" is already in the list`);
+    throw new Error(`"${name}" is already in the places list.`);
   }
 };
 
@@ -128,7 +128,7 @@ export const createPlaceService = async ({ name, shortNames } = {}) => {
   const clean = tidyPlaceName(name);
 
   if (!clean) {
-    throw new Error("Place name is required");
+    throw new Error("Enter the place name.");
   }
 
   await requireTable();
@@ -152,7 +152,7 @@ export const updatePlaceService = async (id, { name, shortNames } = {}) => {
   const current = unwrap(await db().from("places").select("*").eq("id", id).maybeSingle());
 
   if (!current) {
-    throw new Error("Place not found");
+    throw new Error("This place was deleted. Pull down to refresh.");
   }
 
   const patch = {};
@@ -161,7 +161,7 @@ export const updatePlaceService = async (id, { name, shortNames } = {}) => {
     const clean = tidyPlaceName(name);
 
     if (!clean) {
-      throw new Error("Place name is required");
+      throw new Error("Enter the place name.");
     }
 
     if (clean !== current.name) {
@@ -204,7 +204,7 @@ export const deletePlaceService = async (id, { moveTo } = {}) => {
     const target = unwrap(await db().from("places").select("*").ilike("name", likeExact(moveTo)).maybeSingle());
 
     if (!target || target.id === id) {
-      throw new Error("Choose another place to move the customers to");
+      throw new Error("Choose a different place to move the customers to.");
     }
 
     moved = await movePlaceText(current.name, target.name);
@@ -237,13 +237,13 @@ export const assignPlaceTextService = async ({ text, to } = {}) => {
   await requireTable();
 
   if (!placeKey(text) || !placeKey(to)) {
-    throw new Error("Choose the place to move them to");
+    throw new Error("Choose the place to move them to.");
   }
 
   const target = unwrap(await db().from("places").select("*").ilike("name", likeExact(String(to).trim())).maybeSingle());
 
   if (!target) {
-    throw new Error("Place not found");
+    throw new Error("This place was deleted. Pull down to refresh.");
   }
 
   const moved = await movePlaceText(text, target.name);

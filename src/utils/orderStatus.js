@@ -15,7 +15,7 @@ export const getOrderStatus = (order) => {
   }
 
   if (order?.paymentMethod === "SHOP_CREDIT") {
-    return { key: "credit", label: "On credit", tone: "danger" };
+    return { key: "credit", label: "Pay later", tone: "danger" };
   }
 
   if (order?.paymentStatus === "PARTIAL") {
@@ -39,8 +39,8 @@ export const methodTone = {
 export const transactionTypeMeta = {
   PAYMENT: { label: "Payment received", tone: "success" },
   PAYMENT_RECEIVED: { label: "Payment received", tone: "success" },
-  CREDIT: { label: "Credit (due)", tone: "danger" },
-  CUSTOMER_CREDIT: { label: "Customer credit", tone: "accent" },
+  CREDIT: { label: "Pay later (unpaid)", tone: "danger" },
+  CUSTOMER_CREDIT: { label: "Advance kept", tone: "accent" },
   CHANGE_GIVEN: { label: "Change given", tone: "warning" },
 };
 

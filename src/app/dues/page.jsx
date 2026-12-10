@@ -20,7 +20,7 @@ const remind = (row) => {
   try {
     sendDueReminder(row);
   } catch (error) {
-    toast.error(getErrorMessage(error, "Could not open WhatsApp"));
+    toast.error(getErrorMessage(error, "Couldn't open WhatsApp. Is it installed?"));
   }
 };
 

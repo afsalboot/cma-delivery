@@ -98,7 +98,7 @@ export const generateWhatsappMessage = async (deliveryId, { lang = "en" } = {}) 
   const delivery = await deliveries.findById(deliveryId, { withCustomer: true });
 
   if (!delivery) {
-    throw new Error("Delivery not found");
+    throw new Error("This order was deleted. Pull down to refresh.");
   }
 
   const t = TEXT[lang] || TEXT.en;

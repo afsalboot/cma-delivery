@@ -60,6 +60,10 @@ export const signInWithPassword = async (email, password) => {
   });
 
   if (error || !data?.session) {
+    // Tell "too many tries" and "not confirmed" apart from a wrong password.
+    const code = error?.code || "";
+    if (error?.status === 429 || /rate_limit|too_many/i.test(code)) return { failure: "rate_limited" };
+    if (/email_not_confirmed/i.test(code)) return { failure: "not_confirmed" };
     return null;
   }
 

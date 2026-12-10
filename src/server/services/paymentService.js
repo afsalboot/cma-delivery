@@ -35,7 +35,7 @@ const loadDeliveryAndCustomer = async (deliveryId, customerId = null) => {
   const delivery = await deliveries.findById(deliveryId);
 
   if (!delivery) {
-    throw new Error("Delivery not found");
+    throw new Error("This order was deleted. Pull down to refresh.");
   }
 
   return { delivery, customer: { _id: customerId || delivery.customer } };
@@ -153,7 +153,7 @@ export const addCustomerCreditService = async ({
   const extra = Number(paidAmount || 0) - Number(delivery.totalAmount || 0);
 
   if (extra <= 0) {
-    throw new Error("No customer credit created");
+    throw new Error("Nothing extra was paid, so there is no advance to keep.");
   }
 
   delivery.paidAmount = Number(paidAmount || 0);
@@ -206,7 +206,7 @@ export const customerCreditService = async ({
   );
 
   if (availableCredit < amount) {
-    throw new Error("Insufficient customer credit");
+    throw new Error("Their advance is less than this amount.");
   }
 
   applyRoundedTotal(delivery, roundedTotalAmount);
@@ -256,23 +256,23 @@ export const settleCustomerCreditService = async ({
   const settleAmount = Number(amount || deliveryCustomerCredit);
 
   if (deliveryCustomerCredit <= 0) {
-    throw new Error("No customer credit available for this order");
+    throw new Error("There is no change left to give on this order.");
   }
 
   if (availableBalance <= 0) {
-    throw new Error("No customer credit available");
+    throw new Error("This customer has no advance left.");
   }
 
   if (settleAmount <= 0) {
-    throw new Error("Invalid settle amount");
+    throw new Error("Enter an amount above ₹0.");
   }
 
   if (settleAmount > deliveryCustomerCredit) {
-    throw new Error("Settle amount exceeds order customer credit");
+    throw new Error("That is more than the change left on this order.");
   }
 
   if (settleAmount > availableBalance) {
-    throw new Error("Settle amount exceeds customer credit balance");
+    throw new Error("That is more than this customer's advance.");
   }
 
   delivery.customerCredit = Math.max(0, deliveryCustomerCredit - settleAmount);
@@ -340,18 +340,18 @@ export const payAllService = async ({
   gpayAmount = 0,
 }) => {
   if (!customerId || !Array.isArray(deliveryIds) || deliveryIds.length === 0) {
-    throw new Error("customerId and deliveryIds are required");
+    throw new Error("Choose the orders to pay.");
   }
 
   if (!["CASH", "GPAY", "MIXED"].includes(method)) {
-    throw new Error("Pay all supports Cash, GPay or Split only");
+    throw new Error("Choose Cash, GPay or Cash + GPay.");
   }
 
   let cashLeft = method === "MIXED" ? Number(cashAmount || 0) : method === "CASH" ? Number(amount || 0) : 0;
   let gpayLeft = method === "MIXED" ? Number(gpayAmount || 0) : method === "GPAY" ? Number(amount || 0) : 0;
 
   if (cashLeft + gpayLeft <= 0) {
-    throw new Error("Enter the amount received");
+    throw new Error("Enter the amount you received.");
   }
 
   const orders = [];
@@ -360,11 +360,11 @@ export const payAllService = async ({
     const delivery = await deliveries.findById(id);
 
     if (!delivery) {
-      throw new Error("Order not found");
+      throw new Error("One of these orders was deleted. Pull down to refresh.");
     }
 
     if (String(delivery.customer) !== String(customerId)) {
-      throw new Error("All orders must belong to the same customer");
+      throw new Error("Choose orders of one customer only.");
     }
 
     if (delivery.paymentStatus !== "PAID") {
@@ -373,7 +373,7 @@ export const payAllService = async ({
   }
 
   if (orders.length === 0) {
-    throw new Error("These orders are already paid");
+    throw new Error("These orders are already paid.");
   }
 
   orders.sort((a, b) => orderTime(a) - orderTime(b));
@@ -426,7 +426,7 @@ export const payAllService = async ({
 
   if (failed) {
     throw new Error(
-      `${failed.reason?.message || "Payment failed"}. ${results.length} of ${plan.length} orders were paid; refresh and pay the rest.`,
+      `Only ${results.length} of ${plan.length} orders got paid. Pull down to refresh, then pay the rest.`,
     );
   }
 
@@ -445,11 +445,11 @@ export const payAllService = async ({
  */
 export const massPayService = async ({ deliveryIds = [], method }) => {
   if (!Array.isArray(deliveryIds) || deliveryIds.length === 0) {
-    throw new Error("Select at least one order");
+    throw new Error("Choose at least one order.");
   }
 
   if (!["CASH", "GPAY"].includes(method)) {
-    throw new Error("Mass payment supports Cash or GPay");
+    throw new Error("Choose Cash or GPay.");
   }
 
   // One query for every selected order instead of one per order.
@@ -484,7 +484,7 @@ export const massPayService = async ({ deliveryIds = [], method }) => {
 
   if (failed) {
     throw new Error(
-      `${failed.reason?.message || "Payment failed"}. ${paidOrders} of ${plan.length} orders were paid; refresh and pay the rest.`,
+      `Only ${paidOrders} of ${plan.length} orders got paid. Pull down to refresh, then pay the rest.`,
     );
   }
 

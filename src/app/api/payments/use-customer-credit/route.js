@@ -19,7 +19,7 @@ export const POST = async (request) => {
         {
           success: false,
           message:
-            "customerId, deliveryId and amount are required",
+            "Enter the amount to use.",
         },
         {
           status: 400,

@@ -26,7 +26,7 @@ export const fail = (error, fallbackStatus = 500) => {
     {
       success: false,
       message: migration
-        ? `${migration.feature} needs a one-time database update (migration ${migration.file})`
+        ? `${migration.feature} isn't set up on the server yet. Ask the app maker to finish setup (${migration.file}).`
         : message,
     },
     { status: migration ? 503 : error?.status || fallbackStatus },

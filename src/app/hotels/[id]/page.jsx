@@ -75,6 +75,14 @@ const dayHeading = (key) => {
   return formatDay(key);
 };
 
+// "2 unpaid bills + earlier due" / "Earlier due": the opening amount is not a bill.
+const unpaidSummary = (rows) => {
+  const bills = rows.filter((row) => row.kind === "supply").length;
+  const other = rows.length > bills;
+  if (!bills) return "Earlier due";
+  return `${plural(bills, "unpaid bill")}${other ? " + earlier due" : ""}`;
+};
+
 // "Owes ₹6,802" / "Advance ₹500" / "Nothing due".
 const balanceText = (amount) =>
   amount > 0 ? `Owes ${formatCurrency(amount)}` : amount < 0 ? `Advance ${formatCurrency(-amount)}` : "Nothing due";
@@ -154,14 +162,21 @@ export default function HotelDetailPage() {
   );
   const unpaidBills = useMemo(() => (data?.allocation.bills || []).filter((row) => row.dueAmount > 0), [data]);
 
-  // Bills tab: bills in the range, plus anything still unpaid (dues never hide).
+  // Bills tab: real bills only (old balance and balance fixes live in History),
+  // in the range, plus any bill still unpaid (dues never hide).
   const billRows = useMemo(() => {
-    const rows = data?.allocation.bills || [];
+    const rows = (data?.allocation.bills || []).filter((row) => row.billId);
     return rows
       .filter((row) => row.dueAmount > 0 || ((!range.from || (row.date || "") >= range.from) && (!range.to || (row.date || "") <= range.to)))
       .slice()
       .reverse();
   }, [data, range]);
+  const billsDue = useMemo(
+    () => (data?.allocation.bills || []).filter((row) => row.billId).reduce((sum, row) => sum + row.dueAmount, 0),
+    [data],
+  );
+  // Still owed from the old balance / balance fixes, shown as a note under the total.
+  const otherDue = Math.max(0, (data?.allocation.totalDue || 0) - billsDue);
 
   const viewedBill = billView ? data?.bills.find((bill) => bill._id === billView) : null;
 
@@ -184,11 +199,11 @@ export default function HotelDetailPage() {
         router.replace("/hotels");
         return;
       }
-      toast.success("Deleted");
+      toast.success(confirm?.kind === "bill" ? "Bill deleted" : "Entry deleted");
       setConfirm(null);
       afterChange();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't delete"));
+      toast.error(getErrorMessage(err, "Couldn't delete. Try again."));
     } finally {
       setConfirmBusy(false);
     }
@@ -254,7 +269,7 @@ export default function HotelDetailPage() {
           </p>
           <p className="mt-2 text-sm text-muted">
             {unpaidBills.length > 0
-              ? `${plural(unpaidBills.length, "unpaid bill")} · waiting ${plural(oldestDays, "day")}${late ? " · late" : ""}`
+              ? `${unpaidSummary(unpaidBills)} · waiting ${plural(oldestDays, "day")}${late ? " · late" : ""}`
               : "No unpaid bills"}
           </p>
         </div>
@@ -283,7 +298,7 @@ export default function HotelDetailPage() {
           </button>
           <span className="text-line-strong">·</span>
           <button type="button" onClick={() => setEntrySheet({ type: "adjust" })} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-muted transition hover:bg-surface-2">
-            <FiSliders size={15} /> Fix balance
+            <FiSliders size={15} /> Correct due
           </button>
         </div>
       </Card>
@@ -328,8 +343,8 @@ export default function HotelDetailPage() {
             ))
           )}
           <p className="text-center text-xs text-subtle">
-            {range.from ? `Balance on ${shortDay(range.from)}: ` : "Started with: "}
-            <span className="font-semibold text-muted">{balanceText(passbook.opening.balance)}</span>
+            {range.from ? `They owed on ${shortDay(range.from)}: ` : "They owed at the start: "}
+            <span className="font-semibold text-muted">{passbook.opening.balance ? balanceText(passbook.opening.balance) : formatCurrency(0)}</span>
           </p>
         </div>
       ) : (
@@ -341,15 +356,14 @@ export default function HotelDetailPage() {
           ) : (
             billRows.map((row) => {
               const meta = statusMeta[row.status];
-              const label = row.kind === "opening" ? "Old balance" : row.kind === "adjust" ? "Balance fix" : `Bill ${row.billNumber}`;
+              const label = `Bill ${row.billNumber}`;
               const paidShare = row.billAmount > 0 ? Math.min(100, Math.round(((row.billAmount - row.dueAmount) / row.billAmount) * 100)) : 100;
 
               return (
                 <button
                   key={row.id}
                   type="button"
-                  disabled={!row.billId}
-                  onClick={() => row.billId && setBillView(row.billId)}
+                  onClick={() => setBillView(row.billId)}
                   className="block w-full rounded-2xl border border-line bg-surface p-4 text-left shadow-card transition enabled:hover:bg-surface-2 enabled:active:scale-[0.99]"
                 >
                   <span className="flex items-start justify-between gap-3">
@@ -380,11 +394,17 @@ export default function HotelDetailPage() {
             })
           )}
           <Card className="flex items-center justify-between px-4 py-3">
-            <span className="font-semibold text-ink">Total still to pay</span>
-            <span className={cn("tabular text-lg font-bold", data.allocation.totalDue > 0 ? "text-danger" : "text-success")}>
-              {formatCurrency(data.allocation.totalDue)}
+            <span className="font-semibold text-ink">Bills still to pay</span>
+            <span className={cn("tabular text-lg font-bold", billsDue > 0 ? "text-danger" : "text-success")}>
+              {formatCurrency(billsDue)}
             </span>
           </Card>
+          {otherDue > 0 && (
+            <p className="text-center text-sm text-subtle">
+              Plus earlier due <span className="tabular font-semibold text-danger">{formatCurrency(otherDue)}</span> (see History).
+              Total they owe: {formatCurrency(data.allocation.totalDue)}.
+            </p>
+          )}
           {data.allocation.advance > 0 && (
             <p className="text-center text-sm text-subtle">
               Advance paid by them: <span className="font-semibold text-success">{formatCurrency(data.allocation.advance)}</span>
@@ -483,9 +503,9 @@ export default function HotelDetailPage() {
         }
         description={
           confirm?.kind === "hotel"
-            ? "All bills, payments and ledger entries of this hotel will be deleted. This can't be undone."
+            ? "All bills and payments of this hotel will be deleted. This can't be undone."
             : confirm?.kind === "bill"
-              ? "The bill and any payment typed on it are removed. Payments added on this page stay and are re-applied to other bills."
+              ? "The bill and any payment saved with it are deleted. Other payments stay and pay off other bills instead."
               : confirm
                 ? `${entryLabel(confirm.target)} of ${formatCurrency(confirm.target.amount)} on ${formatDay(confirm.target.date)} will be removed.`
                 : ""

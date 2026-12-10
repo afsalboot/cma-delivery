@@ -89,7 +89,7 @@ export default function CustomerDeliveriesPage() {
         oldest: oldestOpen?.deliveryDate || oldestOpen?.createdAt,
       });
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not open WhatsApp"));
+      toast.error(getErrorMessage(error, "Couldn't open WhatsApp. Is it installed?"));
     }
   };
 
@@ -100,7 +100,7 @@ export default function CustomerDeliveriesPage() {
       setSelectedOrder(null);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Payment failed"));
+      toast.error(getErrorMessage(error, "Couldn't save the payment. Try again."));
     }
   };
 

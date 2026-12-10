@@ -59,7 +59,7 @@ export default function PlacesPage() {
       toast.success(typeof success === "function" ? success(result) : success);
       return true;
     } catch (actionError) {
-      toast.error(getErrorMessage(actionError, "Could not save"));
+      toast.error(getErrorMessage(actionError, "Couldn't save. Try again."));
       return false;
     } finally {
       setSaving(false);
@@ -70,7 +70,7 @@ export default function PlacesPage() {
     event?.preventDefault();
 
     if (!form.name.trim()) {
-      toast.error("Place name is required");
+      toast.error("Enter the place name.");
       return;
     }
 
@@ -133,7 +133,7 @@ export default function PlacesPage() {
 
       {error && !data && (
         <Card>
-          <EmptyState title="Couldn't load places" text={getErrorMessage(error, "Check the internet and try again.")} />
+          <EmptyState title="Couldn't load places" text={getErrorMessage(error, "Check your internet and try again.")} />
         </Card>
       )}
 
@@ -141,8 +141,7 @@ export default function PlacesPage() {
         <Card className="flex gap-3 border-warning bg-warning-soft p-4 text-warning">
           <FiAlertTriangle size={18} className="mt-0.5 shrink-0" />
           <p className="text-sm">
-            Places are not set up in the database yet, so this is the built-in list and it can&apos;t be changed. Run{" "}
-            <b>supabase/migrations/0005_places_offline.sql</b> in the Supabase SQL editor.
+            The places list isn&apos;t set up on the server yet, so you see the built-in list and can&apos;t change it. Ask the app maker to finish setup.
           </p>
         </Card>
       )}
@@ -150,8 +149,8 @@ export default function PlacesPage() {
       {unsorted.length > 0 && !data?.setupNeeded && (
         <Card className="overflow-hidden">
           <div className="border-b border-line bg-warning-soft px-4 py-3">
-            <p className="font-semibold text-warning">Needs sorting</p>
-            <p className="text-sm text-warning">Place names typed differently. Move each to the right place.</p>
+            <p className="font-semibold text-warning">Spellings to fix</p>
+            <p className="text-sm text-warning">These place names were typed differently. Move each one to the correct place.</p>
           </div>
           <ul className="divide-y divide-line">
             {unsorted.map((row) => (

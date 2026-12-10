@@ -255,7 +255,7 @@ function EditOrderForm({ delivery }) {
     );
 
     if (incomplete) {
-      toast.error("Fill in every purchase, or remove the empty one");
+      toast.error("Fill in every item, or remove the empty one.");
       return;
     }
 
@@ -272,7 +272,7 @@ function EditOrderForm({ delivery }) {
       router.push(`/deliveries/${delivery._id}`);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Could not save changes"));
+      toast.error(getErrorMessage(error, "Couldn't save the changes. Try again."));
     } finally {
       setSaving(false);
     }
@@ -409,7 +409,7 @@ export default function UpdateDelivery() {
       <Page>
         <PageHeader title="Edit order" back />
         <Card>
-          <EmptyState title="Order not found" text="It may have been deleted." />
+          <EmptyState title="Order not found" text="This order was deleted, or the link is wrong." />
         </Card>
       </Page>
     );

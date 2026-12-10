@@ -356,7 +356,7 @@ const drawBill = (doc, delivery, { logo, gpay, upiQr }, billName) => {
   }
 
   if (due > 0) {
-    row(delivery.paymentStatus === "CREDIT" ? "On credit" : "Balance due", money(due), RED, true);
+    row(delivery.paymentStatus === "CREDIT" ? "To pay later" : "Amount due", money(due), RED, true);
   }
 
   if (change > 0) {
@@ -364,7 +364,7 @@ const drawBill = (doc, delivery, { logo, gpay, upiQr }, billName) => {
   }
 
   if (customerCredit > 0) {
-    row("Your credit with us", money(customerCredit), GREEN);
+    row("Your advance with us", money(customerCredit), GREEN);
   }
 
   if (isPaid) {

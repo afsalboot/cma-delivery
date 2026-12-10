@@ -25,7 +25,7 @@ export const dueReminderText = ({ name, due, orders, oldest }, lang = getShopSet
     `Hi ${String(name || "").trim() || "there"},`,
     "",
     `This is a friendly reminder from ${SHOP.name}.`,
-    `Pending amount: *${formatCurrency(due)}*${orders ? ` (${orders} order${orders === 1 ? "" : "s"}${oldest ? ` since ${formatDate(oldest)}` : ""})` : ""}.`,
+    `Amount to pay: *${formatCurrency(due)}*${orders ? ` (${orders} order${orders === 1 ? "" : "s"}${oldest ? ` since ${formatDate(oldest)}` : ""})` : ""}.`,
     "",
     `You can pay by GPay to ${SHOP.gpay}.`,
     "Thank you!",

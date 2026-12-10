@@ -56,9 +56,9 @@ const draw = (doc, { hotel, passbook, range }, images) => {
   font("bold", 6.5);
   text("DATE", COLS.date + 1, y + 4);
   text("DETAILS", COLS.details, y + 4);
-  text("+SUPPLY", COLS.debit, y + 4, { align: "right" });
-  text("-RECEIVED", COLS.credit, y + 4, { align: "right" });
-  text("BALANCE", COLS.balance - 1, y + 4, { align: "right" });
+  text("+CHICKEN", COLS.debit, y + 4, { align: "right" });
+  text("-PAID", COLS.credit, y + 4, { align: "right" });
+  text("DUE", COLS.balance - 1, y + 4, { align: "right" });
   y += 6;
 
   const row = ({ date, label, sub, debit, credit, balance, bold }) => {
@@ -90,7 +90,7 @@ const draw = (doc, { hotel, passbook, range }, images) => {
 
   row({
     date: passbook.opening.date ? dayShort(passbook.opening.date) : "",
-    label: range.from ? "Opening balance (period)" : "Opening balance",
+    label: range.from ? "Due at start of period" : "Due at start",
     balance: passbook.opening.balance,
     bold: true,
   });
@@ -115,7 +115,8 @@ const draw = (doc, { hotel, passbook, range }, images) => {
   }
 
   // Totals for the period
-  const supplied = passbook.rows.reduce((sum, entry) => sum + entry.debit, 0);
+  const supplied = passbook.rows.reduce((sum, entry) => sum + (entry.type === "supply" ? entry.debit : 0), 0);
+  const otherAdded = passbook.rows.reduce((sum, entry) => sum + (entry.type === "supply" ? 0 : entry.debit), 0);
   const received = passbook.rows.reduce((sum, entry) => sum + entry.credit, 0);
 
   y += 5;
@@ -129,15 +130,16 @@ const draw = (doc, { hotel, passbook, range }, images) => {
     y += 4.8;
   };
 
-  total("Supplied", money(supplied));
-  total("Received / deducted", money(received), GREEN);
+  total("Chicken given", money(supplied));
+  if (otherAdded > 0) total("Earlier due / due corrected", money(otherAdded));
+  total("Paid + food taken", money(received), GREEN);
   y += 1.5;
   doc.setFillColor(...SOFT);
   doc.roundedRect(labelX - 2, y - 4.2, right - labelX + 2, 7, 1.5, 1.5, "F");
   const closing = passbook.closing;
   font("bold", 10.5);
   color(closing < 0 ? GREEN : closing > 0 ? RED : INK);
-  text(closing < 0 ? "Advance" : "Balance due", labelX, y + 0.5);
+  text(closing < 0 ? "Advance (paid extra)" : "Due now", labelX, y + 0.5);
   text(money(Math.abs(closing)), right - 2, y + 0.5, { align: "right" });
   y += 8;
 

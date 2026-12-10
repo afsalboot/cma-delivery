@@ -69,7 +69,7 @@ export default function PlacePicker({ value, onChange, label = "Place", hint, op
         choose(newName);
         toast("No internet: place used for this order. Add it in Places later.");
       } else {
-        toast.error(getErrorMessage(error, "Could not add the place"));
+        toast.error(getErrorMessage(error, "Couldn't add the place. Try again."));
       }
     } finally {
       setAdding(false);

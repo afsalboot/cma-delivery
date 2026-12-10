@@ -23,7 +23,7 @@ export const GET = async (_, context) => {
         message: error.message,
       },
       {
-        status: error.message === "Delivery not found" ? 404 : 500,
+        status: error.message === "This order was deleted. Pull down to refresh." ? 404 : 500,
       },
     );
   }
@@ -51,7 +51,7 @@ export const PUT = async (
         {
           success: false,
           message:
-            "Delivery not found",
+            "This order was deleted. Pull down to refresh.",
         },
         {
           status: 404,
@@ -86,7 +86,7 @@ export const DELETE = async (_, context) => {
 
     if (!deletedDelivery) {
       return NextResponse.json(
-        { success: false, message: "Delivery not found" },
+        { success: false, message: "This order was deleted. Pull down to refresh." },
         { status: 404 }
       );
     }

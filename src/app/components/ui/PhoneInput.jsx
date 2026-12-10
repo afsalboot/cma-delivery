@@ -29,7 +29,7 @@ export default function PhoneInput({ value, onChange, onPick, className, ...prop
       const contact = await pickContactPhone();
       if (contact) onPick(contact);
     } catch {
-      toast.error("Could not open contacts");
+      toast.error("Couldn't open your contacts. Type the number instead.");
     } finally {
       setBusy(false);
     }

@@ -10,7 +10,7 @@ export const POST = async (request) => {
       return NextResponse.json(
         {
           success: false,
-          message: "customerId and deliveryId are required",
+          message: "Choose the order first.",
         },
         {
           status: 400,

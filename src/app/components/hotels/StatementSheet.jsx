@@ -19,7 +19,8 @@ import { Button, Row, Sheet } from "../ui/kit";
  */
 export default function StatementSheet({ open, hotel, passbook, range, onClose }) {
   const [busy, setBusy] = useState(false);
-  const supplied = passbook.rows.reduce((sum, row) => sum + row.debit, 0);
+  const supplied = passbook.rows.reduce((sum, row) => sum + (row.type === "supply" ? row.debit : 0), 0);
+  const otherAdded = passbook.rows.reduce((sum, row) => sum + (row.type === "supply" ? 0 : row.debit), 0);
   const received = passbook.rows.reduce((sum, row) => sum + row.credit, 0);
 
   const share = async () => {
@@ -50,10 +51,11 @@ export default function StatementSheet({ open, hotel, passbook, range, onClose }
       }
     >
       <div className="divide-y divide-line rounded-xl bg-surface-2 px-4 py-1">
-        <Row label="Opening balance" value={pendingLabel(passbook.opening.balance)} />
-        <Row label={`Supplied (${passbook.rows.filter((row) => row.debit).length})`} value={formatCurrency(supplied)} />
-        <Row label="Received / deducted" value={formatCurrency(received)} tone="success" />
-        <Row label="Closing balance" value={pendingLabel(passbook.closing)} strong />
+        <Row label={range.from ? `Due on ${formatDay(range.from)}` : "Due at start"} value={pendingLabel(passbook.opening.balance)} />
+        <Row label={`Chicken given (${passbook.rows.filter((row) => row.type === "supply").length})`} value={formatCurrency(supplied)} />
+        {otherAdded > 0 && <Row label="Earlier due / due corrected" value={formatCurrency(otherAdded)} />}
+        <Row label="Paid + food taken" value={formatCurrency(received)} tone="success" />
+        <Row label={passbook.closing < 0 ? "Advance now" : "Due now"} value={pendingLabel(passbook.closing)} strong />
       </div>
       <p className="mt-3 text-sm text-subtle">
         Change the period with the date chips on the hotel page before sharing.

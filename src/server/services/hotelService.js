@@ -20,7 +20,7 @@ const money = (value, label = "Amount") => {
   const amount = Math.round(Number(value) * 100) / 100;
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    throw new HotelError(`${label} must be above 0`);
+    throw new HotelError(`${label} must be more than ₹0.`);
   }
 
   return amount;
@@ -32,7 +32,7 @@ const isoDate = (value, label = "Date") => {
   }
 
   if (!DATE_RE.test(String(value))) {
-    throw new HotelError(`${label} must be YYYY-MM-DD`);
+    throw new HotelError(`${label}: choose a valid date.`);
   }
 
   return String(value);
@@ -42,7 +42,7 @@ const requireHotel = async (id) => {
   const hotel = await hotels.get(id);
 
   if (!hotel) {
-    throw new HotelError("Hotel not found", 404);
+    throw new HotelError("This hotel was deleted. Go back and refresh.", 404);
   }
 
   return hotel;
@@ -63,7 +63,7 @@ const cleanHotel = (input, { partial = false } = {}) => {
   if (!partial || input.name !== undefined) {
     const name = String(input.name || "").trim();
     if (!name) {
-      throw new HotelError("Hotel name is required");
+      throw new HotelError("Enter the hotel name.");
     }
     hotel.name = name.slice(0, 120);
   }
@@ -75,7 +75,7 @@ const cleanHotel = (input, { partial = false } = {}) => {
   if (!partial || input.paymentMode !== undefined) {
     const mode = input.paymentMode || "credit";
     if (!MODES.has(mode)) {
-      throw new HotelError("Payment mode must be daily or credit");
+      throw new HotelError("Choose Pays daily or Pays later.");
     }
     hotel.paymentMode = mode;
   }
@@ -83,12 +83,12 @@ const cleanHotel = (input, { partial = false } = {}) => {
   if (input.openingBalance !== undefined) {
     const value = Math.round(Number(input.openingBalance || 0) * 100) / 100;
     if (!Number.isFinite(value)) {
-      throw new HotelError("Opening balance must be a number");
+      throw new HotelError("Earlier due must be a number.");
     }
     hotel.openingBalance = value;
   }
 
-  const date = isoDate(input.openingBalanceDate, "Opening balance date");
+  const date = isoDate(input.openingBalanceDate, "Earlier due date");
   if (date) hotel.openingBalanceDate = date;
 
   return hotel;
@@ -182,12 +182,12 @@ export const saveHotelBillService = async (input) => {
     const paid = Math.round(Number(input.payment.amount || 0) * 100) / 100;
 
     if (!Number.isFinite(paid) || paid < 0) {
-      throw new HotelError("Paid amount can't be negative");
+      throw new HotelError("Paid amount can't be below ₹0.");
     }
 
     const mode = input.payment.mode || "cash";
     if (!PAY_MODES.has(mode)) {
-      throw new HotelError("Payment mode must be cash or upi");
+      throw new HotelError("Choose Cash or UPI.");
     }
 
     payment = { amount: paid, mode, note: String(input.payment.note || "").slice(0, 200) };
@@ -244,7 +244,7 @@ const cleanEntry = (input, { partial = false, type } = {}) => {
 
   if (type === "payment") {
     if (!partial || input.mode !== undefined) {
-      if (!PAY_MODES.has(input.mode)) throw new HotelError("Choose Cash or UPI");
+      if (!PAY_MODES.has(input.mode)) throw new HotelError("Choose Cash or UPI.");
       entry.mode = input.mode;
     }
     if (input.allocatedTo !== undefined) {
@@ -253,7 +253,7 @@ const cleanEntry = (input, { partial = false, type } = {}) => {
   }
 
   if (type === "adjust" && (!partial || input.direction !== undefined)) {
-    if (!["plus", "minus"].includes(input.direction)) throw new HotelError("Choose plus or minus");
+    if (!["plus", "minus"].includes(input.direction)) throw new HotelError("Choose Add to due or Reduce due.");
     entry.direction = input.direction;
   }
 
@@ -262,7 +262,7 @@ const cleanEntry = (input, { partial = false, type } = {}) => {
 
 export const addHotelEntryService = async (input) => {
   if (!ENTRY_TYPES.has(input.type)) {
-    throw new HotelError("Entry type must be payment, food or adjust");
+    throw new HotelError("Choose money received, food taken or correct the due.");
   }
 
   // The client sends its own id, so a retried save returns the first one.
@@ -282,11 +282,11 @@ const requireManualEntry = async (id) => {
   const entry = await hotelLedger.get(id);
 
   if (!entry) {
-    throw new HotelError("Entry not found", 404);
+    throw new HotelError("This entry was already deleted. Pull down to refresh.", 404);
   }
 
   if (entry.source !== "manual" || entry.type === "supply") {
-    throw new HotelError("This entry belongs to a supply bill. Edit it from the bill.");
+    throw new HotelError("This payment was saved with a chicken bill. Open the bill to change it.");
   }
 
   return entry;

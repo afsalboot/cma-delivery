@@ -44,7 +44,7 @@ export default function CustomerDetailPage() {
       setTransactions(accountsData.data?.transactions || []);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Failed to load customer history"));
+      toast.error(getErrorMessage(error, "Couldn't load this customer. Pull down to try again."));
     } finally {
       setLoading(false);
     }
@@ -115,7 +115,7 @@ export default function CustomerDetailPage() {
             <p className={`tabular mt-0.5 font-bold ${due > 0 ? "text-danger" : "text-ink"}`}>{formatCurrency(due)}</p>
           </div>
           <div>
-            <p className="text-xs font-medium text-subtle">{balance > 0 ? "Their balance" : "Total paid"}</p>
+            <p className="text-xs font-medium text-subtle">{balance > 0 ? "Their advance" : "Total paid"}</p>
             <p className={`tabular mt-0.5 font-bold ${balance > 0 ? "text-accent" : "text-success"}`}>
               {formatCurrency(balance > 0 ? balance : totalPaid)}
             </p>
@@ -141,7 +141,7 @@ export default function CustomerDetailPage() {
       <Card className="overflow-hidden">
         <CardHeader title="Payment history" subtitle={plural(transactions.length, "entry", "entries")} icon={FiFileText} />
         {transactions.length === 0 ? (
-          <EmptyState title="No payments yet" text="Payments and credit for this customer will appear here." />
+          <EmptyState title="No payments yet" text="Payments, pay later orders and advance for this customer will show here." />
         ) : (
           groupedTransactions.map((group) => (
             <div key={group.key}>

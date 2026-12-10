@@ -85,7 +85,7 @@ export const getCashInHand = async (tzOffset = 0) => {
 /** Money for one day (from/to are ISO times of the local day) + cash in hand. */
 export const getCashSummaryService = async ({ from, to, tzOffset = 0 }) => {
   if (!from || !to) {
-    throw new Error("from and to are required");
+    throw new Error("Choose a start date and an end date.");
   }
 
   const [rows, dayHandovers, cashInHand, dayOrders, dues] = await Promise.all([
@@ -113,7 +113,7 @@ export const createHandoverService = async ({ amount, notes = "" }) => {
   const value = Math.round(Number(amount) * 100) / 100;
 
   if (!Number.isFinite(value) || value <= 0) {
-    throw new Error("Enter an amount above 0");
+    throw new Error("Enter an amount above ₹0.");
   }
 
   return handovers.create({ amount: value, notes: String(notes || "").slice(0, 200) });
@@ -123,7 +123,7 @@ export const deleteHandoverService = async (id) => {
   const removed = await handovers.remove(id);
 
   if (!removed) {
-    throw new Error("Handover not found");
+    throw new Error("This handover was already removed. Pull down to refresh.");
   }
 
   return removed;

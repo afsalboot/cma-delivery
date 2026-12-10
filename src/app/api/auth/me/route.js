@@ -7,7 +7,7 @@ export const GET = async (request) => {
   const user = await verifyAccessToken(bearerToken(request));
 
   if (!user) {
-    return NextResponse.json({ message: "Not logged in" }, { status: 401 });
+    return NextResponse.json({ message: "You are logged out. Log in again." }, { status: 401 });
   }
 
   return NextResponse.json({ user });

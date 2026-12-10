@@ -10,7 +10,7 @@ export const fail = (error, status = 500) =>
     {
       success: false,
       message: isMissingTable(error)
-        ? "Cash in hand needs a one-time database update (migration 0003_cash_handovers.sql)"
+        ? "Cash in hand isn't set up on the server yet. Ask the app maker to finish setup."
         : error?.message || "Internal Server Error",
     },
     { status },

@@ -72,7 +72,7 @@ export default function AccountsPage() {
   });
   const accounts = data || emptyAccounts;
   const loading = !data && !loadError ? true : fetching && !data;
-  const error = loadError ? getErrorMessage(loadError, "Failed to load accounts") : "";
+  const error = loadError ? getErrorMessage(loadError, "Check your internet and try again.") : "";
   const loadAccounts = refetch;
 
   const updateFilter = (name, value) =>
@@ -105,7 +105,7 @@ export default function AccountsPage() {
 
   return (
     <Page>
-      <PageHeader title="Accounts" subtitle="Every payment, credit and change entry" backHref="/reports" />
+      <PageHeader title="Accounts" subtitle="Every payment, pay later, advance and change" backHref="/reports" />
 
       {/* Totals for the current filters */}
       <Card className="grid grid-cols-2 divide-x divide-y divide-line overflow-hidden">
@@ -114,11 +114,11 @@ export default function AccountsPage() {
           <p className="tabular mt-0.5 font-bold text-success">{formatCurrency(summary.PAYMENT)}</p>
         </div>
         <div className="p-3">
-          <p className="text-xs font-medium text-subtle">Credit given</p>
+          <p className="text-xs font-medium text-subtle">Pay later</p>
           <p className="tabular mt-0.5 font-bold text-danger">{formatCurrency(summary.CREDIT)}</p>
         </div>
         <div className="p-3">
-          <p className="text-xs font-medium text-subtle">Customer balance</p>
+          <p className="text-xs font-medium text-subtle">Advance kept</p>
           <p className="tabular mt-0.5 font-bold text-accent">{formatCurrency(summary.CUSTOMER_CREDIT)}</p>
         </div>
         <div className="p-3">
@@ -134,7 +134,7 @@ export default function AccountsPage() {
             type="search"
             value={filters.search}
             onChange={(event) => updateFilter("search", event.target.value)}
-            placeholder="Search customer, invoice, place"
+            placeholder="Search name, bill no. or place"
             className={cn(inputClass, "pl-10")}
           />
         </label>
@@ -164,8 +164,8 @@ export default function AccountsPage() {
         options={[
           { value: "", label: "All" },
           { value: "PAYMENT", label: "Payments" },
-          { value: "CREDIT", label: "Credit" },
-          { value: "CUSTOMER_CREDIT", label: "Customer balance" },
+          { value: "CREDIT", label: "Pay later" },
+          { value: "CUSTOMER_CREDIT", label: "Advance" },
           { value: "CHANGE_GIVEN", label: "Change given" },
         ]}
       />
@@ -183,11 +183,11 @@ export default function AccountsPage() {
 
       {error && !data ? (
         <Card>
-          <EmptyState title="Could not load accounts" text={error} action={<Button onClick={() => loadAccounts()}>Try again</Button>} />
+          <EmptyState title="Couldn't load accounts" text={error} action={<Button onClick={() => loadAccounts()}>Try again</Button>} />
         </Card>
       ) : accounts.transactions.length === 0 ? (
         <Card>
-          <EmptyState icon={FiBookOpen} title="No entries found" text={hasActiveFilters ? "Try different filters." : "Payments will appear here."} />
+          <EmptyState icon={FiBookOpen} title="Nothing here yet" text={hasActiveFilters ? "Nothing matches these filters. Try other filters." : "Payments, pay later orders and change given will show here."} />
         </Card>
       ) : (
         <Card className="overflow-hidden">

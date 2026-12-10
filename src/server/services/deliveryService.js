@@ -87,11 +87,11 @@ export const createDeliveryService = async (payload) => {
 
   // Validate before reserving an invoice number, so errors don't leave gaps.
   if (totalAmount <= 0) {
-    throw new Error("Total amount is required");
+    throw new Error("Enter the order amount.");
   }
 
   if (!customerName && !phone) {
-    throw new Error("Customer name is required");
+    throw new Error("Enter the customer's name.");
   }
 
   // Orders saved offline carry an id made on the phone. Uploading the same
@@ -135,7 +135,7 @@ export const createDeliveryService = async (payload) => {
 
   if (!customer) {
     if (!customerName) {
-      throw new Error("Customer name is required");
+      throw new Error("Enter the customer's name.");
     }
 
     customer = await customers.create({
@@ -263,7 +263,7 @@ export const getDeliveryByIdService = async (id) => {
   const delivery = await deliveries.findById(id, { withCustomer: true });
 
   if (!delivery) {
-    throw new Error("Delivery not found");
+    throw new Error("This order was deleted. Pull down to refresh.");
   }
 
   return delivery;
@@ -284,13 +284,13 @@ export const updateDeliveryService = async (id, payload) => {
     const nextTotal = Number(payload.totalAmount);
 
     if (!(nextTotal > 0)) {
-      throw new Error("Bill amount must be more than 0");
+      throw new Error("Enter a bill amount above ₹0.");
     }
 
     // Lowering the bill below what was paid would silently create a refund.
     if (nextTotal < Number(delivery.paidAmount || 0)) {
       throw new Error(
-        `Bill can't be less than the ${delivery.paidAmount} already paid`,
+        `The bill can't be less than ₹${delivery.paidAmount}, because that much is already paid.`,
       );
     }
 

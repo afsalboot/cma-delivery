@@ -17,7 +17,7 @@ export const POST = async (request) => {
         const delivery = await deliveries.findById(body.deliveryId);
 
         if (!delivery) {
-          throw new Error("Delivery not found");
+          throw new Error("This order was deleted. Pull down to refresh.");
         }
 
         return customerCreditService({

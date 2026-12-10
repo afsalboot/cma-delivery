@@ -64,7 +64,7 @@ export default function DeliveryDetailPage() {
           <EmptyState
             icon={FiPackage}
             title="Order not found"
-            text="It may have been deleted."
+            text="This order was deleted, or the link is wrong."
             action={<Button href="/deliveries" variant="secondary">Go to orders</Button>}
           />
         </Card>
@@ -88,7 +88,7 @@ export default function DeliveryDetailPage() {
       await sendBillOnWhatsapp(delivery);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Failed to open WhatsApp bill"));
+      toast.error(getErrorMessage(error, "Couldn't open WhatsApp. Is it installed?"));
     }
   };
 
@@ -101,11 +101,11 @@ export default function DeliveryDetailPage() {
         deliveryId: delivery._id,
         amount: customerCredit,
       });
-      toast.success("Change given and closed");
+      toast.success("Marked as given back");
       setSettleDialogOpen(false);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Failed to close customer credit"));
+      toast.error(getErrorMessage(error, "Couldn't mark the change as given. Try again."));
     } finally {
       setSettleLoading(false);
     }
@@ -118,7 +118,7 @@ export default function DeliveryDetailPage() {
       setPaymentModalOpen(false);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Payment failed"));
+      toast.error(getErrorMessage(error, "Couldn't save the payment. Try again."));
     }
   };
 

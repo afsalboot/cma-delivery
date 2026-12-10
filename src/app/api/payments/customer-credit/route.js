@@ -26,7 +26,7 @@ export const POST = async (
         {
           success: false,
           message:
-            "deliveryId, paidAmount and method are required",
+            "Enter the amount and how they paid.",
         },
         {
           status: 400,

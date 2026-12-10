@@ -28,7 +28,7 @@ export default function ShopSettingsSheet({ open, onClose }) {
 
       if (enabled && !(await requestReminderPermission())) {
         enabled = false;
-        toast.error("Allow notifications for CMA Delivery to get the reminder");
+        toast.error("Allow notifications for CMA Delivery in phone settings to get the reminder.");
       }
 
       saveShopSettings({
@@ -41,7 +41,7 @@ export default function ShopSettingsSheet({ open, onClose }) {
       onClose();
     } catch (error) {
       console.error(error);
-      toast.error("Could not turn on the reminder. Please try again.");
+      toast.error("Couldn't turn on the reminder. Try again.");
     } finally {
       setSaving(false);
     }

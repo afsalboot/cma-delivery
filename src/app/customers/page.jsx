@@ -109,7 +109,7 @@ export default function CustomersPage() {
     }
 
     if (!form.name.trim()) {
-      toast.error("Customer name is required");
+      toast.error("Enter the customer's name.");
       return;
     }
 
@@ -130,7 +130,7 @@ export default function CustomersPage() {
       setForm(emptyForm);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Failed to update customer"));
+      toast.error(getErrorMessage(error, "Couldn't save the customer. Try again."));
     } finally {
       setSaving(false);
     }
@@ -150,7 +150,7 @@ export default function CustomersPage() {
       <Page>
         <PageHeader title="Customers" />
         <Card>
-          <EmptyState title="Couldn't load customers" text={getErrorMessage(loadError, "Failed to load customers")} />
+          <EmptyState title="Couldn't load customers" text={getErrorMessage(loadError, "Check your internet and try again.")} />
         </Card>
       </Page>
     );
@@ -187,7 +187,7 @@ export default function CustomersPage() {
           options={[
             { value: "all", label: "All", count: counts.all },
             { value: "due", label: "Owes money", count: counts.due },
-            { value: "balance", label: "Has balance", count: counts.balance },
+            { value: "balance", label: "Has advance", count: counts.balance },
             { value: "nophone", label: "No phone", count: counts.nophone },
           ]}
         />
@@ -252,7 +252,7 @@ export default function CustomersPage() {
                     ) : balance > 0 ? (
                       <>
                         <p className="tabular font-bold text-accent">{formatCurrency(balance)}</p>
-                        <p className="text-xs text-subtle">balance</p>
+                        <p className="text-xs text-subtle">advance</p>
                       </>
                     ) : (
                       <p className="text-sm text-subtle">No due</p>

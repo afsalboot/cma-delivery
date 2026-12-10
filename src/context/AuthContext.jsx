@@ -55,7 +55,7 @@ const markOfferSeen = () => {
   }
 };
 
-const networkMessage = "Can't reach the server. Check your internet and try again.";
+const networkMessage = "No internet. Check your connection and try again.";
 
 export const AuthProvider = ({ children }) => {
   // "loading" until we've read storage and checked the device.
@@ -186,7 +186,7 @@ export const AuthProvider = ({ children }) => {
 
       return {
         ok: false,
-        message: "Your saved login has expired. Log in with your password.",
+        message: "Your fingerprint login has ended. Log in with your password once to turn it back on.",
       };
     }
   }, [refreshBiometricState]);

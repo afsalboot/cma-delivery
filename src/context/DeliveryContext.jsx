@@ -151,7 +151,7 @@ const offlineOrder = (body) => {
 
   return {
     _id: body.clientId,
-    invoiceNumber: "Not uploaded",
+    invoiceNumber: "Waiting for internet",
     customer: {
       _id: body.customerId || `offline:${body.clientId}`,
       name: body.customerName,

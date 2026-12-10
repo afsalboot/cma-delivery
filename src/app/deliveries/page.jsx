@@ -57,7 +57,7 @@ const statusChips = [
   { value: "", label: "All" },
   { value: "pending", label: "Not paid" },
   { value: "partial", label: "Part paid" },
-  { value: "credit", label: "On credit" },
+  { value: "credit", label: "Pay later" },
   { value: "paid", label: "Paid" },
 ];
 
@@ -200,8 +200,8 @@ export default function DeliveriesPage() {
           deliveryId: confirmDialog.order._id,
           amount: confirmDialog.amount,
         }),
-      "Change given and closed",
-      "Failed to close customer credit",
+      "Marked as given back",
+      "Couldn't mark the change as given. Try again.",
     );
 
   const handleWhatsapp = async (order) => {
@@ -209,7 +209,7 @@ export default function DeliveriesPage() {
       await sendBillOnWhatsapp(order);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Failed to open WhatsApp bill"));
+      toast.error(getErrorMessage(error, "Couldn't open WhatsApp. Is it installed?"));
     }
   };
 
@@ -223,7 +223,7 @@ export default function DeliveriesPage() {
       setPayAllTarget(null);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Payment failed"));
+      toast.error(getErrorMessage(error, "Couldn't save the payment. Try again."));
     }
   };
 
@@ -236,8 +236,8 @@ export default function DeliveriesPage() {
   const confirmGiveBackAll = () =>
     runConfirmed(
       () => giveBackAll({ customerId: confirmDialog.customer._id, orders: confirmDialog.orders }),
-      "Change given and closed",
-      "Failed to close customer credit",
+      "Marked as given back",
+      "Couldn't mark the change as given. Try again.",
     );
 
   const handleMassPay = async (payload) => {
@@ -250,7 +250,7 @@ export default function DeliveriesPage() {
       clearSelection();
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Payment failed"));
+      toast.error(getErrorMessage(error, "Couldn't save the payment. Try again."));
     }
   };
 
@@ -261,7 +261,7 @@ export default function DeliveriesPage() {
       setSelectedOrder(null);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Payment failed"));
+      toast.error(getErrorMessage(error, "Couldn't save the payment. Try again."));
     }
   };
 
@@ -468,7 +468,7 @@ export default function DeliveriesPage() {
               type="search"
               value={filters.search}
               onChange={(event) => updateFilter("search", event.target.value)}
-              placeholder="Search name, phone, invoice, place"
+              placeholder="Search name, phone, bill no. or place"
               className={cn(inputClass, "pl-10")}
             />
           </label>
@@ -729,7 +729,7 @@ export default function DeliveriesPage() {
       <ConfirmDialog
         open={confirmDialog.type === "delivery"}
         title="Delete this order?"
-        description="The order and its payment records will be removed. You can undo it for a few seconds after deleting."
+        description="The order and its payments will be deleted. You can undo it for a few seconds."
         confirmLabel="Delete order"
         loadingText="Deleting order"
         busyAnimation="delete"
@@ -741,7 +741,7 @@ export default function DeliveriesPage() {
       <ConfirmDialog
         open={confirmDialog.type === "customer"}
         title={`Delete ${dialogCustomerName}?`}
-        description={`This deletes the customer, all ${confirmDialog.orders?.length || 0} of their orders shown here and every payment record. You can undo it for a few seconds after deleting.`}
+        description={`This deletes the customer, all ${confirmDialog.orders?.length || 0} of their orders shown here and all their payments. You can undo it for a few seconds.`}
         confirmLabel="Delete customer"
         loadingText="Deleting customer"
         busyAnimation="delete"

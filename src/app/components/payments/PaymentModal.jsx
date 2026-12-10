@@ -132,7 +132,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
         ? [
             {
               value: "CUSTOMER_CREDIT",
-              label: "Use balance",
+              label: "Use advance",
               icon: FiGift,
               helper: `${formatCurrency(usableCustomerCredit)} available`,
             },
@@ -251,17 +251,17 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
 
   const submitLabel =
     method === "SHOP_CREDIT"
-      ? "Keep as credit"
+      ? "Save as pay later"
       : method === "CUSTOMER_CREDIT"
-        ? `Use ${formatCurrency(usableCustomerCredit)} balance`
+        ? `Use ${formatCurrency(usableCustomerCredit)} advance`
         : isPartialCashPayment
           ? `Receive part ${formatCurrency(displayReceivedAmount)}`
           : `Receive ${formatCurrency(displayReceivedAmount)}`;
   const busyLabel =
     method === "SHOP_CREDIT"
-      ? "Saving credit"
+      ? "Saving"
       : method === "CUSTOMER_CREDIT"
-        ? "Using balance"
+        ? "Using advance"
         : `Receiving ${formatCurrency(displayReceivedAmount)}`;
 
   return (
@@ -277,7 +277,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             {extraAmount > 0 && method !== "CUSTOMER_CREDIT" ? (
               <>
                 <span className="text-muted">
-                  {extraAction === "CHANGE" ? "Give back change" : "Save as their balance"}
+                  {extraAction === "CHANGE" ? "Give back change" : "Keep as their advance"}
                 </span>
                 <span className="tabular font-bold text-accent">{formatCurrency(extraAmount)}</span>
               </>
@@ -356,7 +356,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             {customerCreditBalance > 0 && (
               <div className="flex items-center gap-2.5 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
                 <FiGift className="shrink-0" size={16} />
-                <span className="flex-1">Customer has a balance with you</span>
+                <span className="flex-1">Customer paid in advance</span>
                 <span className="tabular font-bold">{formatCurrency(customerCreditBalance)}</span>
               </div>
             )}
@@ -452,7 +452,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             <div className="grid grid-cols-2 gap-2">
               {[
                 { value: "CHANGE", icon: FiCornerUpLeft, label: "Give change", helper: "Return it now" },
-                { value: "CUSTOMER_CREDIT", icon: FiGift, label: "Keep as balance", helper: "Use on next order" },
+                { value: "CUSTOMER_CREDIT", icon: FiGift, label: "Keep as advance", helper: "Use on next order" },
               ].map((option) => (
                 <MethodButton
                   key={option.value}

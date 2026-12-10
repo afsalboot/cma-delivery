@@ -165,7 +165,7 @@ export default function TodayRoutePage() {
     try {
       sendDueReminder({ id: person.id, name: person.name, phone: person.phone, due: person.due, orders: person.dueOrders, oldest: person.oldest });
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not open WhatsApp"));
+      toast.error(getErrorMessage(error, "Couldn't open WhatsApp. Is it installed?"));
     }
   };
 

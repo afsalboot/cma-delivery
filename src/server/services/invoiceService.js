@@ -8,7 +8,7 @@ export const getInvoiceService = async (
 
   if (!delivery) {
     throw new Error(
-      "Delivery not found"
+      "This order was deleted. Pull down to refresh."
     );
   }
 

@@ -37,7 +37,7 @@ export const pendingTone = (amount) => (Number(amount) < 0 ? "success" : Number(
 export const entryLabel = (entry) => {
   switch (entry.type) {
     case "opening":
-      return "Old balance brought forward";
+      return "Earlier due";
     case "supply":
       return `Chicken bill ${entry.billNumber || ""}`.trim();
     case "payment":
@@ -45,7 +45,7 @@ export const entryLabel = (entry) => {
     case "food":
       return "Food taken";
     case "adjust":
-      return entry.direction === "plus" ? "Balance fix (added)" : "Balance fix (removed)";
+      return entry.direction === "plus" ? "Due corrected (+)" : "Due corrected (−)";
     default:
       return entry.type;
   }

@@ -52,18 +52,34 @@ export default function LoginScreen() {
     event.preventDefault();
     setError("");
 
-    if (!email.trim() || !password) {
-      setError("Enter your email and password");
+    const trimmed = email.trim();
+
+    if (!trimmed) {
+      setError("Enter your email.");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError("That email doesn't look right. Check it, e.g. name@gmail.com");
+      return;
+    }
+
+    if (!password) {
+      setError("Enter your password.");
       return;
     }
 
     setSubmitting(true);
 
     try {
-      await loginWithPassword(email.trim(), password);
-      toast.success("Logged in");
+      await loginWithPassword(trimmed, password);
+      toast.success("Welcome back");
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't log in. Try again."));
+      setError(
+        err?.response
+          ? getErrorMessage(err, "Couldn't log in. Try again.")
+          : "No internet. Check your connection and try again.",
+      );
       setSubmitting(false);
     }
   };
@@ -74,7 +90,7 @@ export default function LoginScreen() {
         <div className="mb-8 flex flex-col items-center text-center">
           <Image src="/logo.svg" alt="" width={64} height={64} priority unoptimized className="size-16" />
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">CMA Delivery</h1>
-          <p className="mt-1 text-[15px] text-muted">Log in to continue</p>
+          <p className="mt-1 text-[15px] text-muted">Log in with your email and password</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>

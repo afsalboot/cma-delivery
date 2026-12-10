@@ -196,8 +196,8 @@ export default function ReportsPage() {
 
       toast.success(
         remainingOrders > 0
-          ? `Paid ${formatCurrency(paidAmount)} · ${plural(remainingOrders, "order")} still pending`
-          : `Payout recorded: ${formatCurrency(paidAmount)}`,
+          ? `Paid ${formatCurrency(paidAmount)}. ${plural(remainingOrders, "order")} still to pay for.`
+          : `Paid the delivery boy ${formatCurrency(paidAmount)}`,
       );
       setPayoutConfirmOpen(false);
       // Background: the sheet closes as soon as the payout is saved.
@@ -205,7 +205,7 @@ export default function ReportsPage() {
       loadAccountPreview();
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Failed to take payout"));
+      toast.error(getErrorMessage(error, "Couldn't save the payout. Try again."));
     } finally {
       setTakingPayout(false);
     }
@@ -293,7 +293,7 @@ export default function ReportsPage() {
             <p className="tabular text-lg font-bold text-success"><AnimatedNumber value={activeReport?.totalCollected} /></p>
           </div>
           <div className="text-right">
-            <p className="text-sm text-muted">Still on credit</p>
+            <p className="text-sm text-muted">Still unpaid</p>
             <p className="tabular text-lg font-bold text-danger"><AnimatedNumber value={activeReport?.totalCredit} /></p>
           </div>
         </div>
@@ -406,7 +406,7 @@ export default function ReportsPage() {
                 <Line
                   type="monotone"
                   dataKey="credit"
-                  name="Credit"
+                  name="Unpaid"
                   stroke={palette.credit}
                   strokeWidth={2}
                   dot={false}

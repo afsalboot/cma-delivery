@@ -15,7 +15,7 @@ import { Button, ChipGroup, Field, Input, Segmented, Select, Sheet } from "../ui
 const TITLES = {
   payment: "Money received",
   food: "Food taken",
-  adjust: "Fix balance",
+  adjust: "Correct the due",
 };
 
 const BUSY = { payment: "receive", food: "save", adjust: "save" };
@@ -55,12 +55,12 @@ export default function EntrySheet({ open, hotel, type, entry, pending = 0, unpa
 
   const save = async () => {
     if (value <= 0) {
-      toast.error("Enter an amount");
+      toast.error("Enter an amount above ₹0.");
       return;
     }
 
     if (type === "adjust" && !note.trim()) {
-      toast.error("Add a reason for the adjustment");
+      toast.error("Write why you are changing the due, e.g. rate correction.");
       return;
     }
 
@@ -81,7 +81,7 @@ export default function EntrySheet({ open, hotel, type, entry, pending = 0, unpa
       toast.success(editing ? "Entry updated" : `${TITLES[type]} saved`);
       onSaved?.(saved);
     } catch (error) {
-      toast.error(getErrorMessage(error, "Couldn't save"));
+      toast.error(getErrorMessage(error, "Couldn't save. Try again."));
     } finally {
       setSaving(false);
     }
@@ -152,12 +152,12 @@ export default function EntrySheet({ open, hotel, type, entry, pending = 0, unpa
             <Input type="date" value={date} max={todayKey()} onChange={(event) => setDate(event.target.value)} />
           </Field>
           {type === "payment" && unpaidBills.length > 0 ? (
-            <Field label="Apply to">
+            <Field label="Pay off">
               <Select value={billId} onChange={(event) => setBillId(event.target.value)}>
                 <option value="">Oldest bills first</option>
                 {unpaidBills.map((bill) => (
                   <option key={bill.id} value={bill.id}>
-                    {bill.kind === "opening" ? "Opening balance" : bill.billNumber || "Adjustment"} · {formatCurrency(bill.dueAmount)}
+                    {bill.kind === "opening" ? "Earlier due" : bill.billNumber ? `Bill ${bill.billNumber}` : "Due correction"} · {formatCurrency(bill.dueAmount)}
                   </option>
                 ))}
               </Select>
@@ -178,13 +178,13 @@ export default function EntrySheet({ open, hotel, type, entry, pending = 0, unpa
 
         {value > 0 && (
           <div className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3 text-[15px]">
-            <span className="text-muted">Pending after this</span>
+            <span className="text-muted">{after < 0 ? "They will have advance" : "They will still owe"}</span>
             <span className={after < 0 ? "tabular font-bold text-success" : "tabular font-bold text-ink"}>
               {after < 0 ? `Advance ${formatCurrency(-after)}` : formatCurrency(after)}
             </span>
           </div>
         )}
-        {date !== todayKey() && <p className="text-sm text-subtle">Backdated to {formatDay(date)}. The running balance updates.</p>}
+        {date !== todayKey() && <p className="text-sm text-subtle">Saved on {formatDay(date)}. Amounts after that date update by themselves.</p>}
       </div>
     </Sheet>
   );

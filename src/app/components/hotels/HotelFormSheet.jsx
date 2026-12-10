@@ -78,8 +78,8 @@ export default function HotelFormSheet({ open, hotel, onClose, onSaved }) {
           label="How they pay"
           hint={
             form.paymentMode === "credit"
-              ? "Bills go on their account; they pay lump sums later."
-              : "They pay each bill on delivery; any balance stays due."
+              ? "Bills add up; they pay a lump sum later."
+              : "They pay each bill when you deliver. Anything they don't pay stays due."
           }
         >
           <Segmented
@@ -92,11 +92,11 @@ export default function HotelFormSheet({ open, hotel, onClose, onSaved }) {
           />
         </Field>
         {editing && hotel.paymentMode !== form.paymentMode && (
-          <p className="-mt-2 text-sm text-subtle">Old bills and payments stay as they are.</p>
+          <p className="-mt-2 text-sm text-subtle">Bills and payments already saved stay the same.</p>
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Opening balance" hint="Old pending when the account starts">
+          <Field label="Earlier due" hint="What they owed before you started using this app">
             <span className="relative block">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-subtle">₹</span>
               <Input
@@ -109,7 +109,7 @@ export default function HotelFormSheet({ open, hotel, onClose, onSaved }) {
               />
             </span>
           </Field>
-          <Field label="As on">
+          <Field label="Owed on date">
             <Input type="date" value={form.openingBalanceDate} onChange={set("openingBalanceDate")} />
           </Field>
         </div>

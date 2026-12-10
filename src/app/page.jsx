@@ -211,7 +211,7 @@ export default function Home() {
       setSelectedOrder(null);
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Payment failed"));
+      toast.error(getErrorMessage(error, "Couldn't save the payment. Try again."));
     }
   };
 
@@ -261,7 +261,7 @@ export default function Home() {
             <p className="tabular mt-0.5 font-bold text-info"><AnimatedNumber value={pendingTotal} /></p>
           </div>
           <div className="p-3">
-            <p className="text-xs font-medium text-subtle">Credit today</p>
+            <p className="text-xs font-medium text-subtle">Pay later today</p>
             <p className="tabular mt-0.5 font-bold text-danger"><AnimatedNumber value={creditTotal} /></p>
           </div>
           <div className="p-3">
@@ -366,7 +366,7 @@ export default function Home() {
 
       {todayCredit?.length > 0 && (
         <>
-          <SectionTitle>Given on credit today</SectionTitle>
+          <SectionTitle>Pay later today</SectionTitle>
           <div className="space-y-3">
             {todayCredit.map((order) => (
               <OrderCard key={order._id} order={order} />

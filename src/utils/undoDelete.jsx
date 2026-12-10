@@ -39,7 +39,7 @@ export const deleteWithUndo = ({ label, hide, commit, onDone }) => {
     } catch (error) {
       console.error(error);
       restore();
-      toast.error(getErrorMessage(error, "Delete failed, so it was put back"));
+      toast.error(getErrorMessage(error, "Couldn't delete, so it was put back. Try again."));
     }
   }
 

@@ -66,7 +66,7 @@ export default function BillDetailSheet({ open, bill, status, billPayment, onClo
           <Row label="Paid" value={formatCurrency(status?.paidAmount)} tone="success" />
           <Row label="Due" value={formatCurrency(status?.dueAmount)} tone={status?.dueAmount > 0 ? "danger" : undefined} strong />
           {status?.daysOutstanding !== null && status?.daysOutstanding !== undefined && (
-            <Row label="Outstanding" value={`${status.daysOutstanding} day${status.daysOutstanding === 1 ? "" : "s"}`} />
+            <Row label="Unpaid for" value={`${status.daysOutstanding} day${status.daysOutstanding === 1 ? "" : "s"}`} />
           )}
         </div>
 
@@ -76,7 +76,7 @@ export default function BillDetailSheet({ open, bill, status, billPayment, onClo
           </p>
         )}
         {bill.note && <p className="text-sm text-muted">Note: {bill.note}</p>}
-        <p className="text-xs text-subtle">Paid and due are worked out from the hotel&apos;s ledger, oldest bills first.</p>
+        <p className="text-xs text-subtle">Payments always pay off the oldest bill first.</p>
       </div>
     </Sheet>
   );

@@ -24,11 +24,11 @@ export const createCustomerService = async (payload) => {
   });
 
   if (existingCustomer) {
-    throw new Error("Customer already exists");
+    throw new Error("This customer is already saved (same phone number, or same name and place).");
   }
 
   if (!name) {
-    throw new Error("Customer name is required");
+    throw new Error("Enter the customer's name.");
   }
 
   return await customers.create({
@@ -46,7 +46,7 @@ export const getCustomerByIdService = async (id) => {
   const customer = await recalculateCustomerBalances(id);
 
   if (!customer) {
-    throw new Error("Customer not found");
+    throw new Error("This customer was deleted. Pull down to refresh.");
   }
 
   return customer;

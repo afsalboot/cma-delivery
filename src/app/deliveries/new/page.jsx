@@ -238,7 +238,7 @@ export default function NewDelivery() {
     try {
       heard = await listenOnce("Say name, kilo or amount, and place");
     } catch (error) {
-      toast.error(getErrorMessage(error, "Voice input is not available"));
+      toast.error(getErrorMessage(error, "Voice typing doesn't work on this phone."));
       return;
     } finally {
       setListening(false);
@@ -392,7 +392,7 @@ export default function NewDelivery() {
     event.preventDefault();
 
     if (totalAmount <= 0) {
-      toast.error("Enter the order amount before saving");
+      toast.error("Enter the order amount.");
       return;
     }
 
@@ -402,7 +402,7 @@ export default function NewDelivery() {
     }
 
     if (amountMode === "chicken" && (kg <= 0 || rate <= 0 || chickenCount <= 0)) {
-      toast.error("Enter kg, rate and number of chickens");
+      toast.error("Enter the kg, rate per kg and number of chickens.");
       return;
     }
 
@@ -457,7 +457,7 @@ export default function NewDelivery() {
       router.replace("/deliveries");
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Save failed"));
+      toast.error(getErrorMessage(error, "Couldn't save the delivery. Try again."));
     } finally {
       setLoading(false);
     }
@@ -585,7 +585,7 @@ export default function NewDelivery() {
                 {customerCreditBalance > 0 && (
                   <p className="flex items-center gap-2.5 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
                     <FiGift size={16} className="shrink-0" />
-                    <span className="flex-1">Has a balance with you</span>
+                    <span className="flex-1">Paid in advance</span>
                     <span className="tabular font-bold">{formatCurrency(customerCreditBalance)}</span>
                   </p>
                 )}

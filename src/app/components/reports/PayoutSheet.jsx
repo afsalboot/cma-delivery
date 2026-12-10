@@ -108,7 +108,7 @@ export default function PayoutSheet({ open, pendingOrders = 0, perOrder = 10, lo
             </span>
           </div>
           <div className="flex items-center justify-between py-2.5">
-            <span className="text-muted">Still pending after</span>
+            <span className="text-muted">Still to pay after this</span>
             <span className={cn("tabular font-bold", remaining > 0 ? "text-warning" : "text-success")}>
               {formatCurrency(remaining)}
             </span>

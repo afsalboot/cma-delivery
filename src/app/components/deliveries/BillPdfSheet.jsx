@@ -28,7 +28,7 @@ export default function BillPdfSheet({ order, onClose }) {
       onClose();
     } catch (error) {
       console.error(error);
-      toast.error(getErrorMessage(error, "Failed to share bill PDF"));
+      toast.error(getErrorMessage(error, "Couldn't share the bill. Try again."));
     } finally {
       setBusy(null);
     }

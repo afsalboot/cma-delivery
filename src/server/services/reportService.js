@@ -152,13 +152,13 @@ export const takeDeliveryBoyPayoutService = async ({ amount } = {}) => {
   const orderCount = Math.floor(Number(amount) / DELIVERY_BOY_PAYOUT_PER_ORDER);
 
   if (!(orderCount > 0)) {
-    throw new Error(`Pay at least ${DELIVERY_BOY_PAYOUT_PER_ORDER} (one order)`);
+    throw new Error(`Pay at least ₹${DELIVERY_BOY_PAYOUT_PER_ORDER} (the pay for one order).`);
   }
 
   const pending = await deliveries.find({ columns: "id, created_at", filter: unpaid, ascending: true });
 
   if (pending.length === 0) {
-    throw new Error("Nothing to pay");
+    throw new Error("There is nothing to pay right now.");
   }
 
   const ids = pending.slice(0, orderCount).map((delivery) => delivery._id);
