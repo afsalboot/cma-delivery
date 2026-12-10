@@ -20,7 +20,16 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [scanning, setScanning] = useState(false);
+  // Form-level message (fingerprint, no internet) and one per box.
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({ email: "", password: "" });
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+
+  const showFieldError = (field, message) => {
+    setFieldErrors({ email: "", password: "", [field]: message });
+    (field === "email" ? emailRef : passwordRef).current?.focus();
+  };
 
   const canUseFingerprint = biometric.available && biometric.enabled;
   const autoPrompted = useRef(false);
@@ -51,21 +60,22 @@ export default function LoginScreen() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    setFieldErrors({ email: "", password: "" });
 
     const trimmed = email.trim();
 
     if (!trimmed) {
-      setError("Enter your email.");
+      showFieldError("email", "Enter your email.");
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      setError("That email doesn't look right. Check it, e.g. name@gmail.com");
+      showFieldError("email", "This email doesn't look right, e.g. name@gmail.com");
       return;
     }
 
     if (!password) {
-      setError("Enter your password.");
+      showFieldError("password", "Enter your password.");
       return;
     }
 
@@ -75,11 +85,13 @@ export default function LoginScreen() {
       await loginWithPassword(trimmed, password);
       toast.success("Welcome back");
     } catch (err) {
-      setError(
-        err?.response
-          ? getErrorMessage(err, "Couldn't log in. Try again.")
-          : "No internet. Check your connection and try again.",
-      );
+      const field = err?.response?.data?.field;
+      const message = err?.response
+        ? getErrorMessage(err, "Couldn't log in. Try again.")
+        : "No internet. Check your connection and try again.";
+
+      if (field === "email" || field === "password") showFieldError(field, message);
+      else setError(message);
       setSubmitting(false);
     }
   };
@@ -94,25 +106,33 @@ export default function LoginScreen() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <Field label="Email">
+          <Field label="Email" error={fieldErrors.email}>
             <Input
+              ref={emailRef}
               type="email"
               inputMode="email"
               autoComplete="username"
               autoCapitalize="none"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (fieldErrors.email) setFieldErrors((current) => ({ ...current, email: "" }));
+              }}
               disabled={submitting}
             />
           </Field>
 
-          <Field label="Password">
+          <Field label="Password" error={fieldErrors.password}>
             <div className="relative">
               <Input
+                ref={passwordRef}
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (fieldErrors.password) setFieldErrors((current) => ({ ...current, password: "" }));
+                }}
                 disabled={submitting}
                 className="pr-12"
               />

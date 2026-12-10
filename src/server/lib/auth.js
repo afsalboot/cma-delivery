@@ -70,6 +70,23 @@ export const signInWithPassword = async (email, password) => {
   return toSessionPayload(data.session);
 };
 
+// True when an account uses this email. Used only after a failed login, to
+// tell the user whether the email or the password is the wrong one.
+export const emailHasAccount = async (email) => {
+  const wanted = String(email).trim().toLowerCase();
+  const { db } = await import("./supabase");
+
+  for (let page = 1; page <= 10; page += 1) {
+    const { data, error } = await db().auth.admin.listUsers({ page, perPage: 200 });
+    if (error) return null;
+    const users = data?.users || [];
+    if (users.some((user) => user.email?.toLowerCase() === wanted)) return true;
+    if (users.length < 200) return false;
+  }
+
+  return null;
+};
+
 // Supabase rotates refresh tokens: the old one stops working once used, so the
 // caller must keep the new one it gets back.
 export const refreshSession = async (refreshToken) => {

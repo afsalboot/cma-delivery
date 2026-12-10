@@ -376,14 +376,16 @@ const useFieldProps = (props) => {
   return {
     ...props,
     id: props.id || field.id,
-    "aria-describedby": [props["aria-describedby"], field.hintId].filter(Boolean).join(" ") || undefined,
+    "aria-describedby": [props["aria-describedby"], field.errorId, field.hintId].filter(Boolean).join(" ") || undefined,
+    ...(field.errorId ? { "aria-invalid": true } : {}),
   };
 };
 
-export function Field({ label, hint, optional = false, className, children, id: idProp }) {
+export function Field({ label, hint, error, optional = false, className, children, id: idProp }) {
   const autoId = useId();
   const id = idProp || `field-${autoId}`;
   const hintId = hint ? `${id}-hint` : null;
+  const errorId = error ? `${id}-error` : null;
 
   return (
     <div className={cn("block", className)}>
@@ -391,8 +393,13 @@ export function Field({ label, hint, optional = false, className, children, id: 
         {label}
         {optional && <span className="ml-1 font-normal text-subtle">(optional)</span>}
       </label>
-      <FieldContext.Provider value={{ id, hintId }}>{children}</FieldContext.Provider>
-      {hint && (
+      <FieldContext.Provider value={{ id, hintId, errorId }}>{children}</FieldContext.Provider>
+      {error && (
+        <span id={errorId} role="alert" className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-danger">
+          {error}
+        </span>
+      )}
+      {hint && !error && (
         <span id={hintId} className="mt-1.5 block text-sm text-subtle">
           {hint}
         </span>
@@ -402,7 +409,7 @@ export function Field({ label, hint, optional = false, className, children, id: 
 }
 
 export function Input({ className, ...props }) {
-  return <input className={cn(inputClass, className)} {...useFieldProps(props)} />;
+  return <input className={cn(inputClass, "aria-invalid:border-danger aria-invalid:ring-4 aria-invalid:ring-danger/10 aria-invalid:focus:border-danger aria-invalid:focus:ring-danger/15", className)} {...useFieldProps(props)} />;
 }
 
 export function Select({ className, children, ...props }) {

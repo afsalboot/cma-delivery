@@ -30,6 +30,7 @@ import {
   Avatar,
   Button,
   Card,
+  cn,
   CardHeader,
   Field,
   Input,
@@ -83,13 +84,34 @@ const findRecentSameOrder = ({ customerId, customerName, totalAmount }) => {
   );
 };
 
-// A customer's newest order: from the server, or the saved list offline.
-const loadLastOrder = async (customerId) => {
+// Orders, newest first: from the server, or the saved list offline.
+const loadOrders = async ({ customerId, limit }) => {
   try {
-    return (await getDeliveries({ customerId, limit: 1 })).data?.[0] || null;
+    return (await getDeliveries({ customerId, limit })).data || [];
   } catch {
-    return (getQueryData(DELIVERIES_KEY) || []).find((order) => order.customer?._id === customerId) || null;
+    const saved = getQueryData(DELIVERIES_KEY) || [];
+    return (customerId ? saved.filter((order) => order.customer?._id === customerId) : saved).slice(0, limit);
   }
+};
+
+// The weights ordered most often (a tie goes to the more recent one).
+const commonKgs = (orders, count = 4) => {
+  const tally = new Map();
+
+  orders.forEach((order, index) => {
+    (order?.items || []).forEach((item) => {
+      const kg = Math.round(Number(item.kg || 0) * 100) / 100;
+      if (kg <= 0) return;
+      const row = tally.get(kg) || { kg, times: 0, newest: index };
+      row.times += 1;
+      tally.set(kg, row);
+    });
+  });
+
+  return [...tally.values()]
+    .sort((a, b) => b.times - a.times || a.newest - b.newest)
+    .slice(0, count)
+    .map((row) => row.kg);
 };
 
 const chickenItemOf = (order) => (order?.items || []).find((item) => Number(item.kg || 0) > 0) || null;
@@ -168,6 +190,17 @@ export default function NewDelivery() {
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
+  // Quick kg picks: this customer's usual weights, else the most ordered overall.
+  const [allKgs, setAllKgs] = useState([]);
+  const [customerKgs, setCustomerKgs] = useState({ id: null, kgs: [] });
+
+  useEffect(() => {
+    let cancelled = false;
+    loadOrders({ limit: 200 }).then((orders) => !cancelled && setAllKgs(commonKgs(orders)));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   // A same-looking order saved a few minutes ago: ask before saving again.
   const [duplicate, setDuplicate] = useState(null);
   // Voice works in the Android app only; known after the first render.
@@ -177,6 +210,10 @@ export default function NewDelivery() {
   const places = placeData?.places || [];
 
   const kg = Number(form.kg || 0);
+  const ownKgs = selectedCustomer && customerKgs.id === selectedCustomer._id ? customerKgs.kgs : [];
+  const kgPicks = ownKgs.length
+    ? { label: `${(selectedCustomer.name || "This customer").split(" ")[0]} usually takes`, kgs: ownKgs }
+    : { label: "Most ordered weights", kgs: allKgs };
   const rate = Number(form.rate || 0);
   const chickenCount = Number(form.chickenCount || 0);
   const cuttingCharge = getCuttingCharge(chickenCount);
@@ -328,8 +365,10 @@ export default function NewDelivery() {
     setShowSuggestions(false);
     setLastOrder(null);
 
-    loadLastOrder(customer._id).then((order) => {
+    loadOrders({ customerId: customer._id, limit: 50 }).then((orders) => {
+      const order = orders[0] || null;
       setLastOrder(order);
+      setCustomerKgs({ id: customer._id, kgs: commonKgs(orders) });
       if (repeat && order) repeatOrder(order);
     });
   };
@@ -655,6 +694,31 @@ export default function NewDelivery() {
                     />
                   </Field>
                 </div>
+
+                {kgPicks.kgs.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-sm text-muted">{kgPicks.label}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {kgPicks.kgs.map((value) => {
+                        const active = kg === value;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setForm((current) => ({ ...current, kg: String(value) }))}
+                            className={cn(
+                              "tabular h-10 rounded-full border px-4 text-[15px] font-semibold transition active:scale-95",
+                              active ? "border-brand bg-brand-soft text-brand-text" : "border-line bg-surface text-ink hover:bg-surface-2",
+                            )}
+                          >
+                            {value} kg
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="divide-y divide-line rounded-xl bg-surface-2 px-4 py-1 text-[15px]">
                   <Row label={`${kg || 0} kg × ${formatCurrency(rate)}`} value={formatCurrency(kg * rate)} />

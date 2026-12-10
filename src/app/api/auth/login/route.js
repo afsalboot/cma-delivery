@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { signInWithPassword } from "@/server/lib/auth";
+import { emailHasAccount, signInWithPassword } from "@/server/lib/auth";
 
-const fail = (message, status) => NextResponse.json({ message }, { status });
+const fail = (message, status, field) => NextResponse.json({ message, field }, { status });
 
 // POST { email, password } -> { accessToken, refreshToken, expiresAt, user }
 export const POST = async (request) => {
@@ -16,6 +16,10 @@ export const POST = async (request) => {
     const session = await signInWithPassword(String(email).trim(), String(password));
 
     if (!session) {
+      // Say which box is wrong. If the check itself fails, fall back to both.
+      const hasAccount = await emailHasAccount(email).catch(() => null);
+      if (hasAccount === false) return fail("No account uses this email. Check the spelling.", 401, "email");
+      if (hasAccount === true) return fail("Wrong password. Try again.", 401, "password");
       return fail("Email or password is wrong. Check both and try again.", 401);
     }
 
