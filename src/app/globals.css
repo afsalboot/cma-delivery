@@ -8,21 +8,30 @@
 
 :root,
 [data-theme="light"] {
-  --app: #f3f4f6;
+  /* 60:30:10 from the logo — 60% warm off-white (app, cards), 30% warm
+     charcoal (text, top bar, dark chips), 10% logo red (buttons, active tab, +)
+     with a touch of the logo's amber. */
+  --app: #faf7f4;
   --surface: #ffffff;
-  --surface-2: #f3f5f8;
-  --surface-3: #e8ebf0;
-  --line: #e2e5ea;
-  --line-strong: #cbd1da;
-  --ink: #111827;
-  --muted: #4b5563;
-  --subtle: #6b7280;
+  --surface-2: #f7f2ee;
+  --surface-3: #efe7e1;
+  --line: #ebe3dd;
+  --line-strong: #d8ccc3;
+  --ink: #221815;
+  --muted: #5c4e47;
+  --subtle: #7d6f68;
 
-  --brand: #059669;
-  --brand-hover: #047857;
+  --chrome: #241a17;
+  --chrome-2: #3a2b26;
+  --on-chrome: #ffffff;
+  --on-chrome-muted: #e6d9d2;
+
+  --brand: #e3262d;
+  --brand-hover: #c41d24;
   --on-brand: #ffffff;
-  --brand-soft: #e1f5ec;
-  --brand-text: #047857;
+  --brand-soft: #fdeceb;
+  --brand-text: #c41d24;
+  --highlight: #ffb020;
 
   --success: #047857;
   --success-soft: #dcfce7;
@@ -43,21 +52,27 @@
 }
 
 [data-theme="dark"] {
-  --app: #0b0d10;
-  --surface: #15181d;
-  --surface-2: #1c2027;
-  --surface-3: #262b33;
-  --line: #272c34;
-  --line-strong: #39404b;
-  --ink: #f3f4f6;
-  --muted: #b6bfcb;
-  --subtle: #8b95a3;
+  --app: #0f0b0a;
+  --surface: #1a1513;
+  --surface-2: #221c19;
+  --surface-3: #2d2522;
+  --line: #2e2623;
+  --line-strong: #43382f;
+  --ink: #f6f1ee;
+  --muted: #c9bdb6;
+  --subtle: #9a8d86;
 
-  --brand: #34d399;
-  --brand-hover: #6ee7b7;
-  --on-brand: #04261a;
-  --brand-soft: rgb(52 211 153 / 0.14);
-  --brand-text: #6ee7b7;
+  --chrome: #1a1311;
+  --chrome-2: #2d2320;
+  --on-chrome: #f6f1ee;
+  --on-chrome-muted: #d6c9c2;
+
+  --brand: #e8484e;
+  --brand-hover: #f26a6f;
+  --on-brand: #ffffff;
+  --brand-soft: rgb(232 72 78 / 0.16);
+  --brand-text: #ff8a8e;
+  --highlight: #ffb020;
 
   --success: #4ade80;
   --success-soft: rgb(74 222 128 / 0.14);
@@ -88,6 +103,12 @@
   --color-muted: var(--muted);
   --color-subtle: var(--subtle);
 
+  --color-chrome: var(--chrome);
+  --color-chrome-2: var(--chrome-2);
+  --color-on-chrome: var(--on-chrome);
+  --color-on-chrome-muted: var(--on-chrome-muted);
+  --color-highlight: var(--highlight);
+
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-on-brand: var(--on-brand);
@@ -117,11 +138,12 @@
 html {
   background: var(--app);
   /* Space reserved for the fixed bottom bar; bottom-pinned UI sits above it. */
-  --bottom-bar-offset: calc(env(safe-area-inset-bottom) + 4.75rem);
+  --bottom-bar-offset: calc(env(safe-area-inset-bottom) + 5.25rem);
 }
 
 /* Keyboard open: the bottom bar is hidden (useKeyboardOpen), so pinned UI drops down. */
-html[data-keyboard="open"] {
+html[data-keyboard="open"],
+html[data-bar="hidden"] {
   --bottom-bar-offset: 0.5rem;
 }
 
@@ -760,4 +782,123 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 @media (prefers-reduced-motion: reduce) {
   .qr-zoom-backdrop,
   .qr-zoom-card { animation: none; }
+}
+
+/* Bottom bar: the tapped tab's icon pops. */
+/* Bottom bar icons (TabIcons.jsx): parts move when a tab opens (.tab-anim). */
+.tab-anim :is(.ti-roof, .ti-door, .ti-lid, .ti-box, .ti-back, .ti-head, .ti-bar) {
+  transform-box: fill-box;
+}
+
+/* Home: roof lifts, door swings open and shut. */
+@keyframes ti-roof {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-3px); }
+  55% { transform: translateY(0.5px); }
+}
+@keyframes ti-door {
+  0%, 25%, 100% { transform: scaleX(1); }
+  50%, 65% { transform: scaleX(0.15); }
+}
+.tab-anim .ti-roof { animation: ti-roof 0.7s ease-out; }
+.tab-anim .ti-door { transform-origin: left bottom; animation: ti-door 0.9s ease-in-out; }
+
+/* Orders: lid flips open on its left hinge, then shuts with a small bump. */
+@keyframes ti-lid {
+  0%, 100% { transform: rotate(0) translateY(0); }
+  30%, 55% { transform: rotate(-32deg) translateY(-2px); }
+  80% { transform: rotate(3deg) translateY(0); }
+}
+@keyframes ti-box {
+  0%, 75%, 100% { transform: scale(1); }
+  85% { transform: scale(1.06, 0.94); }
+}
+.tab-anim .ti-lid { transform-origin: left bottom; animation: ti-lid 0.9s cubic-bezier(0.45, 0, 0.3, 1); }
+.tab-anim .ti-box { transform-origin: center bottom; animation: ti-box 0.9s ease-out; }
+
+/* Customers: second person slides out from behind, first one nods hello. */
+@keyframes ti-back {
+  0% { transform: translateX(-6px); opacity: 0; }
+  60% { transform: translateX(1px); opacity: 1; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@keyframes ti-head {
+  0%, 40%, 100% { transform: translateY(0); }
+  55% { transform: translateY(-2px); }
+  70% { transform: translateY(0.5px); }
+  85% { transform: translateY(-1px); }
+}
+.tab-anim .ti-back { animation: ti-back 0.55s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.tab-anim .ti-head { animation: ti-head 0.9s ease-out; }
+
+/* Reports: all bars grow together, then settle back. */
+@keyframes ti-bar {
+  0%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(var(--grow)); }
+  75% { transform: scaleY(0.92); }
+}
+.tab-anim .ti-bar { transform-origin: bottom; animation: ti-bar 0.7s cubic-bezier(0.34, 1.3, 0.64, 1) both; }
+/* One after another, left to right. */
+.tab-anim .ti-bar-2 { animation-delay: 0.15s; }
+.tab-anim .ti-bar-3 { animation-delay: 0.3s; }
+.ti-bar-1 { --grow: 1.7; }
+.ti-bar-2 { --grow: 1.2; }
+.ti-bar-3 { --grow: 1.5; }
+
+/* + tapped: the icon spins, dots burst out, then the form grows out of it. */
+@keyframes plus-spin {
+  0% { transform: rotate(0) scale(1); }
+  50% { transform: rotate(200deg) scale(1.35); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.plus-spin { animation: plus-spin 0.5s cubic-bezier(0.34, 1.3, 0.64, 1); }
+
+@keyframes burst-dot {
+  0% { transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(var(--a)) translateY(-46px) scale(0.4); opacity: 0; }
+}
+.burst-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--brand);
+  opacity: 0;
+  animation: burst-dot 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes form-burst {
+  0% { opacity: 0; transform: translateY(48px) scale(0.9); }
+  100% { opacity: 1; transform: none; }
+}
+.form-burst { transform-origin: 50% 100%; animation: form-burst 0.45s cubic-bezier(0.22, 1.2, 0.36, 1); }
+
+.burst-dot:nth-child(even) { background: var(--highlight); }
+
+/* After the burst: confetti spreads across the screen and fades (BottomBar). */
+@keyframes particle {
+  0% { transform: translate(-50%, -50%) scale(0.3) rotate(0); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--r)); opacity: 0; }
+}
+.particle {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  opacity: 0;
+  animation: particle 1.1s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) both;
+}
+
+/* The + button breathes a soft ring every few seconds. */
+@keyframes plus-glow {
+  0%, 70%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 45%, transparent); }
+  85% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--brand) 0%, transparent); }
+}
+.plus-glow { animation: plus-glow 4s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-anim *, .plus-glow, .plus-spin, .burst-dot, .form-burst { animation: none !important; }
+  .particle { display: none; }
 }

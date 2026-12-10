@@ -51,7 +51,7 @@ function ThemeMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Change theme"
-        className="grid size-10 place-items-center rounded-xl border border-line bg-surface text-muted transition hover:bg-surface-2 hover:text-ink"
+        className="grid size-10 place-items-center rounded-xl border border-white/10 bg-chrome-2 text-on-chrome-muted transition hover:text-on-chrome"
       >
         <TriggerIcon size={18} />
       </button>
@@ -100,11 +100,11 @@ function ThemeMenu() {
 
 export default function Navbar() {
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-50 bg-chrome pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <Image src="/logo.svg" alt="" width={36} height={36} priority unoptimized className="size-9 shrink-0" />
-          <span className="truncate text-[17px] font-bold tracking-tight text-ink">
+          <span className="truncate text-[17px] font-bold tracking-tight text-on-chrome">
             CMA Delivery
           </span>
         </Link>

@@ -19,7 +19,14 @@ export default function AppLayout({ children }) {
       {/* Keyed by page: records the scroll spot of the page being left. */}
       <ScrollSaver key={pathname} path={pathname} />
 
-      <main className="px-4 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] pt-3">
+      {/* New delivery hides the bottom bar (BottomBar), so it needs less room below. */}
+      <main
+        className={
+          pathname === "/deliveries/new"
+            ? "px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-3"
+            : "px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-3"
+        }
+      >
         <OfflineSync />
         {children}
       </main>

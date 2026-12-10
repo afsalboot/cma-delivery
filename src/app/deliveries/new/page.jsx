@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
@@ -140,6 +140,14 @@ const showMoneyToast = (customer) => {
 export default function NewDelivery() {
   const router = useRouter();
   const { addDelivery } = useDeliveryActions();
+
+  // Focus the name box after the + burst (bottom bar) has played, so the
+  // keyboard doesn't cover it the moment the form opens.
+  const nameInputRef = useRef(null);
+  useEffect(() => {
+    const timer = setTimeout(() => nameInputRef.current?.focus(), 500);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Rendered only on the client (after AuthGate), so reading storage here is safe.
   const [todayRate, setTodayRate] = useState(() =>
@@ -456,7 +464,8 @@ export default function NewDelivery() {
   };
 
   return (
-    <Page width="max-w-xl">
+    // form-burst: the form grows out of the bottom-bar + button (globals.css).
+    <Page width="max-w-xl" className="form-burst">
       <PageHeader
         title="New delivery"
         back
@@ -502,7 +511,7 @@ export default function NewDelivery() {
                     onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
                     required
                     autoComplete="off"
-                    autoFocus
+                    ref={nameInputRef}
                     placeholder="e.g. Kutti"
                   />
                 </Field>
@@ -660,7 +669,7 @@ export default function NewDelivery() {
           </div>
         </Card>
 
-        {/* Pinned above the bottom navigation so Save is always in reach. */}
+        {/* Pinned to the bottom (the nav bar hides on this page) so Save is always in reach. */}
         <div className="sticky bottom-[var(--bottom-bar-offset)] z-20">
           <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 shadow-pop">
             <div className="min-w-0 flex-1 pl-1">

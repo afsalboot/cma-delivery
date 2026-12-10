@@ -356,7 +356,7 @@ export function EmptyState({ icon: Icon = FiInbox, title, text, action, classNam
 // Forms -------------------------------------------------------------------------------
 
 export const inputClass =
-  "h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:opacity-60";
+  "h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-ink focus:ring-4 focus:ring-ink/10 disabled:opacity-60";
 
 // Field gives its Input / Select an id, so the label is tied to it with
 // htmlFor (and the hint with aria-describedby), even when the input sits

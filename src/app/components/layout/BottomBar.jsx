@@ -1,31 +1,37 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  FiBarChart2,
-  FiHome,
-  FiPackage,
-  FiPlus,
-  FiUsers,
-} from "react-icons/fi";
+import { FiPlus } from "react-icons/fi";
 
 import useKeyboardOpen from "@/hooks/useKeyboardOpen";
 
 import { cn } from "../ui/kit";
+import { BoxIcon, ChartIcon, HomeIcon, PeopleIcon } from "./TabIcons";
 
 const menus = [
   // `also`: pages without their own tab light up their parent tab.
-  { label: "Home", href: "/", icon: FiHome, also: ["/dues", "/summary", "/hotels", "/places", "/today"] },
-  { label: "Orders", href: "/deliveries", icon: FiPackage },
+  {
+    label: "Home",
+    href: "/",
+    icon: HomeIcon,
+    also: ["/dues", "/summary", "/hotels", "/places", "/today"],
+  },
+  { label: "Orders", href: "/deliveries", icon: BoxIcon },
   { label: "New order", href: "/deliveries/new", icon: FiPlus, featured: true },
-  { label: "Customers", href: "/customers", icon: FiUsers },
-  { label: "Reports", href: "/reports", icon: FiBarChart2, also: ["/accounts"] },
+  { label: "Customers", href: "/customers", icon: PeopleIcon },
+  { label: "Reports", href: "/reports", icon: ChartIcon, also: ["/accounts"] },
 ];
 
 const isActive = (pathname, menu) => {
   if (menu.href === "/") {
-    return pathname === "/" || menu.also.some((path) => pathname === path || pathname?.startsWith(`${path}/`));
+    return (
+      pathname === "/" ||
+      menu.also.some(
+        (path) => pathname === path || pathname?.startsWith(`${path}/`),
+      )
+    );
   }
 
   if (menu.href === "/deliveries") {
@@ -46,67 +52,225 @@ export default function BottomBar() {
   const pathname = usePathname();
   const keyboardOpen = useKeyboardOpen();
 
-  // The keyboard covers the bottom of the screen; free that space for the form.
-  if (keyboardOpen) {
-    return null;
-  }
+  // New delivery is a full-screen form: the bar steps aside so Save sits low.
+  const onNewPage = pathname === "/deliveries/new";
+  // The keyboard covers the bottom of the screen; free that space for the form too.
+  const hidden = keyboardOpen || onNewPage;
+  // Counts taps on +; each tap replays the spin and the burst of dots.
+  const [burst, setBurst] = useState(0);
+  // Confetti that spreads over the screen after the burst.
+  const [confetti, setConfetti] = useState(null);
+
+  useEffect(() => {
+    if (!confetti) return undefined;
+    const timer = setTimeout(() => setConfetti(null), 1600);
+    return () => clearTimeout(timer);
+  }, [confetti]);
+
+  const handlePlusTap = (event) => {
+    setBurst((count) => count + 1);
+
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    const rect = event.currentTarget
+      .querySelector("span")
+      ?.getBoundingClientRect();
+    if (!rect) return;
+
+    const reach = Math.max(window.innerWidth, window.innerHeight);
+    setConfetti({
+      id: Date.now(),
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      pieces: Array.from({ length: 28 }, (_, index) => {
+        // Mostly upward (the button sits at the bottom), fanned across the screen.
+        const angle = (-180 + Math.random() * 180) * (Math.PI / 180);
+        const distance = reach * (0.35 + Math.random() * 0.6);
+        const size = 6 + Math.random() * 7;
+
+        return {
+          dx: Math.cos(angle) * distance,
+          dy: Math.sin(angle) * distance,
+          rotate: Math.round(Math.random() * 540 - 270),
+          size,
+          round: index % 3 === 0,
+          color: [
+            "var(--brand)",
+            "var(--highlight)",
+            "var(--chrome)",
+            "var(--brand-hover)",
+          ][index % 4],
+          delay: 0.15 + Math.random() * 0.12,
+        };
+      }),
+    });
+  };
+
+  // Lets CSS drop bottom-pinned UI (the Save bar) while the bar is away.
+  useEffect(() => {
+    const root = document.documentElement;
+
+    if (onNewPage) {
+      root.dataset.bar = "hidden";
+    } else {
+      delete root.dataset.bar;
+    }
+
+    return () => {
+      delete root.dataset.bar;
+    };
+  }, [onNewPage]);
+
+  const activeIndex = menus.findIndex(
+    (menu) => !menu.featured && isActive(pathname, menu),
+  );
 
   return (
-    <nav
-      aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg"
-    >
-      <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-1">
-        {menus.map((menu) => {
-          const Icon = menu.icon;
-          const active = isActive(pathname, menu);
+    <>
+      {confetti && (
+        <div
+          key={confetti.id}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[60] overflow-hidden"
+        >
+          {confetti.pieces.map((piece, index) => (
+            <span
+              key={index}
+              className={cn(
+                "particle",
+                piece.round ? "rounded-full" : "rounded-[2px]",
+              )}
+              style={{
+                "--x": `${confetti.x}px`,
+                "--y": `${confetti.y}px`,
+                "--dx": `${piece.dx}px`,
+                "--dy": `${piece.dy}px`,
+                "--r": `${piece.rotate}deg`,
+                "--d": `${piece.delay}s`,
+                width: piece.size,
+                height: piece.round ? piece.size : piece.size * 0.55,
+                background: piece.color,
+              }}
+            />
+          ))}
+        </div>
+      )}
+      <nav
+        aria-label="Main"
+        aria-hidden={hidden || undefined}
+        inert={hidden || undefined}
+        className={cn(
+          "fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.625rem)] z-40 mx-auto max-w-md rounded-[1.75rem] border border-line bg-surface/90 shadow-lg backdrop-blur-xl transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none",
+          hidden &&
+            "pointer-events-none translate-y-[calc(100%+2rem)] opacity-0",
+          // Opening New delivery: wait for the + burst to finish before sliding away
+          // (the form focuses the name box, so the keyboard opens at the same time).
+          onNewPage && "delay-300",
+        )}
+      >
+        <div className="relative grid h-16 grid-cols-5 items-center px-1.5">
+          {/* Green bubble that slides to the open tab. */}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-y-2 left-1.5 w-[calc((100%-0.75rem)/5)] px-1 transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none",
+              activeIndex < 0 && "opacity-0",
+            )}
+            style={{
+              transform: `translateX(${Math.max(activeIndex, 0) * 100}%)`,
+            }}
+          >
+            <span className="block h-full w-full rounded-2xl bg-brand-soft" />
+          </span>
 
-          if (menu.featured) {
+          {menus.map((menu) => {
+            const Icon = menu.icon;
+            const active = isActive(pathname, menu);
+
+            if (menu.featured) {
+              return (
+                <Link
+                  key={menu.href}
+                  href={menu.href}
+                  aria-label={menu.label}
+                  aria-current={active ? "page" : undefined}
+                  onClick={handlePlusTap}
+                  className="relative z-10 flex justify-center"
+                >
+                  <span
+                    className={cn(
+                      "plus-glow relative -mt-7 grid size-14 place-items-center rounded-full border-4 border-app bg-brand text-on-brand shadow-lg transition duration-300 active:scale-90",
+                      active && "bg-brand-hover",
+                    )}
+                  >
+                    <span
+                      key={burst}
+                      className={cn(
+                        "grid place-items-center",
+                        burst > 0 && "plus-spin",
+                      )}
+                    >
+                      <Icon size={26} strokeWidth={2.75} />
+                    </span>
+
+                    {/* Dots that burst out of the button on tap. */}
+                    {burst > 0 && (
+                      <span
+                        key={`dots-${burst}`}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0"
+                      >
+                        {Array.from({ length: 8 }, (_, index) => (
+                          <span
+                            key={index}
+                            className="burst-dot"
+                            style={{ "--a": `${index * 45}deg` }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              );
+            }
+
             return (
               <Link
                 key={menu.href}
                 href={menu.href}
                 aria-label={menu.label}
-                className="flex flex-col items-center justify-center gap-0.5"
-              >
-                <span
-                  className={cn(
-                    "grid h-10 w-14 place-items-center rounded-2xl bg-brand text-on-brand shadow-card transition active:scale-95",
-                    active && "ring-4 ring-brand/25",
-                  )}
-                >
-                  <Icon size={22} strokeWidth={2.5} />
-                </span>
-                <span className="text-[11px] font-semibold text-brand-text">New</span>
-              </Link>
-            );
-          }
-
-          return (
-            <Link
-              key={menu.href}
-              href={menu.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex h-full flex-col items-center justify-center gap-1 transition",
-                active ? "text-brand-text" : "text-subtle hover:text-ink",
-              )}
-            >
-              <span
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "grid h-7 w-12 place-items-center rounded-full transition",
-                  active && "bg-brand-soft",
+                  "relative z-10 flex h-full flex-col items-center justify-center transition-colors duration-300 active:scale-95",
+                  active ? "text-brand-text" : "text-subtle hover:text-ink",
                 )}
               >
-                <Icon size={20} strokeWidth={active ? 2.5 : 2} />
-              </span>
-              <span className={cn("text-[11px]", active ? "font-bold" : "font-medium")}>
-                {menu.label}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+                {/* Re-mounted when the tab opens so its icon animation (tab-anim) plays again. */}
+                <span
+                  key={active ? "on" : "off"}
+                  className={cn(
+                    "grid place-items-center",
+                    active && "tab-anim",
+                  )}
+                >
+                  <Icon
+                    size={active ? 20 : 22}
+                    strokeWidth={active ? 2.5 : 2}
+                  />
+                </span>
+                <span
+                  className={cn(
+                    "overflow-hidden text-[11px] font-bold leading-tight transition-all duration-300",
+                    active ? "mt-0.5 max-h-4 opacity-100" : "max-h-0 opacity-0",
+                  )}
+                >
+                  {menu.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </>
   );
 }
