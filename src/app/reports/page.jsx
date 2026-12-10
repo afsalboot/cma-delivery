@@ -33,6 +33,7 @@ import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency, plural } from "@/utils/format";
 import TransactionRow from "../components/accounts/TransactionRow";
 import { ChartTooltip, chartPalettes, compactCurrency } from "../components/reports/chartTheme";
+import HotelsReport from "../components/reports/HotelsReport";
 import Insights from "../components/reports/Insights";
 import { invalidateQueries, useQuery } from "@/utils/queryCache";
 import { PRESETS, presetRange, rangeLabel, validateRange } from "@/lib/periods";
@@ -422,6 +423,9 @@ export default function ReportsPage() {
 
       </>
       )}
+
+      {/* Hotels: same period as above */}
+      {!rangeError && <HotelsReport range={range} periodLabel={periodLabel} />}
 
       {/* Delivery boy payout */}
       <Card>

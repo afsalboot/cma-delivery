@@ -301,3 +301,73 @@ export const deleteHotelEntryService = async (id) => {
   await requireManualEntry(id);
   return hotelLedger.remove(id);
 };
+
+// Reports ------------------------------------------------------------------------
+
+/**
+ * Hotel money for a period (YYYY-MM-DD, IST): chicken supplied, money received,
+ * food and balance fixes, per hotel and in total; plus what each owes now.
+ */
+export const getHotelsReportService = async ({ from, to, asOf = new Date() } = {}) => {
+  const range = { from: isoDate(from, "From") || null, to: isoDate(to, "To") || null };
+  const [list, entries] = await Promise.all([hotels.list(), hotelLedger.listAll()]);
+  const byHotel = new Map(list.map((hotel) => [hotel._id, []]));
+
+  entries.forEach((entry) => byHotel.get(entry.hotelId)?.push(entry));
+
+  const cents = (value) => Math.round(Number(value || 0) * 100);
+  const rupees = (value) => value / 100;
+
+  const rows = list.map((hotel) => {
+    const account = accountOf(hotel, byHotel.get(hotel._id), asOf);
+    const passbook = buildPassbook({ ...account, ...range });
+    const sums = { supplied: 0, bills: 0, received: 0, payments: 0, food: 0, fixes: 0 };
+
+    passbook.rows.forEach((row) => {
+      if (row.type === "supply") {
+        sums.supplied += cents(row.debit);
+        sums.bills += 1;
+      } else if (row.type === "payment") {
+        sums.received += cents(row.credit);
+        sums.payments += 1;
+      } else if (row.type === "food") {
+        sums.food += cents(row.credit);
+      } else if (row.type === "adjust") {
+        sums.fixes += cents(row.debit) - cents(row.credit);
+      }
+    });
+
+    return {
+      _id: hotel._id,
+      name: hotel.name,
+      place: hotel.place,
+      paymentMode: hotel.paymentMode,
+      supplied: rupees(sums.supplied),
+      bills: sums.bills,
+      received: rupees(sums.received),
+      payments: sums.payments,
+      food: rupees(sums.food),
+      fixes: rupees(sums.fixes),
+      owesNow: computeBalance(account),
+    };
+  });
+
+  const total = (key) => Math.round(rows.reduce((sum, row) => sum + row[key] * 100, 0)) / 100;
+  const count = (key) => rows.reduce((sum, row) => sum + row[key], 0);
+
+  return {
+    range,
+    totals: {
+      supplied: total("supplied"),
+      bills: count("bills"),
+      received: total("received"),
+      payments: count("payments"),
+      food: total("food"),
+      fixes: total("fixes"),
+      owesNow: Math.round(rows.filter((row) => row.owesNow > 0).reduce((sum, row) => sum + row.owesNow * 100, 0)) / 100,
+    },
+    hotels: rows
+      .filter((row) => row.supplied || row.received || row.food || row.fixes || row.owesNow > 0)
+      .sort((a, b) => b.supplied - a.supplied || b.owesNow - a.owesNow || a.name.localeCompare(b.name)),
+  };
+};
