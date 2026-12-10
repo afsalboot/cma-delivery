@@ -19,7 +19,7 @@ const EMPTY = Object.freeze({ data: undefined, error: null, updatedAt: 0, fetchi
 // Main lists are also kept on the phone, so they still show without internet
 // (and at once after the app restarts). They count as stale, so they are
 // refreshed as soon as a screen shows them.
-const PERSISTED = new Set(["deliveries", "customers", "dues", "places", "dashboard"]);
+const PERSISTED = new Set(["deliveries", "customers", "dues", "places", "dashboard", "hotels"]);
 const STORE_PREFIX = "cma.cache.";
 const persistTimers = new Map();
 
