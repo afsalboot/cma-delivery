@@ -134,3 +134,31 @@ export const hotelBillAsOrder = ({ bill, hotel, status, billPayment }) => {
     paymentMethod: billPayment ? (billPayment.mode === "upi" ? "GPAY" : "CASH") : null,
   };
 };
+
+/** Whole days from a YYYY-MM-DD key to today (IST). */
+export const daysSince = (key) => {
+  if (!key) return null;
+  const toUtc = (value) => {
+    const [y, m, d] = String(value).slice(0, 10).split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.max(0, Math.round((toUtc(todayKey()) - toUtc(key)) / 86400000));
+};
+
+/** "today" / "yesterday" / "3 days ago" from a YYYY-MM-DD key. */
+export const relativeDay = (key) => {
+  const days = daysSince(key);
+  if (days === null) return "";
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  return `${days} days ago`;
+};
+
+/** Age bar for an unpaid amount: share of the late limit, coloured by how late. */
+export const ageBar = (days) => ({
+  width: `${Math.min(100, Math.max(6, ((days ?? 0) / LATE_DAYS) * 100))}%`,
+  tone: (days ?? 0) > LATE_DAYS ? "bg-danger" : "bg-warning",
+});
+
+/** WhatsApp reminder row for a hotel (sendDueReminder shape). */
+export const hotelReminder = (hotel, due) => ({ id: hotel._id, name: hotel.name, phone: hotel.phone, due });

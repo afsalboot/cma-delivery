@@ -5,54 +5,99 @@ import { useMemo, useState } from "react";
 import { useRemembered } from "@/utils/pageMemory";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiAlertCircle, FiChevronRight, FiCoffee, FiPlus, FiSearch } from "react-icons/fi";
+import toast from "react-hot-toast";
+import { FiAlertCircle, FiBarChart2, FiClock, FiCoffee, FiMessageCircle, FiPhone, FiPlus, FiSearch, FiType } from "react-icons/fi";
 
 import { invalidateHotels, useHotelsList } from "@/utils/hotelQueries";
+import { sendDueReminder } from "@/utils/dueReminder";
 import { getErrorMessage } from "@/utils/errorMessage";
-import { formatCurrency } from "@/utils/format";
-import { LATE_DAYS, hotelState, initials, payModeLabel } from "@/utils/hotels";
+import { formatCurrency, plural } from "@/utils/format";
+import { LATE_DAYS, ageBar, hotelReminder, hotelState, initials, relativeDay } from "@/utils/hotels";
 
+import HotelBillSheet from "../components/hotels/HotelBillSheet";
 import HotelFormSheet from "../components/hotels/HotelFormSheet";
 import { AnimatedNumber } from "../components/ui/motion";
-import { Button, Card, ChipGroup, EmptyState, Input, ListSkeleton, Page, PageHeader, cn } from "../components/ui/kit";
+import { ActionSheet, Button, Card, ChipGroup, EmptyState, IconButton, Input, ListSkeleton, Page, PageHeader, cn } from "../components/ui/kit";
 
 const FILTER_VALUES = ["all", "owing", "late"];
+const SORTS = {
+  due: { label: "Highest due first", icon: FiBarChart2 },
+  oldest: { label: "Oldest unpaid first", icon: FiClock },
+  name: { label: "Name (A–Z)", icon: FiType },
+};
 
-// One hotel as a card: who, how much, how long it's been waiting.
-function HotelCard({ hotel }) {
+const unpaidAge = (hotel) => (hotel.pending > 0 ? hotel.oldestDueDays ?? 0 : -1);
+const sorters = {
+  due: (a, b) => b.pending - a.pending || a.name.localeCompare(b.name),
+  oldest: (a, b) => unpaidAge(b) - unpaidAge(a) || b.pending - a.pending,
+  name: (a, b) => a.name.localeCompare(b.name),
+};
+
+const isLate = (hotel) => hotel.pending > 0 && (hotel.oldestDueDays ?? 0) > LATE_DAYS;
+
+const quickButton =
+  "inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition active:scale-[0.98]";
+
+// One hotel: who, how much, how long it's been waiting, and quick actions.
+function HotelCard({ hotel, onAddBill }) {
   const state = hotelState(hotel);
+  const owing = hotel.pending > 0;
+  const days = hotel.oldestDueDays ?? 0;
+  const bar = ageBar(days);
+  const lastBill = hotel.lastBill
+    ? `Last bill ${relativeDay(hotel.lastBill.date)} · ${formatCurrency(hotel.lastBill.amount)}`
+    : "No bills yet";
+
+  const remind = () => {
+    try {
+      sendDueReminder(hotelReminder(hotel, hotel.pending));
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't open WhatsApp"));
+    }
+  };
 
   return (
-    <Link
-      href={`/hotels/${hotel._id}`}
-      className={cn(
-        "animate-rise block overflow-hidden rounded-2xl border border-line border-l-4 bg-surface shadow-card transition hover:bg-surface-2 active:scale-[0.99]",
-        state.border,
-      )}
-    >
-      <span className="flex items-center gap-3 p-4">
-        <span className={cn("grid size-12 shrink-0 place-items-center rounded-full text-base font-bold", state.avatar)}>
+    <div className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+      <Link href={`/hotels/${hotel._id}`} className="flex items-center gap-3 p-4 transition hover:bg-surface-2 active:bg-surface-2">
+        <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl text-sm font-bold", state.avatar)}>
           {initials(hotel.name)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-semibold text-ink">{hotel.name}</span>
-          <span className="block truncate text-sm text-muted">
-            {[hotel.place, payModeLabel(hotel.paymentMode)].filter(Boolean).join(" · ")}
+          <span className="block text-sm leading-snug text-muted">{lastBill}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className={cn("tabular block text-lg font-bold leading-tight", owing ? "text-danger" : state.amountTone)}>
+            {formatCurrency(Math.abs(hotel.pending))}
+          </span>
+          <span className={cn("mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold", state.pill)}>
+            {owing ? (days > 0 ? plural(days, "day") : "Today") : state.pillText}
           </span>
         </span>
-        <FiChevronRight className="shrink-0 text-subtle" size={20} />
-      </span>
+      </Link>
 
-      <span className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-4 py-2.5">
-        <span className="min-w-0">
-          <span className={cn("tabular block text-xl font-bold leading-tight", state.amountTone)}>
-            {hotel.pending === 0 ? "₹0" : formatCurrency(Math.abs(hotel.pending))}
-          </span>
-          <span className="block text-xs text-subtle">{state.amountLabel}</span>
+      {owing && (
+        <span className="block h-1 bg-surface-3" aria-hidden="true">
+          <span className={cn("block h-full rounded-r-full", bar.tone)} style={{ width: bar.width }} />
         </span>
-        <span className={cn("shrink-0 rounded-full px-3 py-1 text-xs font-semibold", state.pill)}>{state.pillText}</span>
-      </span>
-    </Link>
+      )}
+
+      <div className={cn("grid gap-2 border-t border-line p-2.5", hotel.phone ? (owing ? "grid-cols-3" : "grid-cols-2") : "grid-cols-1")}>
+        {hotel.phone && (
+          <a href={`tel:${hotel.phone}`} className={cn(quickButton, "border border-line bg-surface text-ink hover:bg-surface-2")}>
+            <FiPhone size={15} className="shrink-0" /> <span className="truncate">Call</span>
+          </a>
+        )}
+        {hotel.phone && owing && (
+          <button type="button" onClick={remind} className={cn(quickButton, "border border-line bg-surface text-ink hover:bg-surface-2")}>
+            <FiMessageCircle size={15} className="shrink-0" /> <span className="truncate">Remind</span>
+          </button>
+        )}
+        <button type="button" onClick={() => onAddBill(hotel)} className={cn(quickButton, "bg-brand text-on-brand shadow-card hover:bg-brand-hover")}>
+          <FiPlus size={16} className="shrink-0" /> <span className="truncate">Bill</span>
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -62,80 +107,94 @@ export default function HotelsPage() {
   const error = loadError ? getErrorMessage(loadError, "Couldn't load hotels") : "";
   const [savedFilter, setFilter] = useRemembered("hotels:filter", "all");
   const [search, setSearch] = useRemembered("hotels:search", "");
+  const [savedSort, setSort] = useRemembered("hotels:sort", "due");
+  const [sortOpen, setSortOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [billFor, setBillFor] = useState(null); // hotel
 
   // Older app versions remembered other filter names; fall back to "all".
   const filter = FILTER_VALUES.includes(savedFilter) ? savedFilter : "all";
+  const sort = SORTS[savedSort] ? savedSort : "due";
   const hotels = useMemo(() => data?.hotels || [], [data]);
   const totals = data?.totals;
 
-  const lateCount = hotels.filter((hotel) => hotel.pending > 0 && (hotel.oldestDueDays ?? 0) > LATE_DAYS).length;
+  const lateCount = hotels.filter(isLate).length;
   const owingCount = hotels.filter((hotel) => hotel.pending > 0).length;
+  const oldestDays = hotels.reduce((max, hotel) => (hotel.pending > 0 ? Math.max(max, hotel.oldestDueDays ?? 0) : max), 0);
 
-  const visible = useMemo(() => {
+  // Filtered, sorted, then grouped by area in that order.
+  const groups = useMemo(() => {
     const term = search.trim().toLowerCase();
+    const rows = hotels
+      .filter((hotel) => {
+        if (term && !`${hotel.name} ${hotel.place || ""}`.toLowerCase().includes(term)) return false;
+        if (filter === "owing") return hotel.pending > 0;
+        if (filter === "late") return isLate(hotel);
+        return true;
+      })
+      .sort(sorters[sort]);
 
-    return hotels.filter((hotel) => {
-      if (term && !`${hotel.name} ${hotel.place || ""}`.toLowerCase().includes(term)) return false;
-      if (filter === "owing") return hotel.pending > 0;
-      if (filter === "late") return hotel.pending > 0 && (hotel.oldestDueDays ?? 0) > LATE_DAYS;
-      return true;
+    const byArea = new Map();
+    rows.forEach((hotel) => {
+      const area = hotel.place?.trim() || "Other";
+      if (!byArea.has(area)) byArea.set(area, []);
+      byArea.get(area).push(hotel);
     });
-  }, [hotels, filter, search]);
+    return [...byArea.entries()].map(([area, list]) => ({ area, list }));
+  }, [hotels, filter, search, sort]);
 
   return (
     <Page>
       <PageHeader
         title="Hotels"
-        subtitle="Hotels you supply chicken to"
+        subtitle={data ? `${plural(hotels.length, "hotel")} · Pay-later accounts` : "Hotels you supply chicken to"}
         back
         actions={
-          <Button size="sm" icon={FiPlus} onClick={() => setFormOpen(true)}>
-            Add
+          <Button icon={FiPlus} onClick={() => setFormOpen(true)}>
+            Hotel
           </Button>
         }
       />
 
-      <Card className="animate-rise overflow-hidden">
-        <div className="p-5 text-center">
-          <p className="text-sm font-medium text-muted">All hotels owe you</p>
-          <p className={cn("tabular mt-1 text-4xl font-bold", totals?.pending > 0 ? "text-danger" : "text-success")}>
+      <Card className="animate-rise flex items-center justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-muted">To collect from hotels</p>
+          <p className={cn("tabular mt-0.5 text-3xl font-bold", totals?.pending > 0 ? "text-danger" : "text-success")}>
             {totals ? <AnimatedNumber value={totals.pending} /> : "—"}
           </p>
         </div>
-        <div className="grid grid-cols-3 divide-x divide-line border-t border-line text-center">
-          <div className="px-2 py-3">
-            <p className="tabular text-lg font-bold text-ink"><AnimatedNumber value={hotels.length} format={Math.round} /></p>
-            <p className="text-xs text-subtle">{hotels.length === 1 ? "Hotel" : "Hotels"}</p>
-          </div>
-          <div className="px-2 py-3">
-            <p className="tabular text-lg font-bold text-danger"><AnimatedNumber value={owingCount} format={Math.round} /></p>
-            <p className="text-xs text-subtle">Owe you</p>
-          </div>
-          <div className="px-2 py-3">
-            <p className={cn("tabular text-lg font-bold", lateCount > 0 ? "text-warning" : "text-ink")}><AnimatedNumber value={lateCount} format={Math.round} /></p>
-            <p className="text-xs text-subtle">Late ({LATE_DAYS}+ days)</p>
-          </div>
+        <div className="shrink-0 text-right">
+          <span className={cn("inline-block rounded-full px-2.5 py-1 text-xs font-semibold", lateCount > 0 ? "bg-danger-soft text-danger" : "bg-surface-2 text-muted")}>
+            {lateCount} late ({LATE_DAYS}+ days)
+          </span>
+          <p className="mt-1.5 text-xs text-subtle">
+            {oldestDays > 0 ? `Oldest unpaid: ${plural(oldestDays, "day")}` : owingCount > 0 ? "Oldest unpaid: today" : "Nothing unpaid"}
+          </p>
         </div>
       </Card>
 
-      {hotels.length > 3 && (
-        <span className="relative block">
-          <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
-          <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search hotels" aria-label="Search hotels" className="pl-10" />
-        </span>
-      )}
+      {totals?.advance > 0 && <p className="-mt-2 px-1 text-sm text-subtle">Advance paid by hotels: {formatCurrency(totals.advance)}</p>}
+
+      <span className="relative block">
+        <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+        <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search hotel or area" aria-label="Search hotel or area" className="pl-10" />
+      </span>
 
       {hotels.length > 0 && (
-        <ChipGroup
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: "All", count: hotels.length },
-            { value: "owing", label: "Owe you", count: owingCount },
-            { value: "late", label: "Late", count: lateCount },
-          ]}
-        />
+        <div className="flex items-start gap-2">
+          <ChipGroup
+            className="min-w-0 flex-1"
+            size="lg"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All", count: hotels.length },
+              { value: "owing", label: "Owe you", count: owingCount },
+              { value: "late", label: "Late", count: lateCount },
+            ]}
+          />
+          <IconButton icon={SORTS[sort].icon} label={`Sort: ${SORTS[sort].label}`} variant="secondary" onClick={() => setSortOpen(true)} />
+        </div>
       )}
 
       {error && !data ? (
@@ -144,7 +203,7 @@ export default function HotelsPage() {
         </Card>
       ) : !data ? (
         <ListSkeleton />
-      ) : visible.length === 0 ? (
+      ) : groups.length === 0 ? (
         <Card>
           <EmptyState
             icon={FiCoffee}
@@ -166,14 +225,54 @@ export default function HotelsPage() {
           />
         </Card>
       ) : (
-        <div className="space-y-3">
-          {visible.map((hotel) => (
-            <HotelCard key={hotel._id} hotel={hotel} />
+        <div className="space-y-5">
+          {groups.map((group) => (
+            <section key={group.area} className="space-y-2.5">
+              <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-subtle">
+                {group.area} · {group.list.length}
+              </h2>
+              {group.list.map((hotel) => (
+                <HotelCard key={hotel._id} hotel={hotel} onAddBill={setBillFor} />
+              ))}
+            </section>
           ))}
         </div>
       )}
 
-      {totals?.advance > 0 && <p className="text-center text-sm text-subtle">Advance paid by hotels: {formatCurrency(totals.advance)}</p>}
+      {hotels.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setFormOpen(true)}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line-strong text-sm font-semibold text-muted transition hover:bg-surface-2 hover:text-ink"
+        >
+          <FiPlus size={16} /> Add another hotel
+        </button>
+      )}
+
+      <ActionSheet
+        open={sortOpen}
+        onClose={() => setSortOpen(false)}
+        title="Sort hotels"
+        items={Object.entries(SORTS).map(([value, option]) => ({
+          label: option.label,
+          icon: option.icon,
+          hint: value === sort ? "Selected" : undefined,
+          onClick: () => setSort(value),
+        }))}
+      />
+
+      {billFor && (
+        <HotelBillSheet
+          open
+          hotel={billFor}
+          pending={billFor.pending}
+          onClose={() => setBillFor(null)}
+          onSaved={() => {
+            setBillFor(null);
+            invalidateHotels();
+          }}
+        />
+      )}
 
       <HotelFormSheet
         key={formOpen ? "open" : "closed"}

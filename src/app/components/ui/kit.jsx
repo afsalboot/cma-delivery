@@ -20,6 +20,8 @@ const buttonVariants = {
   soft: "bg-brand-soft text-brand-text hover:brightness-95",
   ghost: "text-muted hover:bg-surface-2 hover:text-ink",
   danger: "bg-danger-solid text-white hover:brightness-110",
+  success: "bg-success text-surface shadow-card hover:brightness-110",
+  "ghost-danger": "text-danger hover:bg-danger-soft",
   "danger-soft": "bg-danger-soft text-danger hover:brightness-95",
   "warning-soft": "bg-warning-soft text-warning hover:brightness-95",
   "accent-soft": "bg-accent-soft text-accent hover:brightness-95",
@@ -445,7 +447,7 @@ export function Segmented({ options, value, onChange, className, size = "md", la
             onClick={() => onChange(option.value)}
             className={cn(
               "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 font-semibold transition",
-              size === "sm" ? "h-9 text-sm" : "h-10 text-[15px]",
+              size === "sm" ? "h-9 text-sm" : size === "lg" ? "h-11 text-[15px]" : "h-10 text-[15px]",
               active
                 ? "bg-surface text-ink shadow-card"
                 : "text-muted hover:text-ink",
@@ -534,6 +536,7 @@ export function Sheet({
   onClose,
   title,
   subtitle,
+  kicker,
   children,
   footer,
   size = "md",
@@ -541,6 +544,36 @@ export function Sheet({
   centered = false,
 }) {
   const dialogRef = useRef(null);
+  const dragRef = useRef(null); // { startY, dy }
+
+  // Swipe down on the handle / header to close (bottom sheets on the phone).
+  const swipeable = !centered && dismissable && Boolean(onClose);
+  const dragStart = (event) => {
+    if (!swipeable) return;
+    dragRef.current = { startY: event.touches[0].clientY, dy: 0 };
+  };
+  const dragMove = (event) => {
+    const drag = dragRef.current;
+    const node = dialogRef.current;
+    if (!drag || !node) return;
+    drag.dy = Math.max(0, event.touches[0].clientY - drag.startY);
+    node.style.transition = "none";
+    node.style.transform = `translateY(${drag.dy}px)`;
+  };
+  const dragEnd = () => {
+    const drag = dragRef.current;
+    const node = dialogRef.current;
+    dragRef.current = null;
+    if (!drag || !node) return;
+    node.style.transition = "transform 200ms ease-out";
+    if (drag.dy > 90) {
+      node.style.transform = "translateY(100%)";
+      window.setTimeout(() => onClose?.(), 180);
+    } else {
+      node.style.transform = "";
+    }
+  };
+  const dragHandlers = swipeable ? { onTouchStart: dragStart, onTouchMove: dragMove, onTouchEnd: dragEnd, onTouchCancel: dragEnd } : {};
 
   useEffect(() => {
     if (!open) {
@@ -597,6 +630,7 @@ export function Sheet({
           size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md",
         )}
       >
+        <div {...dragHandlers} className={cn("shrink-0", swipeable && "touch-none")}>
         {!centered && <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />}
         {(title || onClose) && (
           <div
@@ -606,14 +640,16 @@ export function Sheet({
             )}
           >
             <div className="min-w-0 flex-1">
+              {kicker && <p className="truncate text-sm text-muted">{kicker}</p>}
               {title && <h2 className="truncate text-lg font-bold text-ink">{title}</h2>}
               {subtitle && <p className="mt-0.5 truncate text-sm text-muted">{subtitle}</p>}
             </div>
             {onClose && dismissable && (
-              <IconButton icon={FiX} label="Close" variant="ghost" size="sm" onClick={onClose} />
+              <IconButton icon={FiX} label="Close" variant="ghost" onClick={onClose} className="-mr-2 -mt-1" />
             )}
           </div>
         )}
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
         {footer && (
           <div
@@ -676,7 +712,7 @@ export function ActionSheet({ open, onClose, title, subtitle, items = [] }) {
 }
 
 // Horizontal, scrollable filter chips.
-export function ChipGroup({ options, value, onChange, className }) {
+export function ChipGroup({ options, value, onChange, className, size = "md" }) {
   const rowRef = useRef(null);
 
   // Keep the selected chip in view (e.g. "This year" at the end of the row).
@@ -704,7 +740,8 @@ export function ChipGroup({ options, value, onChange, className }) {
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition",
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition",
+              size === "lg" ? "h-11" : "h-9",
               active
                 ? "border-ink bg-ink text-surface"
                 : "border-line bg-surface text-muted hover:text-ink",

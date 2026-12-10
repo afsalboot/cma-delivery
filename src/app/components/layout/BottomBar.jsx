@@ -48,14 +48,20 @@ const isActive = (pathname, menu) => {
   );
 };
 
+// Full-screen pages with their own bottom buttons: the bar steps aside.
+// New delivery (Save bar) and one hotel's page (Chicken given / Money received).
+export const hidesBottomBar = (pathname) =>
+  pathname === "/deliveries/new" || /^\/hotels\/[^/]+$/.test(pathname || "");
+
 export default function BottomBar() {
   const pathname = usePathname();
   const keyboardOpen = useKeyboardOpen();
 
-  // New delivery is a full-screen form: the bar steps aside so Save sits low.
+  // New delivery: the + button keeps its burst animation before the bar leaves.
   const onNewPage = pathname === "/deliveries/new";
+  const fullScreen = hidesBottomBar(pathname);
   // The keyboard covers the bottom of the screen; free that space for the form too.
-  const hidden = keyboardOpen || onNewPage;
+  const hidden = keyboardOpen || fullScreen;
   // Counts taps on +; each tap replays the spin and the burst of dots.
   const [burst, setBurst] = useState(0);
   // Confetti that spreads over the screen after the burst.
@@ -107,7 +113,7 @@ export default function BottomBar() {
   useEffect(() => {
     const root = document.documentElement;
 
-    if (onNewPage) {
+    if (fullScreen) {
       root.dataset.bar = "hidden";
     } else {
       delete root.dataset.bar;
@@ -116,7 +122,7 @@ export default function BottomBar() {
     return () => {
       delete root.dataset.bar;
     };
-  }, [onNewPage]);
+  }, [fullScreen]);
 
   const activeIndex = menus.findIndex(
     (menu) => !menu.featured && isActive(pathname, menu),

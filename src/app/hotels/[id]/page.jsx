@@ -11,7 +11,11 @@ import {
   FiDollarSign,
   FiEdit3,
   FiFileText,
+  FiInfo,
+  FiMessageCircle,
+  FiMoreVertical,
   FiPhone,
+  FiPlus,
   FiShare2,
   FiSliders,
   FiTrash2,
@@ -19,10 +23,22 @@ import {
 } from "react-icons/fi";
 
 import { deleteHotel, deleteHotelBill, deleteHotelEntry } from "@/service/hotelApi";
+import { sendDueReminder } from "@/utils/dueReminder";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { invalidateHotels, useHotelDetail } from "@/utils/hotelQueries";
 import { formatCurrency, plural } from "@/utils/format";
-import { LATE_DAYS, entryLabel, formatDay, hotelBillAsOrder, monthRange, payModeLabel, statusMeta, todayKey } from "@/utils/hotels";
+import {
+  LATE_DAYS,
+  entryLabel,
+  formatDay,
+  hotelBillAsOrder,
+  hotelReminder,
+  monthRange,
+  payModeLabel,
+  relativeDay,
+  statusMeta,
+  todayKey,
+} from "@/utils/hotels";
 
 import BillPdfSheet from "../../components/deliveries/BillPdfSheet";
 import BillDetailSheet from "../../components/hotels/BillDetailSheet";
@@ -35,7 +51,6 @@ import PageLoader from "../../components/ui/Loader";
 import {
   ActionSheet,
   Badge,
-  Button,
   Card,
   ChipGroup,
   EmptyState,
@@ -45,6 +60,7 @@ import {
   Page,
   PageHeader,
   Segmented,
+  Select,
   cn,
 } from "../../components/ui/kit";
 
@@ -65,7 +81,7 @@ const rangeFor = (key, custom) => {
 // Short day: "9 Dec".
 const shortDay = (key) => (key ? formatDay(key).replace(/ \d{4}$/, "") : "—");
 
-// Heading for a day in the history: Today / Yesterday / 9 Dec.
+// Heading for a day in the history: Today / Yesterday / 9 Dec 2026.
 const dayHeading = (key) => {
   const today = todayKey();
   const [y, m, d] = today.split("-").map(Number);
@@ -75,17 +91,8 @@ const dayHeading = (key) => {
   return formatDay(key);
 };
 
-// "2 unpaid bills + earlier due" / "Earlier due": the opening amount is not a bill.
-const unpaidSummary = (rows) => {
-  const bills = rows.filter((row) => row.kind === "supply").length;
-  const other = rows.length > bills;
-  if (!bills) return "Earlier due";
-  return `${plural(bills, "unpaid bill")}${other ? " + earlier due" : ""}`;
-};
-
-// "Owes ₹6,802" / "Advance ₹500" / "Nothing due".
-const balanceText = (amount) =>
-  amount > 0 ? `Owes ${formatCurrency(amount)}` : amount < 0 ? `Advance ${formatCurrency(-amount)}` : "Nothing due";
+// "Balance ₹6,802" / "Advance ₹500".
+const balanceText = (amount) => (amount < 0 ? `Advance ${formatCurrency(-amount)}` : `Balance ${formatCurrency(amount)}`);
 
 const ENTRY_LOOK = {
   opening: { icon: FiBookOpen, tone: "bg-surface-3 text-muted" },
@@ -95,7 +102,9 @@ const ENTRY_LOOK = {
   adjust: { icon: FiSliders, tone: "bg-info-soft text-info" },
 };
 
-// One thing that happened, as a card in the history.
+const BILL_FILTERS = ["due", "partly", "paid"];
+
+// One thing that happened, as a row in the history.
 function HistoryItem({ row, onClick }) {
   const look = ENTRY_LOOK[row.type] || ENTRY_LOOK.adjust;
   const Icon = look.icon;
@@ -105,24 +114,42 @@ function HistoryItem({ row, onClick }) {
   return (
     <Tag
       {...(onClick ? { type: "button", onClick } : {})}
-      className={cn("flex w-full items-center gap-3 px-4 py-3 text-left", onClick && "transition hover:bg-surface-2")}
+      className={cn("flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left", onClick && "transition hover:bg-surface-2")}
     >
-      <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", look.tone)}>
+      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", look.tone)}>
         <Icon size={18} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block break-words font-semibold text-ink">{entryLabel(row)}</span>
-        {note && <span className="block break-words text-sm text-subtle">{note}</span>}
-      </span>
-      <span className="shrink-0 text-right">
-        <span className={cn("tabular block font-bold", row.debit ? "text-danger" : "text-success")}>
-          {row.debit ? `+${formatCurrency(row.debit)}` : row.credit ? `−${formatCurrency(row.credit)}` : ""}
-        </span>
+        {note && <span className="block break-words text-sm text-muted">{note}</span>}
         <span className="tabular block text-xs text-subtle">{balanceText(row.balance)}</span>
+      </span>
+      <span className={cn("tabular shrink-0 font-bold", row.debit ? "text-danger" : "text-success")}>
+        {row.debit ? `+${formatCurrency(row.debit)}` : row.credit ? `−${formatCurrency(row.credit)}` : ""}
       </span>
     </Tag>
   );
 }
+
+// Fixed bar at the bottom of the screen (this page hides the bottom nav).
+function ActionBar({ compact = false, children }) {
+  return (
+    <>
+      {/* Room so the last row is never hidden behind the bar. */}
+      <div aria-hidden="true" className={compact ? "h-16" : "h-28"} />
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 px-3 lg:bottom-6 lg:pl-72 lg:pr-8">
+        <div className="pointer-events-auto mx-auto max-w-md space-y-2 rounded-2xl border border-line bg-surface/95 p-2.5 shadow-lg backdrop-blur-xl lg:max-w-3xl">
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}
+
+const bigButton = "inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-sm sm:text-[15px] font-semibold shadow-card transition active:scale-[0.98]";
+const cardAction =
+  "flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-line bg-surface text-xs font-semibold text-ink transition hover:bg-surface-2 active:scale-[0.98]";
+const smallChip = "inline-flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition";
 
 export default function HotelDetailPage() {
   const { id } = useParams();
@@ -132,11 +159,13 @@ export default function HotelDetailPage() {
   const [rangeKey, setRangeKey] = useState("this");
   const [custom, setCustom] = useState(() => ({ from: monthRange(0).from, to: todayKey() }));
   const range = useMemo(() => rangeFor(rangeKey, custom), [rangeKey, custom]);
+  const [billFilter, setBillFilter] = useState(null);
 
   const [entrySheet, setEntrySheet] = useState(null); // { type, entry? }
   const [billSheet, setBillSheet] = useState(null); // { bill?, billPayment? }
   const [billView, setBillView] = useState(null); // bill id
   const [entryMenu, setEntryMenu] = useState(null); // entry
+  const [hotelMenu, setHotelMenu] = useState(false);
   const [confirm, setConfirm] = useState(null); // { kind, target }
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [editHotel, setEditHotel] = useState(false);
@@ -171,11 +200,20 @@ export default function HotelDetailPage() {
       .slice()
       .reverse();
   }, [data, range]);
+  const billCounts = useMemo(
+    () => Object.fromEntries(BILL_FILTERS.map((status) => [status, billRows.filter((row) => row.status === status).length])),
+    [billRows],
+  );
+  // Until a chip is picked, open on the first status that has bills.
+  const shownStatus = billFilter || BILL_FILTERS.find((status) => billCounts[status] > 0) || "due";
+  const shownBills = billRows.filter((row) => row.status === shownStatus);
+
   const billsDue = useMemo(
     () => (data?.allocation.bills || []).filter((row) => row.billId).reduce((sum, row) => sum + row.dueAmount, 0),
     [data],
   );
-  // Still owed from the old balance / balance fixes, shown as a note under the total.
+  const unpaidBillCount = unpaidBills.filter((row) => row.kind === "supply").length;
+  // Still owed from the old balance / balance fixes.
   const otherDue = Math.max(0, (data?.allocation.totalDue || 0) - billsDue);
 
   const viewedBill = billView ? data?.bills.find((bill) => bill._id === billView) : null;
@@ -185,6 +223,14 @@ export default function HotelDetailPage() {
     setBillSheet(null);
     setBillView(null);
     load();
+  };
+
+  const remind = () => {
+    try {
+      sendDueReminder(hotelReminder(hotel, pending));
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't open WhatsApp"));
+    }
   };
 
   const runConfirm = async () => {
@@ -245,74 +291,93 @@ export default function HotelDetailPage() {
     return undefined;
   };
 
+  const totalDue = data.allocation.totalDue;
+  const billShare = totalDue > 0 ? Math.round((billsDue / totalDue) * 100) : 0;
+  const onBills = activeTab === "bills";
+  const ownsText = pending > 0 ? `Owes you ${formatCurrency(pending)}` : pending < 0 ? `Advance ${formatCurrency(-pending)}` : "All paid up";
+
   return (
     <Page>
       <PageHeader
         title={hotel.name}
-        subtitle={[hotel.place, payModeLabel(hotel.paymentMode)].filter(Boolean).join(" · ")}
+        subtitle={onBills ? ownsText : [hotel.place, payModeLabel(hotel.paymentMode)].filter(Boolean).join(" · ")}
         back
-        actions={
-          <>
-            {hotel.phone && <IconButton icon={FiPhone} label={`Call ${hotel.name}`} variant="secondary" href={`tel:${hotel.phone}`} />}
-            <IconButton icon={FiEdit3} label="Edit hotel" variant="secondary" onClick={() => setEditHotel(true)} />
-          </>
-        }
+        actions={<IconButton icon={FiMoreVertical} label="More options" variant="ghost" onClick={() => setHotelMenu(true)} />}
       />
 
-      <Card className="animate-rise overflow-hidden">
-        <div className={cn("px-5 pb-5 pt-6 text-center", pending > 0 ? (late ? "bg-danger-soft" : "bg-warning-soft") : "bg-success-soft")}>
-          <p className={cn("text-sm font-semibold", pending > 0 ? (late ? "text-danger" : "text-warning") : "text-success")}>
-            {pending > 0 ? `${hotel.name} owes you` : pending < 0 ? `${hotel.name} paid in advance` : "All paid up"}
-          </p>
-          <p className={cn("tabular mt-1 text-5xl font-bold tracking-tight", pending > 0 ? "text-ink" : "text-success")}>
-            {formatCurrency(Math.abs(pending))}
-          </p>
+      {!onBills && (
+        <Card className="animate-rise p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className={cn("text-sm font-medium", pending < 0 ? "text-success" : "text-muted")}>
+                {pending > 0 ? "Owes you" : pending < 0 ? "Paid in advance" : "All paid up"}
+              </p>
+              <p className={cn("tabular mt-0.5 text-4xl font-bold tracking-tight", pending > 0 ? "text-danger" : "text-success")}>
+                {formatCurrency(Math.abs(pending))}
+              </p>
+            </div>
+            {pending > 0 && (
+              <span className={cn("mt-1 shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", late ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning")}>
+                {oldestDays > 0 ? `Unpaid ${plural(oldestDays, "day")}` : "Unpaid today"}
+                {late ? " · late" : ""}
+              </span>
+            )}
+          </div>
           <p className="mt-2 text-sm text-muted">
-            {unpaidBills.length > 0
-              ? `${unpaidSummary(unpaidBills)} · waiting ${plural(oldestDays, "day")}${late ? " · late" : ""}`
-              : "No unpaid bills"}
+            {unpaidBills.length === 0 ? (
+              "No unpaid bills"
+            ) : (
+              <>
+                {unpaidBillCount > 0 && <span className="font-semibold text-ink">{plural(unpaidBillCount, "unpaid bill")}</span>}
+                {unpaidBillCount > 0 && otherDue > 0 && " · "}
+                {otherDue > 0 && (
+                  <>
+                    <span className="tabular font-semibold text-ink">{formatCurrency(otherDue)}</span> earlier due
+                  </>
+                )}
+              </>
+            )}
           </p>
-        </div>
+          <div className={cn("mt-4 grid gap-2", hotel.phone ? (pending > 0 ? "grid-cols-3" : "grid-cols-2") : "grid-cols-1")}>
+            {hotel.phone && (
+              <a href={`tel:${hotel.phone}`} className={cardAction}>
+                <FiPhone size={17} /> Call
+              </a>
+            )}
+            {hotel.phone && pending > 0 && (
+              <button type="button" onClick={remind} className={cardAction}>
+                <FiMessageCircle size={17} /> Remind
+              </button>
+            )}
+            <button type="button" onClick={() => setStatementOpen(true)} className={cardAction}>
+              <FiShare2 size={17} /> Statement
+            </button>
+          </div>
+        </Card>
+      )}
 
-        <div className="grid grid-cols-2 gap-3 p-4">
-          <button
-            type="button"
-            onClick={() => setBillSheet({})}
-            className="flex flex-col items-center gap-1.5 rounded-2xl bg-brand px-3 py-4 text-on-brand shadow-card transition hover:bg-brand-hover active:scale-[0.98]"
-          >
-            <FiTruck size={24} />
-            <span className="text-base font-semibold">Chicken given</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setEntrySheet({ type: "payment" })}
-            className="flex flex-col items-center gap-1.5 rounded-2xl border-2 border-success bg-success-soft px-3 py-4 text-success transition hover:brightness-95 active:scale-[0.98]"
-          >
-            <FiDollarSign size={24} />
-            <span className="text-base font-semibold">Money received</span>
-          </button>
+      <div className="flex items-center gap-2">
+        <Segmented
+          className="min-w-0 flex-1"
+          size="lg"
+          value={activeTab}
+          onChange={setTab}
+          options={[
+            { value: "ledger", label: "History" },
+            { value: "bills", label: "Bills" },
+          ]}
+        />
+        <div className="w-[9.25rem] shrink-0">
+          <Select aria-label="Period" value={rangeKey} onChange={(event) => setRangeKey(event.target.value)} className="h-13! text-sm font-semibold">
+            {RANGES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
         </div>
-        <div className="flex items-center justify-center gap-2 border-t border-line px-4 py-2.5 text-sm">
-          <button type="button" onClick={() => setEntrySheet({ type: "food" })} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-warning transition hover:bg-warning-soft">
-            <FiCoffee size={15} /> Food taken
-          </button>
-          <span className="text-line-strong">·</span>
-          <button type="button" onClick={() => setEntrySheet({ type: "adjust" })} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-muted transition hover:bg-surface-2">
-            <FiSliders size={15} /> Correct due
-          </button>
-        </div>
-      </Card>
+      </div>
 
-      <Segmented
-        value={activeTab}
-        onChange={setTab}
-        options={[
-          { value: "ledger", label: "History", icon: FiClock },
-          { value: "bills", label: "Bills", icon: FiFileText },
-        ]}
-      />
-
-      <ChipGroup value={rangeKey} onChange={setRangeKey} options={RANGES} />
       {rangeKey === "custom" && (
         <div className="grid grid-cols-2 gap-3">
           <Field label="From">
@@ -324,7 +389,7 @@ export default function HotelDetailPage() {
         </div>
       )}
 
-      {activeTab === "ledger" ? (
+      {!onBills ? (
         <div className="space-y-4">
           {groups.length === 0 ? (
             <Card>
@@ -333,7 +398,7 @@ export default function HotelDetailPage() {
           ) : (
             groups.map((group) => (
               <section key={group.date} className="space-y-2">
-                <p className="px-1 text-xs font-semibold uppercase tracking-wide text-subtle">{dayHeading(group.date)}</p>
+                <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-subtle">{dayHeading(group.date)}</h2>
                 <Card className="divide-y divide-line overflow-hidden">
                   {group.rows.map((row) => (
                     <HistoryItem key={row.id} row={row} onClick={openRow(row)} />
@@ -342,83 +407,141 @@ export default function HotelDetailPage() {
               </section>
             ))
           )}
-          <p className="text-center text-xs text-subtle">
-            {range.from ? `They owed on ${shortDay(range.from)}: ` : "They owed at the start: "}
-            <span className="font-semibold text-muted">{passbook.opening.balance ? balanceText(passbook.opening.balance) : formatCurrency(0)}</span>
-          </p>
+          <div className="flex items-center justify-between border-t border-line px-1 pt-3 text-sm">
+            <span className="text-subtle">Opening balance{range.from ? ` · ${shortDay(range.from)}` : ""}</span>
+            <span className="tabular font-semibold text-muted">
+              {passbook.opening.balance < 0 ? `Advance ${formatCurrency(-passbook.opening.balance)}` : formatCurrency(passbook.opening.balance || 0)}
+            </span>
+          </div>
         </div>
       ) : (
         <div className="space-y-3">
-          {billRows.length === 0 ? (
+          <Card className="p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium text-muted">Total they owe</span>
+              <span className={cn("tabular text-2xl font-bold", totalDue > 0 ? "text-danger" : "text-success")}>{formatCurrency(totalDue)}</span>
+            </div>
+            {totalDue > 0 && (
+              <>
+                <span className="mt-3 flex h-2 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+                  <span className="block h-full bg-danger" style={{ width: `${billShare}%` }} />
+                  <span className="block h-full bg-warning" style={{ width: `${100 - billShare}%` }} />
+                </span>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-xs text-subtle">
+                      <span className="size-2 rounded-full bg-danger" /> Bills to pay · {unpaidBillCount}
+                    </p>
+                    <p className="tabular font-semibold text-ink">{formatCurrency(billsDue)}</p>
+                  </div>
+                  {otherDue > 0 && (
+                    <div>
+                      <p className="flex items-center gap-1.5 text-xs text-subtle">
+                        <span className="size-2 rounded-full bg-warning" /> Earlier due
+                      </p>
+                      <p className="tabular font-semibold text-ink">{formatCurrency(otherDue)}</p>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+            {data.allocation.advance > 0 && (
+              <p className="mt-3 text-sm text-subtle">
+                Advance paid by them: <span className="font-semibold text-success">{formatCurrency(data.allocation.advance)}</span>
+              </p>
+            )}
+          </Card>
+
+          <ChipGroup
+            size="lg"
+            value={shownStatus}
+            onChange={setBillFilter}
+            options={BILL_FILTERS.map((status) => ({ value: status, label: status === "due" ? "Unpaid" : statusMeta[status].label, count: billCounts[status] }))}
+          />
+
+          {shownBills.length === 0 ? (
             <Card>
-              <EmptyState icon={FiFileText} title="No bills in this period" text="Tap “Chicken given” to add one." />
+              <EmptyState
+                icon={FiFileText}
+                title={billRows.length === 0 ? "No bills in this period" : "No bills here"}
+                text={billRows.length === 0 ? "Tap “New bill” to add one." : "Try another status or period."}
+              />
             </Card>
           ) : (
-            billRows.map((row) => {
+            shownBills.map((row) => {
               const meta = statusMeta[row.status];
-              const label = `Bill ${row.billNumber}`;
               const paidShare = row.billAmount > 0 ? Math.min(100, Math.round(((row.billAmount - row.dueAmount) / row.billAmount) * 100)) : 100;
+              const ago = relativeDay(row.date);
 
               return (
                 <button
                   key={row.id}
                   type="button"
                   onClick={() => setBillView(row.billId)}
-                  className="block w-full rounded-2xl border border-line bg-surface p-4 text-left shadow-card transition enabled:hover:bg-surface-2 enabled:active:scale-[0.99]"
+                  className="block w-full rounded-2xl border border-line bg-surface p-4 text-left shadow-card transition hover:bg-surface-2 active:scale-[0.99]"
                 >
-                  <span className="flex items-start justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold text-ink">{label}</span>
-                      <span className="block text-sm text-muted">
+                  <span className="flex items-start gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-text">
+                      <FiFileText size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-ink">{row.billNumber}</span>
+                      <span className="block truncate text-sm text-muted">
                         {formatDay(row.date)}
-                        {row.dueAmount > 0 && row.daysOutstanding !== null ? ` · ${plural(row.daysOutstanding, "day")} ago` : ""}
+                        {ago ? ` · ${ago}` : ""}
                       </span>
                     </span>
-                    <Badge tone={meta.tone}>{meta.label}</Badge>
+                    <span className="shrink-0 text-right">
+                      <span className="tabular block font-bold text-ink">{formatCurrency(row.billAmount)}</span>
+                      <Badge tone={meta.tone} className="mt-1">
+                        {meta.label}
+                      </Badge>
+                    </span>
                   </span>
-                  <span className="mt-3 block h-2 overflow-hidden rounded-full bg-surface-3">
+                  <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-surface-3">
                     <span className="block h-full rounded-full bg-success" style={{ width: `${paidShare}%` }} />
                   </span>
-                  <span className="mt-2 flex items-center justify-between text-sm">
-                    <span className="text-muted">
-                      Bill <span className="tabular font-semibold text-ink">{formatCurrency(row.billAmount)}</span>
+                  <span className="tabular mt-2 flex items-center justify-between text-xs">
+                    <span className="text-muted">Paid {formatCurrency(row.paidAmount)}</span>
+                    <span className={cn("font-semibold", row.dueAmount > 0 ? "text-danger" : "text-success")}>
+                      {row.dueAmount > 0 ? `Due ${formatCurrency(row.dueAmount)}` : "Fully paid"}
                     </span>
-                    {row.dueAmount > 0 ? (
-                      <span className="tabular font-bold text-danger">{formatCurrency(row.dueAmount)} to pay</span>
-                    ) : (
-                      <span className="font-semibold text-success">Fully paid</span>
-                    )}
                   </span>
                 </button>
               );
             })
           )}
-          <Card className="flex items-center justify-between px-4 py-3">
-            <span className="font-semibold text-ink">Bills still to pay</span>
-            <span className={cn("tabular text-lg font-bold", billsDue > 0 ? "text-danger" : "text-success")}>
-              {formatCurrency(billsDue)}
-            </span>
-          </Card>
-          {otherDue > 0 && (
-            <p className="text-center text-sm text-subtle">
-              Plus earlier due <span className="tabular font-semibold text-danger">{formatCurrency(otherDue)}</span> (see History).
-              Total they owe: {formatCurrency(data.allocation.totalDue)}.
-            </p>
-          )}
-          {data.allocation.advance > 0 && (
-            <p className="text-center text-sm text-subtle">
-              Advance paid by them: <span className="font-semibold text-success">{formatCurrency(data.allocation.advance)}</span>
-            </p>
-          )}
+
+          <p className="flex items-start gap-2 px-1 text-sm text-subtle">
+            <FiInfo size={15} className="mt-0.5 shrink-0" /> Money received always pays off the oldest bill first.
+          </p>
         </div>
       )}
 
-      <Button size="lg" block variant="secondary" icon={FiShare2} onClick={() => setStatementOpen(true)}>
-        Share statement
-      </Button>
-      <button type="button" onClick={() => setConfirm({ kind: "hotel", target: hotel })} className="w-full py-1 text-center text-sm font-semibold text-danger">
-        Delete hotel
-      </button>
+      {/* Actions, above the bottom nav ------------------------------------------- */}
+
+      <ActionBar compact={onBills}>
+        {!onBills && (
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setEntrySheet({ type: "food" })} className={cn(smallChip, "border-warning/30 bg-warning-soft text-warning")}>
+              <FiCoffee size={15} /> Food taken
+            </button>
+            <button type="button" onClick={() => setEntrySheet({ type: "adjust" })} className={cn(smallChip, "border-line bg-surface text-muted hover:text-ink")}>
+              <FiSliders size={15} /> Correct due
+            </button>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => setBillSheet({})} className={cn(bigButton, "bg-brand text-on-brand hover:bg-brand-hover")}>
+            {onBills ? <FiPlus size={18} className="shrink-0" /> : <FiTruck size={18} className="shrink-0" />}
+            <span className="truncate">{onBills ? "New bill" : "Chicken given"}</span>
+          </button>
+          <button type="button" onClick={() => setEntrySheet({ type: "payment" })} className={cn(bigButton, "bg-success text-surface hover:brightness-110")}>
+            <FiDollarSign size={18} className="shrink-0" />
+            <span className="truncate">Money received</span>
+          </button>
+        </div>
+      </ActionBar>
 
       {/* Sheets ---------------------------------------------------------------- */}
 
@@ -450,6 +573,7 @@ export default function HotelDetailPage() {
       <BillDetailSheet
         open={Boolean(viewedBill)}
         bill={viewedBill}
+        hotel={hotel}
         status={viewedBill ? statusByBill.get(viewedBill._id) : null}
         billPayment={viewedBill ? billPaymentOf(viewedBill._id) : null}
         onClose={() => setBillView(null)}
@@ -464,6 +588,21 @@ export default function HotelDetailPage() {
           );
           setBillView(null);
         }}
+        onMoneyReceived={() => {
+          setBillView(null);
+          setEntrySheet({ type: "payment" });
+        }}
+      />
+
+      <ActionSheet
+        open={hotelMenu}
+        onClose={() => setHotelMenu(false)}
+        title={hotel.name}
+        items={[
+          { label: "Edit hotel", icon: FiEdit3, onClick: () => setEditHotel(true) },
+          { label: "Share statement", icon: FiShare2, onClick: () => setStatementOpen(true) },
+          { label: "Delete hotel", icon: FiTrash2, tone: "danger", onClick: () => setConfirm({ kind: "hotel", target: hotel }) },
+        ]}
       />
 
       <ActionSheet

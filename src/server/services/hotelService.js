@@ -118,6 +118,7 @@ export const getHotelsSummaryService = async ({ asOf = new Date() } = {}) => {
     .map((hotel) => {
       const result = allocate(accountOf(hotel, byHotel.get(hotel._id), asOf));
       const lastEntry = byHotel.get(hotel._id).at(-1);
+      const lastSupply = byHotel.get(hotel._id).findLast((entry) => entry.type === "supply");
 
       return {
         ...hotel,
@@ -127,6 +128,7 @@ export const getHotelsSummaryService = async ({ asOf = new Date() } = {}) => {
         oldestDueDays: oldestDueDays(result),
         unpaidBills: result.bills.filter((bill) => bill.dueAmount > 0).length,
         lastActivity: lastEntry?.date || hotel.openingBalanceDate,
+        lastBill: lastSupply ? { date: lastSupply.date, amount: Number(lastSupply.amount || 0) } : null,
       };
     })
     .sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
