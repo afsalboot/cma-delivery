@@ -161,6 +161,28 @@ const showMoneyToast = (customer) => {
   navigator.vibrate?.(60);
 };
 
+// Typical weight of one chicken (the middle value), from past purchases.
+// Needs a few purchases to be worth trusting.
+const kgPerChicken = (orders, minimum = 1) => {
+  const each = orders
+    .flatMap((order) => order?.items || [])
+    .filter((item) => Number(item.kg || 0) > 0)
+    .map((item) => Number(item.kg) / Math.max(1, Number(item.quantity || 1)))
+    .sort((a, b) => a - b);
+
+  if (each.length < minimum || each.length === 0) return 0;
+  const half = Math.floor(each.length / 2);
+  return each.length % 2 ? each[half] : (each[half - 1] + each[half]) / 2;
+};
+
+// No past order with this many chickens: estimate from one chicken's weight,
+// with a lighter and a heavier choice around it (nearest 0.25 kg).
+const estimatedKgs = (perChicken, chickens) => {
+  const quarter = (value) => Math.round(value * 4) / 4;
+  const middle = quarter(perChicken * chickens);
+  return [middle - 0.5, middle, middle + 0.5].filter((kg) => kg > 0);
+};
+
 export default function NewDelivery() {
   const router = useRouter();
   const { addDelivery } = useDeliveryActions();
@@ -220,9 +242,13 @@ export default function NewDelivery() {
 
     // Best match first: this customer with this many chickens, then everyone
     // with this many chickens, then this customer's / everyone's usual weights.
+    const perChicken = kgPerChicken(own, 3) || kgPerChicken(allOrders);
     const options = [
       { kgs: commonKgs(own, chickens), label: `${firstName} usually takes${forCount}` },
       { kgs: commonKgs(allOrders, chickens), label: `Most ordered${forCount}` },
+      ...(chickens > 1 && perChicken > 0
+        ? [{ kgs: estimatedKgs(perChicken, chickens), label: `Estimate${forCount} (about ${Math.round(perChicken * 100) / 100} kg each)` }]
+        : []),
       { kgs: commonKgs(own), label: `${firstName} usually takes` },
       { kgs: commonKgs(allOrders), label: "Most ordered weights" },
     ];
