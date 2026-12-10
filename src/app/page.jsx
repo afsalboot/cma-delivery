@@ -54,6 +54,13 @@ const QuickLink = ({ href, icon: Icon, label }) => (
   </Link>
 );
 
+// Count-up text for days: never shows "0 day" on the way up (starts at 1 when
+// the real value is 1 or more) and picks day/days for each step.
+const dayCount = (target) => (value) => {
+  const days = target >= 1 ? Math.max(1, Math.round(value)) : Math.round(value);
+  return `${days} ${days === 1 ? "day" : "days"}`;
+};
+
 const HotelKpi = ({ label, value, hint, tone = "text-ink", index = 0 }) => (
   <div className="animate-rise min-w-0 px-2 py-3 text-center" style={riseDelay(index + 1, 80)}>
     <p className={`tabular truncate text-lg font-bold leading-tight ${tone}`}>{value}</p>
@@ -126,13 +133,7 @@ function HotelsCard() {
           label="Oldest unpaid"
           index={2}
           value={
-            oldest ? (
-              <>
-                <AnimatedNumber value={oldest.oldestDueDays} format={Math.round} /> {oldest.oldestDueDays === 1 ? "day" : "days"}
-              </>
-            ) : (
-              "-"
-            )
+            oldest ? <AnimatedNumber value={oldest.oldestDueDays} format={dayCount(oldest.oldestDueDays)} /> : "-"
           }
           hint={oldest ? oldest.name : "Nothing unpaid"}
         />
