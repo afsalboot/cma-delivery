@@ -94,6 +94,49 @@ const loadLastOrder = async (customerId) => {
 
 const chickenItemOf = (order) => (order?.items || []).find((item) => Number(item.kg || 0) > 0) || null;
 
+// Picking a customer with money pending pops a message at the top: they owe
+// you (earlier orders), or you owe them (a balance to give back / use).
+const showMoneyToast = (customer) => {
+  const owes = Number(customer?.totalCredit || 0);
+  const owedToThem = Number(customer?.customerCreditBalance || 0);
+  const name = customer?.name || "This customer";
+
+  if (owes <= 0 && owedToThem <= 0) {
+    toast.dismiss("customer-money");
+    return;
+  }
+
+  const lines = [
+    owes > 0 && { tone: "warning", icon: FiAlertCircle, title: `${name} owes you ${formatCurrency(owes)}`, text: "From earlier orders. Ask for it today." },
+    owedToThem > 0 && { tone: "accent", icon: FiGift, title: `You owe ${name} ${formatCurrency(owedToThem)}`, text: "Give it back, or take it off this bill." },
+  ].filter(Boolean);
+
+  toast.custom(
+    (t) => (
+      <button
+        type="button"
+        onClick={() => toast.dismiss(t.id)}
+        className={`w-[min(92vw,26rem)] space-y-2 rounded-2xl border border-line bg-surface p-3 text-left shadow-pop transition ${t.visible ? "animate-rise" : "opacity-0"}`}
+      >
+        {lines.map(({ tone, icon: Icon, title, text }) => (
+          <span key={title} className={`flex items-start gap-3 rounded-xl p-3 ${tone === "warning" ? "bg-warning-soft" : "bg-accent-soft"}`}>
+            <Icon size={20} className={`mt-0.5 shrink-0 ${tone === "warning" ? "text-warning" : "text-accent"}`} />
+            <span className="min-w-0">
+              <span className={`block font-semibold ${tone === "warning" ? "text-warning" : "text-accent"}`}>{title}</span>
+              <span className="block text-sm text-muted">{text}</span>
+            </span>
+          </span>
+        ))}
+        <span className="block text-center text-xs text-subtle">Tap to close</span>
+      </button>
+    ),
+    { id: "customer-money", duration: 8000 },
+  );
+
+  // A short buzz on phones that support it.
+  navigator.vibrate?.(60);
+};
+
 export default function NewDelivery() {
   const router = useRouter();
   const { addDelivery } = useDeliveryActions();
@@ -267,6 +310,7 @@ export default function NewDelivery() {
   // e.g. "knprm", becomes the place name; saving the order updates the customer).
   const selectCustomer = (customer, { repeat = false } = {}) => {
     setSelectedCustomer(customer);
+    showMoneyToast(customer);
     setForm((current) => ({
       ...current,
       customerName: customer.name || "",
@@ -480,11 +524,6 @@ export default function NewDelivery() {
                             {[customer.phone, customer.place].filter(Boolean).join(" · ") || "No details"}
                           </span>
                         </span>
-                        {Number(customer.totalCredit || 0) > 0 && (
-                          <span className="tabular shrink-0 text-sm font-semibold text-danger">
-                            owes {formatCurrency(customer.totalCredit)}
-                          </span>
-                        )}
                       </button>
                     ))}
                   </div>
