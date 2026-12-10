@@ -786,7 +786,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* Bottom bar: the tapped tab's icon pops. */
 /* Bottom bar icons (TabIcons.jsx): parts move when a tab opens (.tab-anim). */
-.tab-anim :is(.ti-roof, .ti-door, .ti-lid, .ti-box, .ti-back, .ti-head, .ti-bar) {
+.tab-anim :is(.ti-roof, .ti-door, .ti-lid, .ti-box, .ti-back, .ti-head, .ti-bar, .ti-steam, .ti-page, .ti-plane, .ti-pin, .ti-map) {
   transform-box: fill-box;
 }
 
@@ -845,6 +845,54 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .ti-bar-2 { --grow: 1.2; }
 .ti-bar-3 { --grow: 1.5; }
 
+/* Home quick links ------------------------------------------------------- */
+
+/* Hotels: steam rises and fades, one line after the other. */
+@keyframes ti-steam {
+  0%, 100% { transform: translateY(0); opacity: 1; }
+  45% { transform: translateY(-3px); opacity: 0; }
+  46% { transform: translateY(2px); opacity: 0; }
+}
+.tab-anim .ti-steam { animation: ti-steam 1s ease-in-out both; }
+.tab-anim .ti-steam-2 { animation-delay: 0.2s; }
+
+/* Accounts: the right page turns over to the left, then is put back. */
+@keyframes ti-page {
+  0% { transform: scaleX(1); opacity: 1; }
+  55% { transform: scaleX(-1); opacity: 1; }
+  56%, 100% { transform: scaleX(-1); opacity: 0; }
+}
+.tab-anim .ti-page { transform-origin: left center; animation: ti-page 0.9s ease-in-out both; }
+.ti-page { opacity: 0; }
+
+/* Tell the shop: flies out top-right, comes back from bottom-left. */
+@keyframes ti-plane {
+  0% { transform: translate(0, 0); opacity: 1; }
+  40% { transform: translate(9px, -9px) scale(0.7); opacity: 0; }
+  41% { transform: translate(-9px, 9px) scale(0.7); opacity: 0; }
+  80% { transform: translate(1px, -1px) scale(1.05); opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+.tab-anim .ti-plane { animation: ti-plane 1s cubic-bezier(0.45, 0, 0.3, 1); }
+
+/* Dues by area: the pin drops in and bounces. */
+@keyframes ti-pin {
+  0% { transform: translateY(-9px); opacity: 0; }
+  45% { transform: translateY(0) scale(1.08, 0.92); opacity: 1; }
+  65% { transform: translateY(-3px); }
+  85% { transform: translateY(0) scale(1.03, 0.97); }
+  100% { transform: translateY(0); }
+}
+.tab-anim .ti-pin { transform-origin: center bottom; animation: ti-pin 0.8s ease-out; }
+
+/* Places: the map unfolds from the middle. */
+@keyframes ti-map {
+  0% { transform: scaleX(0.25); }
+  60% { transform: scaleX(1.08); }
+  100% { transform: scaleX(1); }
+}
+.tab-anim .ti-map { transform-origin: center; animation: ti-map 0.7s cubic-bezier(0.34, 1.4, 0.64, 1); }
+
 /* + tapped: the icon spins, dots burst out, then the form grows out of it. */
 @keyframes plus-spin {
   0% { transform: rotate(0) scale(1); }
@@ -874,16 +922,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   100% { opacity: 1; transform: none; }
 }
 .form-burst { transform-origin: 50% 100%; animation: form-burst 0.45s cubic-bezier(0.22, 1.2, 0.36, 1); }
-
-/* Burst dots in the same party colours as the confetti. */
-.burst-dot:nth-child(8n + 1) { background: #e3262d; }
-.burst-dot:nth-child(8n + 2) { background: #ffb020; }
-.burst-dot:nth-child(8n + 3) { background: #22c55e; }
-.burst-dot:nth-child(8n + 4) { background: #3b82f6; }
-.burst-dot:nth-child(8n + 5) { background: #a855f7; }
-.burst-dot:nth-child(8n + 6) { background: #ec4899; }
-.burst-dot:nth-child(8n + 7) { background: #06b6d4; }
-.burst-dot:nth-child(8n + 8) { background: #facc15; }
 
 /* After the burst: confetti spreads across the screen and fades (BottomBar). */
 @keyframes particle {

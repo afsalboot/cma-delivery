@@ -24,9 +24,6 @@ const menus = [
   { label: "Reports", href: "/reports", icon: ChartIcon, also: ["/accounts"] },
 ];
 
-// Bright party colours for the confetti (logo red and amber first).
-const CONFETTI_COLORS = ["#e3262d", "#ffb020", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#06b6d4", "#facc15"];
-
 const isActive = (pathname, menu) => {
   if (menu.href === "/") {
     return (
@@ -97,7 +94,8 @@ export default function BottomBar() {
           rotate: Math.round(Math.random() * 540 - 270),
           size,
           round: index % 3 === 0,
-          color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+          // Same red as the + button.
+          color: "var(--brand)",
           // Leaves the button together with the dot burst, a few at a time.
           delay: Math.random() * 0.08,
         };

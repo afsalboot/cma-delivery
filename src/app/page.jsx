@@ -1,21 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
   FiArrowRight,
-  FiBookOpen,
   FiClock,
   FiCoffee,
   FiCreditCard,
-  FiMap,
   FiNavigation,
-  FiMapPin,
-  FiPackage,
   FiPlus,
   FiRefreshCw,
-  FiSend,
   FiSmartphone,
 } from "react-icons/fi";
 
@@ -31,6 +26,7 @@ import PageLoader from "./components/ui/Loader";
 import {
   Button,
   Card,
+  cn,
   EmptyState,
   IconButton,
   Page,
@@ -38,21 +34,33 @@ import {
   StatTile,
 } from "./components/ui/kit";
 import { AnimatedNumber, GrowBar, riseDelay } from "./components/ui/motion";
+import { BookIcon, BoxIcon, CupIcon, MapIcon, PinIcon, PlaneIcon } from "./components/layout/TabIcons";
 
 const sum = (orders, getAmount) =>
   (orders || []).reduce((total, order) => total + Number(getAmount(order) || 0), 0);
 
-const QuickLink = ({ href, icon: Icon, label }) => (
-  <Link
-    href={href}
-    className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface p-3 text-center shadow-card transition hover:bg-surface-2 active:scale-[0.98]"
-  >
-    <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-ink">
-      <Icon size={19} />
-    </span>
-    <span className="whitespace-nowrap text-[13px] font-medium leading-tight text-ink">{label}</span>
-  </Link>
-);
+// Quick-link tile; its icon plays its little move (globals.css, .tab-anim)
+// once the dashboard has loaded, one tile after another (`delay` ms).
+const QuickLink = ({ href, icon: Icon, label, delay = 0 }) => {
+  const [play, setPlay] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setPlay(true), 250 + delay);
+    return () => clearTimeout(timer);
+  }, [delay]);
+
+  return (
+    <Link
+      href={href}
+      className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface p-3 text-center shadow-card transition hover:bg-surface-2 active:scale-[0.98]"
+    >
+      <span className={cn("grid size-10 place-items-center rounded-xl bg-surface-2 text-ink", play && "tab-anim")}>
+        <Icon size={20} />
+      </span>
+      <span className="whitespace-nowrap text-[13px] font-medium leading-tight text-ink">{label}</span>
+    </Link>
+  );
+};
 
 // Count-up text for days: never shows "0 day" on the way up (starts at 1 when
 // the real value is 1 or more) and picks day/days for each step.
@@ -240,14 +248,14 @@ export default function Home() {
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        <QuickLink href="/deliveries" icon={FiPackage} label="Orders" />
-        <QuickLink href="/hotels" icon={FiCoffee} label="Hotels" />
-        <QuickLink href="/accounts" icon={FiBookOpen} label="Accounts" />
+        <QuickLink href="/deliveries" icon={BoxIcon} label="Orders" delay={0} />
+        <QuickLink href="/hotels" icon={CupIcon} label="Hotels" delay={150} />
+        <QuickLink href="/accounts" icon={BookIcon} label="Accounts" delay={300} />
       </div>
       <div className="grid grid-cols-3 gap-3">
-        <QuickLink href="/summary" icon={FiSend} label="Tell the shop" />
-        <QuickLink href="/dues" icon={FiMapPin} label="Dues by area" />
-        <QuickLink href="/places" icon={FiMap} label="Places" />
+        <QuickLink href="/summary" icon={PlaneIcon} label="Tell the shop" delay={450} />
+        <QuickLink href="/dues" icon={PinIcon} label="Dues by area" delay={600} />
+        <QuickLink href="/places" icon={MapIcon} label="Places" delay={750} />
       </div>
 
       <HotelsCard />
