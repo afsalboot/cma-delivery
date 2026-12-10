@@ -1,0 +1,128 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  FiBarChart2,
+  FiBookOpen,
+  FiCoffee,
+  FiHome,
+  FiMap,
+  FiMapPin,
+  FiNavigation,
+  FiPackage,
+  FiPlus,
+  FiSend,
+  FiUsers,
+} from "react-icons/fi";
+
+import AccountMenu from "../auth/AccountMenu";
+import { cn } from "../ui/kit";
+import { ThemeMenu } from "./Navbar";
+
+// Desktop only (lg and up): the whole app menu in a charcoal sidebar, in place
+// of the phone's top bar and bottom bar.
+const groups = [
+  {
+    title: "Daily work",
+    items: [
+      { label: "Home", href: "/", icon: FiHome, exact: true },
+      { label: "Orders", href: "/deliveries", icon: FiPackage },
+      { label: "Route", href: "/today", icon: FiNavigation },
+      { label: "Customers", href: "/customers", icon: FiUsers },
+      { label: "Dues by area", href: "/dues", icon: FiMapPin },
+    ],
+  },
+  {
+    title: "Business",
+    items: [
+      { label: "Hotels", href: "/hotels", icon: FiCoffee },
+      { label: "Accounts", href: "/accounts", icon: FiBookOpen },
+      { label: "Tell the shop", href: "/summary", icon: FiSend },
+      { label: "Reports", href: "/reports", icon: FiBarChart2 },
+      { label: "Places", href: "/places", icon: FiMap },
+    ],
+  },
+];
+
+const isActive = (pathname, item) => {
+  if (item.exact) return pathname === item.href;
+  if (item.href === "/deliveries") {
+    return pathname === "/deliveries" || (pathname?.startsWith("/deliveries/") && pathname !== "/deliveries/new");
+  }
+  return pathname === item.href || pathname?.startsWith(`${item.href}/`);
+};
+
+export default function SideNav() {
+  const pathname = usePathname();
+  const onNew = pathname === "/deliveries/new";
+
+  return (
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-chrome text-on-chrome-muted lg:flex">
+      <Link href="/" className="flex items-center gap-3 px-5 pb-5 pt-6">
+        <Image src="/logo.svg" alt="" width={40} height={40} priority unoptimized className="size-10 shrink-0" />
+        <span className="text-lg font-bold tracking-tight text-on-chrome">CMA Delivery</span>
+      </Link>
+
+      <div className="px-4">
+        <Link
+          href="/deliveries/new"
+          className={cn(
+            "flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-on-brand shadow-lg transition hover:bg-brand-hover active:scale-[0.98]",
+            onNew && "ring-2 ring-white/30",
+          )}
+        >
+          <FiPlus size={20} strokeWidth={2.75} />
+          New delivery
+        </Link>
+      </div>
+
+      <nav aria-label="Main" className="mt-5 flex-1 space-y-5 overflow-y-auto px-3">
+        {groups.map((group) => (
+          <div key={group.title}>
+            <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-on-chrome-muted/60">
+              {group.title}
+            </p>
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(pathname, item);
+
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition",
+                        active ? "bg-white/10 text-on-chrome" : "hover:bg-white/5 hover:text-on-chrome",
+                      )}
+                    >
+                      {/* Red marker on the open page (the 10% accent). */}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-full bg-brand transition-opacity",
+                          active ? "opacity-100" : "opacity-0",
+                        )}
+                      />
+                      <Icon size={19} className={cn("shrink-0 transition group-hover:scale-110", active && "text-brand")} />
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="flex items-center gap-2 border-t border-white/10 px-4 py-4">
+        <ThemeMenu up />
+        <AccountMenu up />
+        <span className="ml-1 text-sm">Settings</span>
+      </div>
+    </aside>
+  );
+}

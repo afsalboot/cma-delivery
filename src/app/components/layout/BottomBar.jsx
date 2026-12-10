@@ -157,7 +157,7 @@ export default function BottomBar() {
         aria-hidden={hidden || undefined}
         inert={hidden || undefined}
         className={cn(
-          "fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.625rem)] z-40 mx-auto max-w-md rounded-[1.75rem] border border-line bg-surface/90 shadow-lg backdrop-blur-xl transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none",
+          "fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.625rem)] z-40 mx-auto max-w-md lg:hidden rounded-[1.75rem] border border-line bg-surface/90 shadow-lg backdrop-blur-xl transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none",
           hidden &&
             "pointer-events-none translate-y-[calc(100%+2rem)] opacity-0",
           // Opening New delivery: wait for the + burst to finish before sliding away

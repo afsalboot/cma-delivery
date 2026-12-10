@@ -39,7 +39,7 @@ function Switch({ checked, disabled, busy, label, onChange }) {
 
 // Navbar account menu: who's logged in, the fingerprint login toggle (native
 // app only) and log out.
-export default function AccountMenu() {
+export default function AccountMenu({ up = false }) {
   const { user, biometric, setBiometricEnabled, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -95,7 +95,7 @@ export default function AccountMenu() {
       {open && (
         <div
           role="menu"
-          className="animate-menu absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 opacity-100 shadow-pop isolate"
+          className={cn("animate-menu absolute z-50 w-72 overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 opacity-100 shadow-pop isolate", up ? "bottom-12 left-0" : "right-0 top-12")}
           style={{ backgroundColor: "var(--surface)" }}
         >
           <div className="px-3 pb-2 pt-2">

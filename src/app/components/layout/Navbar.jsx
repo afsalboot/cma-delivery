@@ -15,7 +15,7 @@ const themeOptions = [
   { value: "system", label: "Same as phone", icon: FiMonitor },
 ];
 
-function ThemeMenu() {
+export function ThemeMenu({ up = false }) {
   const { preference, resolved, setPreference } = useTheme();
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
@@ -59,7 +59,7 @@ function ThemeMenu() {
       {open && (
         <div
           role="menu"
-          className="animate-menu absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 opacity-100 shadow-pop isolate"
+          className={cn("animate-menu absolute z-50 w-52", up ? "bottom-12 left-0" : "right-0 top-12", " overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 opacity-100 shadow-pop isolate")}
           style={{ backgroundColor: "var(--surface)" }}
         >
           <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-subtle">
@@ -100,7 +100,7 @@ function ThemeMenu() {
 
 export default function Navbar() {
   return (
-    <header className="sticky top-0 z-50 bg-chrome pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-50 bg-chrome pt-[env(safe-area-inset-top)] lg:hidden">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <Image src="/logo.svg" alt="" width={36} height={36} priority unoptimized className="size-9 shrink-0" />

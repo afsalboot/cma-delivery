@@ -147,6 +147,11 @@ html[data-bar="hidden"] {
   --bottom-bar-offset: 0.5rem;
 }
 
+/* Desktop has no bottom bar (sidebar instead). */
+@media (min-width: 1024px) {
+  html { --bottom-bar-offset: 1rem; }
+}
+
 body {
   background: var(--app);
   color: var(--ink);
@@ -786,7 +791,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* Bottom bar: the tapped tab's icon pops. */
 /* Bottom bar icons (TabIcons.jsx): parts move when a tab opens (.tab-anim). */
-.tab-anim :is(.ti-roof, .ti-door, .ti-lid, .ti-box, .ti-back, .ti-head, .ti-bar, .ti-steam, .ti-page, .ti-plane, .ti-pin, .ti-map) {
+.tab-anim :is(.ti-roof, .ti-door, .ti-lid, .ti-box, .ti-back, .ti-head, .ti-bar) {
   transform-box: fill-box;
 }
 
@@ -845,53 +850,142 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .ti-bar-2 { --grow: 1.2; }
 .ti-bar-3 { --grow: 1.5; }
 
-/* Home quick links ------------------------------------------------------- */
-
-/* Hotels: steam rises and fades, one line after the other. */
-@keyframes ti-steam {
-  0%, 100% { transform: translateY(0); opacity: 1; }
-  45% { transform: translateY(-3px); opacity: 0; }
-  46% { transform: translateY(2px); opacity: 0; }
+/* Home quick links (QuickIcons.jsx) --------------------------------------
+   The tile pops and flashes red while its icon plays (.qa-anim). */
+.qa-anim { animation: qa-tile 1.2s cubic-bezier(0.34, 1.3, 0.64, 1); }
+@keyframes qa-tile {
+  0% { transform: scale(1) rotate(0); }
+  18% { transform: scale(0.8) rotate(-10deg); background: var(--brand-soft); color: var(--brand-text); }
+  45% { transform: scale(1.18) rotate(6deg); background: var(--brand-soft); color: var(--brand-text); }
+  70% { transform: scale(0.97) rotate(-2deg); background: var(--brand-soft); color: var(--brand-text); }
+  100% { transform: scale(1) rotate(0); }
 }
-.tab-anim .ti-steam { animation: ti-steam 1s ease-in-out both; }
-.tab-anim .ti-steam-2 { animation-delay: 0.2s; }
+.qa-anim * { transform-box: fill-box; }
+.qa-parcel, .qa-trail, .qa-ripple { opacity: 0; }
 
-/* Accounts: the right page turns over to the left, then is put back. */
-@keyframes ti-page {
-  0% { transform: scaleX(1); opacity: 1; }
-  55% { transform: scaleX(-1); opacity: 1; }
-  56%, 100% { transform: scaleX(-1); opacity: 0; }
+/* Orders: lid flies open, parcel pops out and drops back. */
+@keyframes qa-lid {
+  0%, 100% { transform: rotate(0); }
+  25%, 65% { transform: translate(-1px, -3px) rotate(-70deg); }
+  85% { transform: rotate(5deg); }
 }
-.tab-anim .ti-page { transform-origin: left center; animation: ti-page 0.9s ease-in-out both; }
-.ti-page { opacity: 0; }
+@keyframes qa-parcel {
+  0%, 20% { transform: translateY(0); opacity: 0; }
+  42% { transform: translateY(-12px) rotate(-20deg); opacity: 1; }
+  58% { transform: translateY(-13px) rotate(12deg); opacity: 1; }
+  80% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+@keyframes qa-body {
+  0%, 82%, 100% { transform: scale(1); }
+  90% { transform: scale(1.1, 0.88); }
+}
+.qa-anim .qa-lid { transform-origin: left bottom; animation: qa-lid 1.2s cubic-bezier(0.45, 0, 0.3, 1); }
+.qa-anim .qa-parcel { animation: qa-parcel 1.2s ease-in-out; }
+.qa-anim .qa-body { transform-origin: center bottom; animation: qa-body 1.2s ease-out; }
 
-/* Tell the shop: flies out top-right, comes back from bottom-left. */
-@keyframes ti-plane {
+/* Hotels: dome lifts, chicken leg pops up with steam, lid drops, plate bounces. */
+@keyframes qa-dome {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  22%, 66% { transform: translate(-1px, -9px) rotate(-8deg); }
+  80% { transform: translate(0, 1px) rotate(3deg); }
+  90% { transform: translate(0, 0) rotate(-1deg); }
+}
+@keyframes qa-food {
+  0%, 15% { transform: translateY(3px) scale(0.5); opacity: 0; }
+  32% { transform: translateY(-2px) scale(1.2) rotate(-10deg); opacity: 1; }
+  48% { transform: translateY(0) scale(1) rotate(6deg); opacity: 1; }
+  64% { transform: rotate(0); opacity: 1; }
+  74%, 100% { opacity: 0; }
+}
+@keyframes qa-sparks {
+  0%, 25% { transform: scale(0.3); opacity: 0; }
+  38% { transform: scale(1.2); opacity: 1; }
+  58% { transform: scale(1); opacity: 1; }
+  70%, 100% { transform: scale(1.3); opacity: 0; }
+}
+@keyframes qa-plate {
+  0%, 76%, 100% { transform: scale(1); }
+  84% { transform: scale(1.12, 0.8); }
+  92% { transform: scale(0.97, 1.05); }
+}
+.qa-food, .qa-sparks { opacity: 0; }
+.qa-anim .qa-dome { transform-origin: left bottom; animation: qa-dome 1.4s cubic-bezier(0.45, 0, 0.3, 1); }
+.qa-anim .qa-food { transform-origin: center bottom; animation: qa-food 1.4s ease-out; }
+.qa-anim .qa-sparks { transform-origin: center; animation: qa-sparks 1.4s ease-out; }
+.qa-anim .qa-plate { transform-origin: center; animation: qa-plate 1.4s ease-out; }
+
+/* Accounts: coins spin down into the wallet, it squashes, clasp snaps. */
+@keyframes qa-coin {
+  0% { transform: translateY(-6px) scale(0.4); opacity: 0; }
+  18% { transform: translateY(-9px) scale(1.15) scaleX(1); opacity: 1; }
+  32% { transform: translateY(-8px) scale(1) scaleX(0.45); opacity: 1; }
+  46% { transform: translateY(-6px) scale(1) scaleX(1); opacity: 1; }
+  72% { transform: translateY(7px) scale(0.9) scaleX(0.5); opacity: 1; }
+  82%, 100% { transform: translateY(10px) scale(0.8); opacity: 0; }
+}
+@keyframes qa-flap {
+  0%, 40%, 100% { transform: rotate(0); }
+  55%, 80% { transform: rotate(-14deg) translateY(-1px); }
+}
+@keyframes qa-wallet {
+  0%, 62%, 76%, 100% { transform: scale(1); }
+  70% { transform: scale(1.1, 0.88); }
+  86% { transform: scale(1.12, 0.86); }
+  94% { transform: scale(0.97, 1.04); }
+}
+@keyframes qa-clasp {
+  0%, 84%, 100% { transform: translateX(0); }
+  90% { transform: translateX(3px); }
+  95% { transform: translateX(-1px); }
+}
+.qa-coin { opacity: 0; }
+.qa-anim .qa-coin { transform-origin: center; animation: qa-coin 1s ease-in-out both; }
+.qa-anim .qa-coin-2 { animation-delay: 0.25s; }
+.qa-anim .qa-flap { transform-origin: left bottom; animation: qa-flap 1.4s ease-in-out; }
+.qa-anim .qa-wallet { transform-origin: center bottom; animation: qa-wallet 1.4s ease-out; }
+.qa-anim .qa-clasp { animation: qa-clasp 1.4s ease-out; }
+
+/* Tell the shop: plane takes off with a trail, loops back in. */
+@keyframes qa-plane {
   0% { transform: translate(0, 0); opacity: 1; }
-  40% { transform: translate(9px, -9px) scale(0.7); opacity: 0; }
-  41% { transform: translate(-9px, 9px) scale(0.7); opacity: 0; }
-  80% { transform: translate(1px, -1px) scale(1.05); opacity: 1; }
+  35% { transform: translate(14px, -14px) rotate(-15deg) scale(0.6); opacity: 0; }
+  36% { transform: translate(-14px, 14px) scale(0.6); opacity: 0; }
+  75% { transform: translate(2px, -2px) scale(1.12); opacity: 1; }
   100% { transform: translate(0, 0); opacity: 1; }
 }
-.tab-anim .ti-plane { animation: ti-plane 1s cubic-bezier(0.45, 0, 0.3, 1); }
+@keyframes qa-trail {
+  0%, 8% { opacity: 0; stroke-dashoffset: 0; }
+  25% { opacity: 1; }
+  45%, 100% { opacity: 0; stroke-dashoffset: -12; }
+}
+.qa-anim .qa-plane { animation: qa-plane 1.2s cubic-bezier(0.45, 0, 0.3, 1); }
+.qa-anim .qa-trail { animation: qa-trail 1.2s linear; }
 
-/* Dues by area: the pin drops in and bounces. */
-@keyframes ti-pin {
-  0% { transform: translateY(-9px); opacity: 0; }
-  45% { transform: translateY(0) scale(1.08, 0.92); opacity: 1; }
-  65% { transform: translateY(-3px); }
-  85% { transform: translateY(0) scale(1.03, 0.97); }
+/* Dues by area: pin drops from high, bounces, ground ripples. */
+@keyframes qa-pin {
+  0% { transform: translateY(-16px); opacity: 0; }
+  35% { transform: translateY(0) scale(1.15, 0.85); opacity: 1; }
+  55% { transform: translateY(-6px) scale(0.95, 1.05); }
+  75% { transform: translateY(0) scale(1.06, 0.94); }
   100% { transform: translateY(0); }
 }
-.tab-anim .ti-pin { transform-origin: center bottom; animation: ti-pin 0.8s ease-out; }
-
-/* Places: the map unfolds from the middle. */
-@keyframes ti-map {
-  0% { transform: scaleX(0.25); }
-  60% { transform: scaleX(1.08); }
-  100% { transform: scaleX(1); }
+@keyframes qa-ripple {
+  0%, 30% { transform: scale(0.3); opacity: 0.9; }
+  80%, 100% { transform: scale(1.9); opacity: 0; }
 }
-.tab-anim .ti-map { transform-origin: center; animation: ti-map 0.7s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.qa-anim .qa-pin { transform-origin: center bottom; animation: qa-pin 1.1s ease-out; }
+.qa-anim .qa-ripple { transform-origin: center; animation: qa-ripple 1.1s ease-out; }
+
+/* Places: map panels fold open one by one. */
+@keyframes qa-panel {
+  0% { transform: scaleX(0); opacity: 0; }
+  70% { transform: scaleX(1.12); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+.qa-anim .qa-panel { transform-origin: left center; animation: qa-panel 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.qa-anim .qa-panel-2 { animation-delay: 0.18s; }
+.qa-anim .qa-panel-3 { animation-delay: 0.36s; }
 
 /* + tapped: the icon spins, dots burst out, then the form grows out of it. */
 @keyframes plus-spin {
@@ -945,6 +1039,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .plus-glow { animation: plus-glow 4s ease-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tab-anim *, .plus-glow, .plus-spin, .burst-dot, .form-burst { animation: none !important; }
+  .tab-anim *, .qa-anim, .qa-anim *, .plus-glow, .plus-spin, .burst-dot, .form-burst { animation: none !important; }
   .particle { display: none; }
 }

@@ -34,31 +34,59 @@ import {
   StatTile,
 } from "./components/ui/kit";
 import { AnimatedNumber, GrowBar, riseDelay } from "./components/ui/motion";
-import { BookIcon, BoxIcon, CupIcon, MapIcon, PinIcon, PlaneIcon } from "./components/layout/TabIcons";
+import { QaBox, QaCloche, QaMap, QaPin, QaPlane, QaWallet } from "./components/dashboard/QuickIcons";
 
 const sum = (orders, getAmount) =>
   (orders || []).reduce((total, order) => total + Number(getAmount(order) || 0), 0);
 
-// Quick-link tile; its icon plays its little move (globals.css, .tab-anim)
-// once the dashboard has loaded, one tile after another (`delay` ms).
-const QuickLink = ({ href, icon: Icon, label, delay = 0 }) => {
-  const [play, setPlay] = useState(false);
+const QUICK_LINKS = [
+  { href: "/deliveries", icon: QaBox, label: "Orders" },
+  { href: "/hotels", icon: QaCloche, label: "Hotels" },
+  { href: "/accounts", icon: QaWallet, label: "Accounts" },
+  { href: "/summary", icon: QaPlane, label: "Tell the shop" },
+  { href: "/dues", icon: QaPin, label: "Dues by area" },
+  { href: "/places", icon: QaMap, label: "Places" },
+];
+
+// Quick-link tiles. Each icon plays its move (globals.css, .qa-anim) when Home
+// loads, one after another; then a random tile replays every few seconds, and
+// a tile replays when pressed. `plays[i]` counts plays; a new count re-mounts
+// the icon so the animation starts again.
+const QuickLinks = () => {
+  const [plays, setPlays] = useState(() => QUICK_LINKS.map(() => 0));
+
+  const replay = (index) =>
+    setPlays((current) => current.map((count, i) => (i === index ? count + 1 : count)));
 
   useEffect(() => {
-    const timer = setTimeout(() => setPlay(true), 250 + delay);
-    return () => clearTimeout(timer);
-  }, [delay]);
+    const timers = QUICK_LINKS.map((_, index) => setTimeout(() => replay(index), 250 + index * 180));
+    const idle = setInterval(() => replay(Math.floor(Math.random() * QUICK_LINKS.length)), 4500);
+
+    return () => {
+      timers.forEach(clearTimeout);
+      clearInterval(idle);
+    };
+  }, []);
 
   return (
-    <Link
-      href={href}
-      className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface p-3 text-center shadow-card transition hover:bg-surface-2 active:scale-[0.98]"
-    >
-      <span className={cn("grid size-10 place-items-center rounded-xl bg-surface-2 text-ink", play && "tab-anim")}>
-        <Icon size={20} />
-      </span>
-      <span className="whitespace-nowrap text-[13px] font-medium leading-tight text-ink">{label}</span>
-    </Link>
+    <div className="grid grid-cols-3 gap-3">
+      {QUICK_LINKS.map(({ href, icon: Icon, label }, index) => (
+        <Link
+          key={href}
+          href={href}
+          onPointerDown={() => replay(index)}
+          className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface p-3 text-center shadow-card transition hover:bg-surface-2 active:scale-[0.98]"
+        >
+          <span
+            key={plays[index]}
+            className={cn("grid size-12 place-items-center rounded-2xl bg-surface-2 text-ink", plays[index] > 0 && "qa-anim")}
+          >
+            <Icon size={26} />
+          </span>
+          <span className="whitespace-nowrap text-[13px] font-medium leading-tight text-ink">{label}</span>
+        </Link>
+      ))}
+    </div>
   );
 };
 
@@ -192,7 +220,7 @@ export default function Home() {
   }
 
   return (
-    <Page>
+    <Page width="max-w-3xl lg:max-w-6xl">
       <header className="flex items-end justify-between gap-3 pt-1">
         <div>
           <p className="text-[15px] text-muted">{getGreeting()}</p>
@@ -209,8 +237,13 @@ export default function Home() {
         />
       </header>
 
+      {/* Phone: one column in this order (order-*). Desktop: money and shortcuts
+          on the left, hotels and today's lists on the right. The column
+          wrappers are display:contents on the phone so `order` works. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+      <div className="contents lg:flex lg:flex-col lg:gap-4">
       {/* What needs attention */}
-      <Card className="animate-rise overflow-hidden">
+      <Card className="animate-rise order-1 overflow-hidden">
         <div className="bg-brand-soft p-4">
           <p className="text-sm font-semibold text-brand-text">To collect from customers</p>
           <p className="tabular mt-1 text-3xl font-bold text-ink">
@@ -238,7 +271,7 @@ export default function Home() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-[2fr_1fr] gap-3">
+      <div className="order-2 grid grid-cols-[2fr_1fr] gap-3">
         <Button href="/deliveries/new" size="lg" block icon={FiPlus}>
           New delivery
         </Button>
@@ -247,19 +280,59 @@ export default function Home() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        <QuickLink href="/deliveries" icon={BoxIcon} label="Orders" delay={0} />
-        <QuickLink href="/hotels" icon={CupIcon} label="Hotels" delay={150} />
-        <QuickLink href="/accounts" icon={BookIcon} label="Accounts" delay={300} />
+      <div className="order-3">
+        <QuickLinks />
       </div>
-      <div className="grid grid-cols-3 gap-3">
-        <QuickLink href="/summary" icon={PlaneIcon} label="Tell the shop" delay={450} />
-        <QuickLink href="/dues" icon={PinIcon} label="Dues by area" delay={600} />
-        <QuickLink href="/places" icon={MapIcon} label="Places" delay={750} />
+      <div className="order-6 space-y-3">
+      {/* All-time totals */}
+      <SectionTitle
+        action={
+          <Link
+            href="/reports"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text"
+          >
+            Reports <FiArrowRight size={14} />
+          </Link>
+        }
+      >
+        All-time totals
+      </SectionTitle>
+      <Card className="p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm font-medium text-muted">Collected</p>
+          <p className="text-sm font-semibold text-brand-text">
+            {overBilled > 0 ? "100% of billed" : <><AnimatedNumber value={collectionRate} format={Math.round} />% of billed</>}
+          </p>
+        </div>
+        <p className="tabular mt-1 text-2xl font-bold text-ink">
+          <AnimatedNumber value={stats?.totalCollected} />
+        </p>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-3">
+          <GrowBar percent={collectionRate} className="rounded-full bg-brand" />
+        </div>
+        <p className="mt-2 text-sm text-subtle">
+          Billed <AnimatedNumber value={stats?.totalAmount} /> across{" "}
+          <AnimatedNumber value={stats?.totalDeliveries} format={Math.round} /> deliveries
+        </p>
+        {overBilled > 0 && (
+          <p className="mt-1 text-xs text-subtle">
+            Includes {formatCurrency(overBilled)} more than billed, from extra payment entries on old orders.
+          </p>
+        )}
+      </Card>
+      <div className="grid grid-cols-2 gap-3">
+        <StatTile label="Cash" value={<span title={formatCurrency(stats?.cashCollection)}>{formatCurrencyShort(stats?.cashCollection)}</span>} icon={FiCreditCard} tone="success" className="animate-rise" />
+        <StatTile label="GPay" value={<span title={formatCurrency(stats?.gpayCollection)}>{formatCurrencyShort(stats?.gpayCollection)}</span>} icon={FiSmartphone} tone="info" className="animate-rise" style={riseDelay(1)} />
+      </div>
+      </div>
       </div>
 
-      <HotelsCard />
+      <div className="contents lg:flex lg:flex-col lg:gap-4">
+      <div className="order-4">
+        <HotelsCard />
+      </div>
 
+      <div className="order-5 space-y-3">
       {/* Actionable lists */}
       <SectionTitle
         action={
@@ -318,45 +391,8 @@ export default function Home() {
         </>
       )}
 
-      {/* All-time totals */}
-      <SectionTitle
-        action={
-          <Link
-            href="/reports"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text"
-          >
-            Reports <FiArrowRight size={14} />
-          </Link>
-        }
-      >
-        All-time totals
-      </SectionTitle>
-      <Card className="p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm font-medium text-muted">Collected</p>
-          <p className="text-sm font-semibold text-brand-text">
-            {overBilled > 0 ? "100% of billed" : <><AnimatedNumber value={collectionRate} format={Math.round} />% of billed</>}
-          </p>
-        </div>
-        <p className="tabular mt-1 text-2xl font-bold text-ink">
-          <AnimatedNumber value={stats?.totalCollected} />
-        </p>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-3">
-          <GrowBar percent={collectionRate} className="rounded-full bg-brand" />
-        </div>
-        <p className="mt-2 text-sm text-subtle">
-          Billed <AnimatedNumber value={stats?.totalAmount} /> across{" "}
-          <AnimatedNumber value={stats?.totalDeliveries} format={Math.round} /> deliveries
-        </p>
-        {overBilled > 0 && (
-          <p className="mt-1 text-xs text-subtle">
-            Includes {formatCurrency(overBilled)} more than billed, from extra payment entries on old orders.
-          </p>
-        )}
-      </Card>
-      <div className="grid grid-cols-2 gap-3">
-        <StatTile label="Cash" value={<span title={formatCurrency(stats?.cashCollection)}>{formatCurrencyShort(stats?.cashCollection)}</span>} icon={FiCreditCard} tone="success" className="animate-rise" />
-        <StatTile label="GPay" value={<span title={formatCurrency(stats?.gpayCollection)}>{formatCurrencyShort(stats?.gpayCollection)}</span>} icon={FiSmartphone} tone="info" className="animate-rise" style={riseDelay(1)} />
+      </div>
+      </div>
       </div>
 
       <PaymentModal

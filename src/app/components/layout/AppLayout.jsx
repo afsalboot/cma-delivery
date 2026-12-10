@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 
 import Navbar from "./Navbar";
 import BottomBar from "./BottomBar";
+import SideNav from "./SideNav";
 import ReminderScheduler from "./ReminderScheduler";
 import OfflineSync from "./OfflineSync";
 import AppShortcuts from "./AppShortcuts";
@@ -15,7 +16,9 @@ export default function AppLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-app text-ink">
+      {/* Phone: top bar + bottom bar. Desktop (lg): sidebar only. */}
       <Navbar />
+      <SideNav />
       {/* Keyed by page: records the scroll spot of the page being left. */}
       <ScrollSaver key={pathname} path={pathname} />
 
@@ -23,8 +26,8 @@ export default function AppLayout({ children }) {
       <main
         className={
           pathname === "/deliveries/new"
-            ? "px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-3"
-            : "px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-3"
+            ? "px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-3 lg:pl-72 lg:pr-8 lg:pt-8"
+            : "px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-3 lg:pb-10 lg:pl-72 lg:pr-8 lg:pt-8"
         }
       >
         <OfflineSync />

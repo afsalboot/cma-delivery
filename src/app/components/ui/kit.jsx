@@ -313,14 +313,17 @@ export function PageHeader({ title, subtitle, back = false, backHref, actions })
 
   return (
     <header className="flex items-start gap-3 pt-1">
+      {/* Desktop only: on the phone, the system back button / gesture does this. */}
       {(back || backHref) && (
-        <IconButton
-          icon={FiArrowLeft}
-          label="Go back"
-          variant="secondary"
-          onClick={backHref ? undefined : () => router.back()}
-          href={backHref}
-        />
+        <div className="hidden lg:block">
+          <IconButton
+            icon={FiArrowLeft}
+            label="Go back"
+            variant="secondary"
+            onClick={backHref ? undefined : () => router.back()}
+            href={backHref}
+          />
+        </div>
       )}
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-2xl font-bold tracking-tight text-ink">{title}</h1>
