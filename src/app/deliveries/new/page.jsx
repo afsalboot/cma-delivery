@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
@@ -94,14 +94,16 @@ const loadOrders = async ({ customerId, limit }) => {
   }
 };
 
-// The weights ordered most often (a tie goes to the more recent one).
-const commonKgs = (orders, count = 4) => {
+// The weights ordered most often (a tie goes to the more recent one). With
+// `chickens`, only purchases of that many chickens count.
+const commonKgs = (orders, chickens = 0, count = 4) => {
   const tally = new Map();
 
   orders.forEach((order, index) => {
     (order?.items || []).forEach((item) => {
       const kg = Math.round(Number(item.kg || 0) * 100) / 100;
       if (kg <= 0) return;
+      if (chickens > 0 && Number(item.quantity || 1) !== chickens) return;
       const row = tally.get(kg) || { kg, times: 0, newest: index };
       row.times += 1;
       tally.set(kg, row);
@@ -191,12 +193,12 @@ export default function NewDelivery() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
   // Quick kg picks: this customer's usual weights, else the most ordered overall.
-  const [allKgs, setAllKgs] = useState([]);
-  const [customerKgs, setCustomerKgs] = useState({ id: null, kgs: [] });
+  const [allOrders, setAllOrders] = useState([]);
+  const [customerOrders, setCustomerOrders] = useState({ id: null, orders: [] });
 
   useEffect(() => {
     let cancelled = false;
-    loadOrders({ limit: 200 }).then((orders) => !cancelled && setAllKgs(commonKgs(orders)));
+    loadOrders({ limit: 200 }).then((orders) => !cancelled && setAllOrders(orders));
     return () => {
       cancelled = true;
     };
@@ -210,10 +212,23 @@ export default function NewDelivery() {
   const places = placeData?.places || [];
 
   const kg = Number(form.kg || 0);
-  const ownKgs = selectedCustomer && customerKgs.id === selectedCustomer._id ? customerKgs.kgs : [];
-  const kgPicks = ownKgs.length
-    ? { label: `${(selectedCustomer.name || "This customer").split(" ")[0]} usually takes`, kgs: ownKgs }
-    : { label: "Most ordered weights", kgs: allKgs };
+  const kgPicks = useMemo(() => {
+    const chickens = Math.max(0, Math.floor(Number(form.chickenCount || 0)));
+    const own = selectedCustomer && customerOrders.id === selectedCustomer._id ? customerOrders.orders : [];
+    const firstName = (selectedCustomer?.name || "This customer").split(" ")[0];
+    const forCount = chickens > 0 ? ` for ${plural(chickens, "chicken")}` : "";
+
+    // Best match first: this customer with this many chickens, then everyone
+    // with this many chickens, then this customer's / everyone's usual weights.
+    const options = [
+      { kgs: commonKgs(own, chickens), label: `${firstName} usually takes${forCount}` },
+      { kgs: commonKgs(allOrders, chickens), label: `Most ordered${forCount}` },
+      { kgs: commonKgs(own), label: `${firstName} usually takes` },
+      { kgs: commonKgs(allOrders), label: "Most ordered weights" },
+    ];
+
+    return options.find((option) => option.kgs.length > 0) || { kgs: [], label: "" };
+  }, [form.chickenCount, selectedCustomer, customerOrders, allOrders]);
   const rate = Number(form.rate || 0);
   const chickenCount = Number(form.chickenCount || 0);
   const cuttingCharge = getCuttingCharge(chickenCount);
@@ -368,7 +383,7 @@ export default function NewDelivery() {
     loadOrders({ customerId: customer._id, limit: 50 }).then((orders) => {
       const order = orders[0] || null;
       setLastOrder(order);
-      setCustomerKgs({ id: customer._id, kgs: commonKgs(orders) });
+      setCustomerOrders({ id: customer._id, orders });
       if (repeat && order) repeatOrder(order);
     });
   };
