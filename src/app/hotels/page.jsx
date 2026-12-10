@@ -105,15 +105,15 @@ export default function HotelsPage() {
         </div>
         <div className="grid grid-cols-3 divide-x divide-line border-t border-line text-center">
           <div className="px-2 py-3">
-            <p className="tabular text-lg font-bold text-ink">{hotels.length}</p>
+            <p className="tabular text-lg font-bold text-ink"><AnimatedNumber value={hotels.length} format={Math.round} /></p>
             <p className="text-xs text-subtle">{hotels.length === 1 ? "Hotel" : "Hotels"}</p>
           </div>
           <div className="px-2 py-3">
-            <p className="tabular text-lg font-bold text-danger">{owingCount}</p>
+            <p className="tabular text-lg font-bold text-danger"><AnimatedNumber value={owingCount} format={Math.round} /></p>
             <p className="text-xs text-subtle">Owe you</p>
           </div>
           <div className="px-2 py-3">
-            <p className={cn("tabular text-lg font-bold", lateCount > 0 ? "text-warning" : "text-ink")}>{lateCount}</p>
+            <p className={cn("tabular text-lg font-bold", lateCount > 0 ? "text-warning" : "text-ink")}><AnimatedNumber value={lateCount} format={Math.round} /></p>
             <p className="text-xs text-subtle">Late ({LATE_DAYS}+ days)</p>
           </div>
         </div>

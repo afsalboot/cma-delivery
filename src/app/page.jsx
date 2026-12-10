@@ -54,8 +54,8 @@ const QuickLink = ({ href, icon: Icon, label }) => (
   </Link>
 );
 
-const HotelKpi = ({ label, value, hint, tone = "text-ink" }) => (
-  <div className="min-w-0 px-2 py-3 text-center">
+const HotelKpi = ({ label, value, hint, tone = "text-ink", index = 0 }) => (
+  <div className="animate-rise min-w-0 px-2 py-3 text-center" style={riseDelay(index + 1, 80)}>
     <p className={`tabular truncate text-lg font-bold leading-tight ${tone}`}>{value}</p>
     <p className="mt-0.5 text-xs font-medium leading-tight text-muted">{label}</p>
     {hint && <p className="mt-0.5 truncate text-[11px] leading-tight text-subtle">{hint}</p>}
@@ -111,19 +111,29 @@ function HotelsCard() {
       <span className="grid grid-cols-3 divide-x divide-line">
         <HotelKpi
           label="To collect"
-          value={formatCurrencyShort(totals.pending)}
+          value={<AnimatedNumber value={totals.pending} format={(amount) => formatCurrencyShort(Math.round(amount))} />}
           hint={totals.hotelsWithDues > 0 ? plural(totals.hotelsWithDues, "hotel") : "All paid"}
           tone={totals.pending > 0 ? "text-danger" : "text-success"}
         />
         <HotelKpi
           label="Late (15+ days)"
-          value={totals.overdue15}
+          index={1}
+          value={<AnimatedNumber value={totals.overdue15} format={Math.round} />}
           hint={totals.overdue15 > 0 ? "Ask them to pay" : "None late"}
           tone={totals.overdue15 > 0 ? "text-warning" : "text-ink"}
         />
         <HotelKpi
           label="Oldest unpaid"
-          value={oldest ? `${oldest.oldestDueDays} ${oldest.oldestDueDays === 1 ? "day" : "days"}` : "-"}
+          index={2}
+          value={
+            oldest ? (
+              <>
+                <AnimatedNumber value={oldest.oldestDueDays} format={Math.round} /> {oldest.oldestDueDays === 1 ? "day" : "days"}
+              </>
+            ) : (
+              "-"
+            )
+          }
           hint={oldest ? oldest.name : "Nothing unpaid"}
         />
       </span>
