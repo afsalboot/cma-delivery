@@ -32,6 +32,9 @@ const WARM_PAGES = [
   "/offline",
 ];
 
+// Pictures used on every screen (logo, icons) are saved too.
+const WARM_FILES = ["/logo.svg", "/gpay-mark.svg", "/icon-192.png", "/favicon-32x32.png"];
+
 const ASSET_RE = /\/_next\/static\/[^"'\s)\\]+/g;
 
 const pageKey = (url) => new URL(url, self.location.origin).pathname;
@@ -57,7 +60,7 @@ const saveAsset = async (cache, path) => {
 const warm = async () => {
   const pages = await caches.open(PAGES);
   const assets = await caches.open(STATIC);
-  const wanted = new Set();
+  const wanted = new Set(WARM_FILES);
 
   await Promise.all(
     WARM_PAGES.map(async (path) => {

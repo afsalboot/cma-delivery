@@ -5,6 +5,7 @@ import {
   isSessionExpiring,
   refreshCurrentSession,
 } from "./authSession";
+import { setReachable } from "./connection";
 
 const api = axios.create({
   baseURL: "/api",
@@ -42,9 +43,16 @@ api.interceptors.request.use(async (config) => {
 // On a 401, refresh once and retry. If that fails, the session is expired and
 // AuthContext switches to the login screen.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    setReachable(true);
+    return response;
+  },
   async (error) => {
     const { config, response } = error;
+
+    // No reply at all = no internet (shows the offline bar); any reply = online.
+    if (response) setReachable(true);
+    else if (error.code !== "ERR_CANCELED") setReachable(false);
 
     // Not logged in (or already retried): nothing to refresh.
     if (
