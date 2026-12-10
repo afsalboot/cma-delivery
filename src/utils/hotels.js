@@ -60,6 +60,56 @@ export const statusMeta = {
 /** How a hotel pays, in plain words: daily = pays each bill, credit = pays later. */
 export const payModeLabel = (mode) => (mode === "daily" ? "Pays daily" : "Pays later");
 
+/** A bill unpaid for more than this many days counts as late. */
+export const LATE_DAYS = 15;
+
+/** "Rice N Fish" -> "RN". */
+export const initials = (name = "") =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() || "")
+    .join("") || "?";
+
+const dayWord = (days) => `${days} ${days === 1 ? "day" : "days"}`;
+
+/** Colours and words for a hotel card: late / owing / advance / all paid. */
+export const hotelState = (hotel) => {
+  const days = hotel.oldestDueDays ?? 0;
+
+  if (hotel.pending > 0 && days > LATE_DAYS) {
+    return {
+      border: "border-l-danger",
+      avatar: "bg-danger-soft text-danger",
+      amountTone: "text-danger",
+      amountLabel: "to collect",
+      pill: "bg-danger-soft text-danger",
+      pillText: `Late · ${dayWord(days)}`,
+    };
+  }
+
+  if (hotel.pending > 0) {
+    return {
+      border: "border-l-warning",
+      avatar: "bg-warning-soft text-warning",
+      amountTone: "text-ink",
+      amountLabel: "to collect",
+      pill: "bg-warning-soft text-warning",
+      pillText: days > 0 ? `Unpaid ${dayWord(days)}` : "Unpaid today",
+    };
+  }
+
+  return {
+    border: "border-l-success",
+    avatar: "bg-success-soft text-success",
+    amountTone: "text-success",
+    amountLabel: hotel.pending < 0 ? "paid in advance" : "nothing to collect",
+    pill: "bg-success-soft text-success",
+    pillText: hotel.pending < 0 ? "Advance" : "All paid",
+  };
+};
+
 export const newId = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
     ? crypto.randomUUID()

@@ -17,7 +17,6 @@ import {
   FiRefreshCw,
   FiSend,
   FiSmartphone,
-  FiUsers,
 } from "react-icons/fi";
 
 import { useDashboard } from "@/context/DashboardContext";
@@ -55,8 +54,16 @@ const QuickLink = ({ href, icon: Icon, label }) => (
   </Link>
 );
 
-// Hotels card: the way into Hotels (no bottom tab). Loads on its own so the
-// dashboard never waits for it.
+const HotelKpi = ({ label, value, hint, tone = "text-ink" }) => (
+  <div className="min-w-0 px-2 py-3 text-center">
+    <p className={`tabular truncate text-lg font-bold leading-tight ${tone}`}>{value}</p>
+    <p className="mt-0.5 text-xs font-medium leading-tight text-muted">{label}</p>
+    {hint && <p className="mt-0.5 truncate text-[11px] leading-tight text-subtle">{hint}</p>}
+  </div>
+);
+
+// Hotels card: three hotel numbers at a glance; tap to open Hotels. Loads on
+// its own so the dashboard never waits for it.
 function HotelsCard() {
   // Shared with the Hotels page (cached; refreshed in the background).
   const { data } = useHotelsList();
@@ -65,32 +72,61 @@ function HotelsCard() {
     return null;
   }
 
-  const totals = data.hotels?.length > 0 ? data.totals : null;
+  const hotels = data.hotels || [];
+
+  if (hotels.length === 0) {
+    return (
+      <Link
+        href="/hotels"
+        className="animate-rise flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:bg-surface-2 active:scale-[0.99]"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+          <FiCoffee size={19} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-ink">Hotels</span>
+          <span className="block text-sm text-subtle">Add the hotels you supply</span>
+        </span>
+        <FiArrowRight className="shrink-0 text-subtle" />
+      </Link>
+    );
+  }
+
+  const { totals } = data;
+  const oldest = hotels
+    .filter((hotel) => hotel.pending > 0 && hotel.oldestDueDays != null)
+    .sort((a, b) => b.oldestDueDays - a.oldestDueDays)[0];
 
   return (
     <Link
       href="/hotels"
-      className="animate-rise flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:bg-surface-2 active:scale-[0.99]"
+      className="animate-rise block overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition hover:bg-surface-2 active:scale-[0.99]"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-        <FiCoffee size={19} />
+      <span className="flex items-center gap-2 border-b border-line px-4 py-2.5">
+        <FiCoffee className="shrink-0 text-accent" size={16} />
+        <span className="flex-1 text-sm font-semibold text-ink">Hotels</span>
+        <span className="text-xs font-medium text-subtle">See all</span>
+        <FiArrowRight className="shrink-0 text-subtle" size={14} />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-muted">Hotels</span>
-        <span className="block text-sm text-subtle">
-          {!totals
-            ? "Add the hotels you supply"
-            : totals.hotelsWithDues > 0
-              ? `${totals.hotelsWithDues} hotel${totals.hotelsWithDues === 1 ? "" : "s"} owe you${totals.overdue15 > 0 ? ` · ${totals.overdue15} late` : ""}`
-              : "Nothing to collect"}
-        </span>
+      <span className="grid grid-cols-3 divide-x divide-line">
+        <HotelKpi
+          label="To collect"
+          value={formatCurrencyShort(totals.pending)}
+          hint={totals.hotelsWithDues > 0 ? plural(totals.hotelsWithDues, "hotel") : "All paid"}
+          tone={totals.pending > 0 ? "text-danger" : "text-success"}
+        />
+        <HotelKpi
+          label="Late (15+ days)"
+          value={totals.overdue15}
+          hint={totals.overdue15 > 0 ? "Ask them to pay" : "None late"}
+          tone={totals.overdue15 > 0 ? "text-warning" : "text-ink"}
+        />
+        <HotelKpi
+          label="Oldest unpaid"
+          value={oldest ? `${oldest.oldestDueDays} ${oldest.oldestDueDays === 1 ? "day" : "days"}` : "-"}
+          hint={oldest ? oldest.name : "Nothing unpaid"}
+        />
       </span>
-      {totals && (
-        <span className="tabular shrink-0 text-xl font-bold text-ink">
-          <AnimatedNumber value={totals.pending} />
-        </span>
-      )}
-      <FiArrowRight className="shrink-0 text-subtle" />
     </Link>
   );
 }
@@ -194,7 +230,7 @@ export default function Home() {
 
       <div className="grid grid-cols-3 gap-3">
         <QuickLink href="/deliveries" icon={FiPackage} label="Orders" />
-        <QuickLink href="/customers" icon={FiUsers} label="Customers" />
+        <QuickLink href="/hotels" icon={FiCoffee} label="Hotels" />
         <QuickLink href="/accounts" icon={FiBookOpen} label="Accounts" />
       </div>
       <div className="grid grid-cols-3 gap-3">
