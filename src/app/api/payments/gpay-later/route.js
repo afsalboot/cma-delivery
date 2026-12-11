@@ -5,7 +5,7 @@ import { onceForRequest } from "@/server/lib/clientRequest";
 
 export const POST = async (request) => {
   try {
-    const { deliveryId, roundedTotalAmount, requestId } = await request.json();
+    const { deliveryId, roundedTotalAmount, requestId, phone } = await request.json();
 
     if (!deliveryId) {
       return NextResponse.json(
@@ -19,7 +19,7 @@ export const POST = async (request) => {
       );
     }
 
-    const delivery = await onceForRequest(requestId, deliveryId, () => markGpayLaterService(deliveryId, roundedTotalAmount));
+    const delivery = await onceForRequest(requestId, deliveryId, () => markGpayLaterService(deliveryId, roundedTotalAmount, phone));
 
     return NextResponse.json(
       {

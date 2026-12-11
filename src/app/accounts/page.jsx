@@ -70,8 +70,15 @@ export default function AccountsPage() {
   } = useQuery(`accounts:${JSON.stringify(query)}`, async () => (await getAccounts(query)).data || emptyAccounts, {
     staleTime: 15000,
   });
-  const accounts = data || emptyAccounts;
-  const loading = !data && !loadError ? true : fetching && !data;
+  // Each search / filter is a new query with no data yet. Keep showing the last
+  // results meanwhile, so the page (and the search box with the keyboard)
+  // stays put instead of being swapped for the full-page loader.
+  const [lastData, setLastData] = useState(null);
+  if (data && data !== lastData) setLastData(data);
+  const shown = data || lastData;
+  const accounts = shown || emptyAccounts;
+  const loading = !data && !loadError;
+  const firstLoad = loading && !shown;
   const error = loadError ? getErrorMessage(loadError, "Check your internet and try again.") : "";
   const loadAccounts = refetch;
 
@@ -99,7 +106,7 @@ export default function AccountsPage() {
   const extraFilterCount = [filters.method, filters.fromDate, filters.toDate].filter(Boolean).length;
   const hasActiveFilters = [filters.search, filters.type, filters.method, filters.fromDate, filters.toDate].some(Boolean);
 
-  if (loading && accounts.transactions.length === 0 && !error) {
+  if (firstLoad) {
     return <PageLoader variant="accounts" label="Loading accounts" />;
   }
 
@@ -129,7 +136,11 @@ export default function AccountsPage() {
 
       <div className="flex gap-2">
         <label className="relative min-w-0 flex-1">
-          <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+          {loading || fetching ? (
+            <span className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-subtle border-t-transparent" aria-hidden="true" />
+          ) : (
+            <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+          )}
           <input
             type="search"
             value={filters.search}
@@ -190,7 +201,7 @@ export default function AccountsPage() {
           <EmptyState icon={FiBookOpen} title="Nothing here yet" text={hasActiveFilters ? "Nothing matches these filters. Try other filters." : "Payments, pay later orders and change given will show here."} />
         </Card>
       ) : (
-        <Card className="overflow-hidden">
+        <Card className={cn("overflow-hidden transition-opacity", loading && "opacity-60")}>
           {groupedTransactions.map((group) => (
             <div key={group.key}>
               <p className="border-b border-line bg-surface-2 px-4 py-1.5 text-sm font-semibold text-muted">{group.label}</p>

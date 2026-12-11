@@ -121,6 +121,9 @@ export const PaymentProvider = ({ children }) => {
       label: "GPay later",
       patch: (order) => ({
         payLaterVia: "GPAY",
+        ...(payload.phone && order.customer && typeof order.customer === "object"
+          ? { customer: { ...order.customer, phone: order.customer.phone || payload.phone } }
+          : {}),
         ...(Number(order.paidAmount || 0) > 0 ? {} : { paymentMethod: null, creditAmount: 0 }),
       }),
     });
@@ -178,13 +181,14 @@ export const PaymentProvider = ({ children }) => {
     cashAmount,
     gpayAmount,
     roundedTotalAmount,
+    phone,
   }) => {
     if (method === "SHOP_CREDIT") {
       return handleMarkCredit(deliveryId, { roundedTotalAmount });
     }
 
     if (method === "GPAY_LATER") {
-      return handleMarkGpayLater(deliveryId, { roundedTotalAmount });
+      return handleMarkGpayLater(deliveryId, { roundedTotalAmount, ...(phone ? { phone } : {}) });
     }
 
     if (method === "CUSTOMER_CREDIT") {

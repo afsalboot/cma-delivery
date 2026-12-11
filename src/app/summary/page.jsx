@@ -13,7 +13,6 @@ import {
   FiMapPin,
   FiPackage,
   FiSend,
-  FiSettings,
   FiSmartphone,
   FiTrash2,
 } from "react-icons/fi";
@@ -191,7 +190,6 @@ export default function SummaryPage() {
         title="Tell the shop"
         subtitle="Today's money and who still owes"
         back
-        actions={<IconButton icon={FiSettings} label="Settings" variant="secondary" href="/settings" />}
       />
 
       {/* Cash in hand (always "now") */}

@@ -85,6 +85,8 @@ export const onReminderTap = (onOpen) => {
 
   loadModule().then(async ({ LocalNotifications }) => {
     const listener = await LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
+      // Other notifications (customer money alerts) just open the app.
+      if (notification?.id !== REMINDER_ID && !notification?.extra?.route) return;
       onOpen(notification?.extra?.route || REMINDER_ROUTE);
     });
 

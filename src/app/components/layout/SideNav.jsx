@@ -14,7 +14,6 @@ import {
   FiPackage,
   FiPlus,
   FiSend,
-  FiSettings,
   FiUsers,
 } from "react-icons/fi";
 
@@ -43,10 +42,6 @@ const groups = [
       { label: "Reports", href: "/reports", icon: FiBarChart2 },
       { label: "Places", href: "/places", icon: FiMap },
     ],
-  },
-  {
-    title: "App",
-    items: [{ label: "Settings", href: "/settings", icon: FiSettings }],
   },
 ];
 

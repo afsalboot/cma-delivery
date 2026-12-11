@@ -44,6 +44,7 @@ import PlacePicker, { usePlaces } from "../../components/places/PlacePicker";
 import PhoneInput from "../../components/ui/PhoneInput";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { phoneKey } from "@/utils/contactPicker";
+import { clearCustomerAlert, showCustomerAlert } from "@/utils/customerAlert";
 import { canUseVoice, listenOnce } from "@/utils/voiceInput";
 import { parseVoiceOrder } from "@/lib/voiceOrder";
 
@@ -118,15 +119,17 @@ const commonKgs = (orders, chickens = 0, count = 4) => {
 
 const chickenItemOf = (order) => (order?.items || []).find((item) => Number(item.kg || 0) > 0) || null;
 
-// Picking a customer with money pending pops a message at the top: they owe
-// you (earlier orders), or you owe them (a balance to give back / use).
-const showMoneyToast = (customer) => {
+// Picking a customer with money pending: a phone notification in the Android
+// app (drops down like any other app's), else a message at the top of the page.
+// They owe you (earlier orders), or you owe them (a balance to give back / use).
+const showMoneyToast = async (customer) => {
   const owes = Number(customer?.totalCredit || 0);
   const owedToThem = Number(customer?.customerCreditBalance || 0);
   const name = customer?.name || "This customer";
 
   if (owes <= 0 && owedToThem <= 0) {
     toast.dismiss("customer-money");
+    clearCustomerAlert();
     return;
   }
 
@@ -134,6 +137,16 @@ const showMoneyToast = (customer) => {
     owes > 0 && { tone: "warning", icon: FiAlertCircle, title: `${name} owes you ${formatCurrency(owes)}`, text: "From earlier orders. Ask for it today." },
     owedToThem > 0 && { tone: "accent", icon: FiGift, title: `You owe ${name} ${formatCurrency(owedToThem)}`, text: "Give it back, or take it off this bill." },
   ].filter(Boolean);
+
+  const notified = await showCustomerAlert({
+    title: lines.map((line) => line.title).join(" · "),
+    body: lines.map((line) => line.text).join(" "),
+  });
+
+  if (notified) {
+    toast.dismiss("customer-money");
+    return;
+  }
 
   toast.custom(
     (t) => (

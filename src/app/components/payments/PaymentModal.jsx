@@ -4,6 +4,7 @@ import UpiQr from "./UpiQr";
 import { useMemo, useState } from "react";
 import {
   FiAlertCircle,
+  FiBookOpen,
   FiCheck,
   FiClock,
   FiCornerUpLeft,
@@ -15,6 +16,7 @@ import {
 } from "react-icons/fi";
 import { MdOutlineSendToMobile } from "react-icons/md";
 
+import { canPickContact, pickContactPhone, tidyPhone } from "@/utils/contactPicker";
 import { roundCashAmountDown, roundCashAmountUp } from "@/utils/paymentMath";
 import { formatCurrency } from "@/utils/format";
 import { Button, Segmented, Sheet, cn, inputClass } from "../ui/kit";
@@ -98,6 +100,12 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
   const [cashAmount, setCashAmount] = useState("");
   const [gpayAmount, setGpayAmount] = useState(String(basePayableAmount || ""));
   const [extraAction, setExtraAction] = useState("CHANGE");
+  // GPay later: their number, asked only when the customer has none saved.
+  // It is saved as the customer's phone number.
+  const savedPhone = String(order?.customer?.phone || "").trim();
+  const [gpayPhone, setGpayPhone] = useState("");
+  const gpayPhoneClean = tidyPhone(gpayPhone);
+  const gpayPhoneInvalid = gpayPhone.trim() !== "" && gpayPhoneClean.replace(/\D/g, "").length < 10;
   const [stateOrderId, setStateOrderId] = useState(order?._id);
   const roundedDownAmount = roundCashAmountDown(basePayableAmount);
   const roundedUpAmount = roundCashAmountUp(basePayableAmount);
@@ -122,6 +130,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
     setReceivedAmount(String(basePayableAmount || ""));
     setCashAmount("");
     setGpayAmount(String(basePayableAmount || ""));
+    setGpayPhone("");
   }
 
   const paymentMethods = useMemo(
@@ -165,7 +174,8 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
     displayReceivedAmount > 0 &&
     displayReceivedAmount < payableAmount;
   const canSubmit =
-    noMoneyNow || method === "CUSTOMER_CREDIT" || displayReceivedAmount > 0;
+    (noMoneyNow || method === "CUSTOMER_CREDIT" || displayReceivedAmount > 0) &&
+    !(method === "GPAY_LATER" && gpayPhoneInvalid);
 
   const handleMethodChange = (nextMethod) => {
     setMethod(nextMethod);
@@ -248,6 +258,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
       deliveryId: order._id,
       customerId: order.customer?._id,
       creditAmount: usableCustomerCredit,
+      ...(method === "GPAY_LATER" && !savedPhone && gpayPhoneClean ? { phone: gpayPhoneClean } : {}),
     });
   };
 
@@ -405,10 +416,53 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             No money now. {formatCurrency(payableAmount)} will be added to what the customer owes.
           </p>
         ) : method === "GPAY_LATER" ? (
-          <p className="rounded-xl bg-info-soft p-3 text-[15px] text-info">
-            <MdOutlineSendToMobile className="mr-1.5 inline" />
-            No money now. Marked &quot;GPay later&quot; so you can check your GPay. Not added to the shop&apos;s pay later.
-          </p>
+          <div className="space-y-3">
+            <p className="rounded-xl bg-info-soft p-3 text-[15px] text-info">
+              <MdOutlineSendToMobile className="mr-1.5 inline" />
+              No money now. Marked &quot;GPay later&quot; so you can check your GPay. Not added to the shop&apos;s pay later.
+            </p>
+            {savedPhone ? (
+              <p className="px-1 text-sm text-muted">
+                Their number: <span className="tabular font-semibold text-ink">{savedPhone}</span>
+              </p>
+            ) : (
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-semibold text-ink">
+                  Their GPay number <span className="font-normal text-subtle">(optional)</span>
+                </span>
+                <span className="relative block">
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    value={gpayPhone}
+                    onChange={(event) => setGpayPhone(event.target.value)}
+                    placeholder="10-digit number"
+                    aria-invalid={gpayPhoneInvalid || undefined}
+                    className={cn(inputClass, "tabular", canPickContact() && "pr-12")}
+                  />
+                  {canPickContact() && (
+                    <button
+                      type="button"
+                      aria-label="Pick from contacts"
+                      onClick={async () => {
+                        const picked = await pickContactPhone().catch(() => null);
+                        if (picked?.phone) setGpayPhone(tidyPhone(picked.phone));
+                      }}
+                      className="absolute inset-y-0 right-0 grid w-12 place-items-center text-subtle hover:text-ink"
+                    >
+                      <FiBookOpen size={18} />
+                    </button>
+                  )}
+                </span>
+                <span className={cn("mt-1 block text-xs", gpayPhoneInvalid ? "text-danger" : "text-subtle")}>
+                  {gpayPhoneInvalid
+                    ? "Enter the full 10-digit number."
+                    : `Saved as ${order.customer?.name || "the customer"}'s phone number.`}
+                </span>
+              </label>
+            )}
+          </div>
         ) : method === "MIXED" ? (
           <div className="grid grid-cols-2 gap-3">
             <MoneyInput label="Cash" value={cashAmount} onChange={updateMoneyValue(setCashAmount)} />

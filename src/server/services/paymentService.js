@@ -1,4 +1,4 @@
-import { deliveries, transactions } from "../db";
+import { customers, deliveries, transactions } from "../db";
 import {
   consumeCustomerCreditBalance,
   recalculateCustomerBalances,
@@ -324,11 +324,27 @@ export const markCreditService = async (
  * unpaid (like a new "Not paid" order) with a mark, and is NOT shop pay later,
  * so it stays out of what the shop is told. Paying it clears the mark.
  */
-export const markGpayLaterService = async (deliveryId, roundedTotalAmount = null) => {
+export const markGpayLaterService = async (deliveryId, roundedTotalAmount = null, phone = "") => {
+  const cleanPhone = String(phone || "").trim();
+
+  if (cleanPhone && cleanPhone.replace(/\D/g, "").length < 10) {
+    throw new Error("Enter the full 10-digit phone number.");
+  }
+
   const { delivery, customer } = await loadDeliveryAndCustomer(deliveryId);
 
   if (delivery.paymentStatus === "PAID") {
     throw new Error("This order is already paid.");
+  }
+
+  // Their GPay number becomes the customer's phone number, only when none is
+  // saved yet (an existing number is never replaced from here).
+  if (cleanPhone) {
+    const saved = await customers.findById(customer._id);
+
+    if (saved && !String(saved.phone || "").trim()) {
+      await customers.update(customer._id, { phone: cleanPhone });
+    }
   }
 
   applyRoundedTotal(delivery, roundedTotalAmount);
