@@ -11,4 +11,8 @@
     <string name="shortcut_dues_long">Dues by area</string>
     <string name="shortcut_route_short">Route</string>
     <string name="shortcut_route_long">Today\'s route</string>
+    <!-- Home screen widget (res/layout/widget_collect.xml) -->
+    <string name="widget_title">To collect</string>
+    <string name="widget_description">What hotels owe you and who is late</string>
+    <string name="widget_empty">Open CMA Delivery once to show what hotels owe.</string>
 </resources>

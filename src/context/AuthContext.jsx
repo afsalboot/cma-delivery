@@ -26,6 +26,7 @@ import {
   loginWithBiometric,
   updateBiometricSession,
 } from "@/service/biometricAuth";
+import { clearHomeWidget } from "@/service/homeWidget";
 import {
   clearSession,
   getSession,
@@ -246,6 +247,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     clearSession();
+    clearHomeWidget();
 
     if (session?.accessToken) {
       logoutRequest(session.accessToken).catch(() => {});

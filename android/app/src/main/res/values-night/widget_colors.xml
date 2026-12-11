@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widget colours, dark. Same values as the app (globals.css). -->
+<resources>
+    <color name="widget_surface">#1A1513</color>
+    <color name="widget_row">#241D1A</color>
+    <color name="widget_ink">#F6F1EE</color>
+    <color name="widget_muted">#C9BDB6</color>
+    <color name="widget_subtle">#9A8C85</color>
+    <color name="widget_danger">#F87171</color>
+    <color name="widget_success">#4ADE80</color>
+</resources>

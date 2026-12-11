@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WhatsAppSharePlugin.class);
         registerPlugin(ContactPickerPlugin.class);
         registerPlugin(VoiceInputPlugin.class);
+        registerPlugin(HomeWidgetPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
