@@ -148,7 +148,7 @@ function ActionBar({ compact = false, children }) {
 
 const bigButton = "inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-sm sm:text-[15px] font-semibold shadow-card transition active:scale-[0.98]";
 const cardAction =
-  "flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-line bg-surface text-xs font-semibold text-ink transition hover:bg-surface-2 active:scale-[0.98]";
+  "flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface text-sm font-semibold text-ink transition hover:bg-surface-2 active:scale-[0.98]";
 const smallChip = "inline-flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition";
 
 export default function HotelDetailPage() {
@@ -306,13 +306,13 @@ export default function HotelDetailPage() {
       />
 
       {!onBills && (
-        <Card className="animate-rise p-4">
+        <Card className="animate-rise p-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className={cn("text-sm font-medium", pending < 0 ? "text-success" : "text-muted")}>
+              <p className={cn("text-xs font-medium", pending < 0 ? "text-success" : "text-muted")}>
                 {pending > 0 ? "Owes you" : pending < 0 ? "Paid in advance" : "All paid up"}
               </p>
-              <p className={cn("tabular mt-0.5 text-4xl font-bold tracking-tight", pending > 0 ? "text-danger" : "text-success")}>
+              <p className={cn("tabular text-3xl font-bold tracking-tight", pending > 0 ? "text-danger" : "text-success")}>
                 {formatCurrency(Math.abs(pending))}
               </p>
             </div>
@@ -323,7 +323,7 @@ export default function HotelDetailPage() {
               </span>
             )}
           </div>
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-1 text-sm text-muted">
             {unpaidBills.length === 0 ? (
               "No unpaid bills"
             ) : (
@@ -338,21 +338,18 @@ export default function HotelDetailPage() {
               </>
             )}
           </p>
-          <div className={cn("mt-4 grid gap-2", hotel.phone ? (pending > 0 ? "grid-cols-3" : "grid-cols-2") : "grid-cols-1")}>
-            {hotel.phone && (
+          {hotel.phone && (
+            <div className={cn("mt-3 grid gap-2", pending > 0 ? "grid-cols-2" : "grid-cols-1")}>
               <a href={`tel:${hotel.phone}`} className={cardAction}>
-                <FiPhone size={17} /> Call
+                <FiPhone size={16} /> Call
               </a>
-            )}
-            {hotel.phone && pending > 0 && (
-              <button type="button" onClick={remind} className={cardAction}>
-                <FiMessageCircle size={17} /> Remind
-              </button>
-            )}
-            <button type="button" onClick={() => setStatementOpen(true)} className={cardAction}>
-              <FiShare2 size={17} /> Statement
-            </button>
-          </div>
+              {pending > 0 && (
+                <button type="button" onClick={remind} className={cardAction}>
+                  <FiMessageCircle size={16} /> Remind
+                </button>
+              )}
+            </div>
+          )}
         </Card>
       )}
 
