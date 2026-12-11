@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { FiArrowLeft, FiCalendar, FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiInbox, FiX } from "react-icons/fi";
+import { FiArrowLeft, FiCalendar, FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiClock, FiInbox, FiMoon, FiSun, FiX } from "react-icons/fi";
 
 import { istDateKey } from "@/lib/ist";
 
@@ -413,7 +413,9 @@ export function Field({ label, hint, error, optional = false, className, childre
 }
 
 export function Input(props) {
-  return props.type === "date" ? <DateInput {...props} /> : <TextInput {...props} />;
+  if (props.type === "date") return <DateInput {...props} />;
+  if (props.type === "time") return <TimeInput {...props} />;
+  return <TextInput {...props} />;
 }
 
 function TextInput({ className, ...props }) {
@@ -631,6 +633,143 @@ export function DateInput({ className, value, onChange, min, max, disabled, plac
         }
       >
         <Calendar key={open ? "open" : "closed"} value={isDateKey(value) ? value : ""} min={min} max={max} onPick={pick} />
+      </Sheet>
+    </>
+  );
+}
+
+// Time ----------------------------------------------------------------------------
+// "HH:MM" (24 h) <-> { hour 1-12, minute, pm }.
+
+const parseTime = (value) => {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
+  if (!match) return null;
+  const hours = Math.min(23, Number(match[1]));
+  return { hour: hours % 12 || 12, minute: Math.min(59, Number(match[2])), pm: hours >= 12 };
+};
+
+const toTimeValue = ({ hour, minute, pm }) => `${String((hour % 12) + (pm ? 12 : 0)).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+
+export const timeLabel = (value) => {
+  const time = parseTime(value);
+  return time ? `${time.hour}:${String(time.minute).padStart(2, "0")} ${time.pm ? "PM" : "AM"}` : "";
+};
+
+const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+
+function TimePicker({ value, quickPicks = [], onPick }) {
+  const [time, setTime] = useState(() => parseTime(value) || { hour: 7, minute: 0, pm: true });
+  const set = (patch) => setTime((current) => ({ ...current, ...patch }));
+  const cell = (active) =>
+    cn(
+      "tabular grid h-11 place-items-center rounded-xl text-[15px] font-semibold transition active:scale-95",
+      active ? "bg-brand text-on-brand shadow-card" : "bg-surface-2 text-ink hover:bg-surface-3",
+    );
+
+  return (
+    <div className="space-y-5">
+      {/* Big clock face of the chosen time */}
+      <div className="flex items-center justify-center gap-3 rounded-2xl bg-brand-soft py-5">
+        <span className="grid size-12 place-items-center rounded-full bg-surface text-brand-text shadow-card">
+          {time.pm ? <FiMoon size={22} /> : <FiSun size={22} />}
+        </span>
+        <p className="tabular text-5xl font-bold tracking-tight text-ink">
+          {time.hour}:{String(time.minute).padStart(2, "0")}
+          <span className="ml-2 text-2xl font-semibold text-brand-text">{time.pm ? "PM" : "AM"}</span>
+        </p>
+      </div>
+
+      {quickPicks.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {quickPicks.map((pick) => (
+            <button
+              key={pick}
+              type="button"
+              onClick={() => onPick(pick)}
+              className={cn(
+                "tabular h-10 rounded-full border px-4 text-sm font-semibold transition active:scale-95",
+                toTimeValue(time) === pick ? "border-brand bg-brand-soft text-brand-text" : "border-line bg-surface text-ink hover:bg-surface-2",
+              )}
+            >
+              {timeLabel(pick)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <Segmented
+        label="Morning or evening"
+        size="lg"
+        value={time.pm ? "pm" : "am"}
+        onChange={(next) => set({ pm: next === "pm" })}
+        options={[
+          { value: "am", label: "AM", icon: FiSun },
+          { value: "pm", label: "PM", icon: FiMoon },
+        ]}
+      />
+
+      <div>
+        <p className="mb-2 text-sm font-semibold text-muted">Hour</p>
+        <div className="grid grid-cols-6 gap-2">
+          {HOURS.map((hour) => (
+            <button key={hour} type="button" aria-pressed={time.hour === hour} onClick={() => set({ hour })} className={cell(time.hour === hour)}>
+              {hour}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-2 text-sm font-semibold text-muted">Minute</p>
+        <div className="grid grid-cols-6 gap-2">
+          {MINUTES.map((minute) => (
+            <button key={minute} type="button" aria-pressed={time.minute === minute} onClick={() => set({ minute })} className={cell(time.minute === minute)}>
+              :{String(minute).padStart(2, "0")}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <Button block size="lg" icon={FiCheck} onClick={() => onPick(toTimeValue(time))}>
+        Set {timeLabel(toTimeValue(time))}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Time box in the app's own style: shows "7:00 PM", opens a picker sheet.
+ * Value and onChange work like <input type="time"> ("HH:MM", 24 h).
+ * quickPicks: optional one-tap times, e.g. ["18:00", "19:00"].
+ */
+export function TimeInput({ className, value, onChange, disabled, placeholder = "Choose a time", title, quickPicks, type: _type, ...props }) {
+  const [open, setOpen] = useState(false);
+  const fieldProps = useFieldProps(props);
+
+  const pick = (next) => {
+    setOpen(false);
+    if (next !== value) onChange?.({ target: { value: next, name: props.name } });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className={cn(inputClass, pickerTrigger, className)}
+        {...fieldProps}
+      >
+        <FiClock size={17} className="shrink-0 text-subtle" aria-hidden="true" />
+        <span className={cn("tabular min-w-0 flex-1 truncate font-semibold", !parseTime(value) && "font-normal text-subtle")}>
+          {timeLabel(value) || placeholder}
+        </span>
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={title || props["aria-label"] || fieldLabel(fieldProps.id) || "Choose a time"}>
+        <TimePicker key={open ? "open" : "closed"} value={value} quickPicks={quickPicks} onPick={pick} />
       </Sheet>
     </>
   );

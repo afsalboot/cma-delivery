@@ -45,8 +45,8 @@ import PhoneInput from "../../components/ui/PhoneInput";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { phoneKey } from "@/utils/contactPicker";
 import { clearCustomerAlert, showCustomerAlert } from "@/utils/customerAlert";
-import { canUseVoice, listenOnce } from "@/utils/voiceInput";
-import { parseVoiceOrder } from "@/lib/voiceOrder";
+import { canUseVoice, listenAll } from "@/utils/voiceInput";
+import { isClearMatch, matchCustomers, pickBestHearing } from "@/lib/voiceOrder";
 
 
 const numericProps = (integer = false) => ({
@@ -341,41 +341,46 @@ export default function NewDelivery() {
   // "Ummer 2 kilo 3 chicken Mankulam" → customer, weight, chickens, place.
   // "Arafath 320 rupees" → customer and amount.
   const speakOrder = async () => {
-    let heard;
+    let guesses;
     setListening(true);
     try {
-      heard = await listenOnce("Say name, kilo or amount, and place");
+      guesses = await listenAll("Say name, kilo or amount, and place");
     } catch (error) {
       toast.error(getErrorMessage(error, "Voice typing doesn't work on this phone."));
       return;
     } finally {
       setListening(false);
     }
-    if (!heard) return;
+    if (guesses.length === 0) return;
 
-    const said = parseVoiceOrder(heard, places);
+    // The speech app gives several guesses: use the one that fits a saved
+    // customer / place best, and match names by sound ("Umar chaya kada"
+    // finds "Ummer Chayakada").
+    const saved = savedCustomers || getQueryData("customers") || [];
+    const best = pickBestHearing(guesses, { places, customers: saved });
+    const heard = best.text;
+    const said = best.order;
 
     if (said.name) {
-      let found = [];
-      try {
-        found = (await searchCustomers(said.name)).data || [];
-      } catch {
-        found = searchSavedCustomers(said.name);
+      let matches = best.matches;
+      if (matches.length === 0) {
+        // Not in the saved list (e.g. not loaded yet): ask the server.
+        try {
+          matches = matchCustomers(said.name, (await searchCustomers(said.name)).data || []);
+        } catch {
+          matches = matchCustomers(said.name, searchSavedCustomers(said.name));
+        }
       }
-      const key = said.name.toLowerCase();
-      const match =
-        found.find((customer) => (customer.name || "").trim().toLowerCase() === key) ||
-        (found.length === 1 ? found[0] : null);
 
-      if (match) {
-        selectCustomer(match);
+      if (isClearMatch(matches)) {
+        selectCustomer(matches[0].customer);
       } else {
-        // Several or none: show the name with the list to pick from.
+        // Close call or nobody: show the name with the best fits to pick from.
         setSelectedCustomer(null);
         setLastOrder(null);
         setForm((current) => ({ ...current, customerName: said.name, phone: "" }));
-        setSuggestions(found);
-        setShowSuggestions(found.length > 0);
+        setSuggestions(matches.map((row) => row.customer));
+        setShowSuggestions(matches.length > 0);
       }
     }
 

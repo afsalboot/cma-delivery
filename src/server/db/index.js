@@ -442,6 +442,14 @@ export const handovers = {
 export const nextInvoiceSequence = async () =>
   Number(unwrap(await db().rpc("next_invoice_sequence")));
 
+// Bill numbers from the rules in Settings (migration 0008). kind: "order" | "hotel".
+export const numbering = {
+  next: async (kind) => String(unwrap(await db().rpc("next_document_number", { p_kind: kind }))),
+  state: async (kind) => unwrap(await db().rpc("numbering_state", { p_kind: kind })),
+  save: async (kind, config, next = null) =>
+    unwrap(await db().rpc("save_numbering", { p_kind: kind, p_cfg: config, p_next: next })),
+};
+
 // Escapes a user search term for use inside a PostgREST `or=(...)` ilike filter.
 export const ilikeAny = (columns, term) => {
   const escaped = String(term)

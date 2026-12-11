@@ -8,11 +8,15 @@ import { MdFingerprint, MdOutlineWhatsapp } from "react-icons/md";
 
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { getNumbering } from "@/service/settingsApi";
 import { isReminderSupported, requestReminderPermission } from "@/utils/duesReminder";
+import { getErrorMessage } from "@/utils/errorMessage";
+import { setQueryData, useQuery } from "@/utils/queryCache";
 import { saveShopSettings, useShopSettings } from "@/utils/shopSettings";
 
+import NumberingCard from "../components/settings/NumberingCard";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
-import { Card, Input, Page, PageHeader, SectionTitle, Segmented, Switch, cn } from "../components/ui/kit";
+import { Card, Input, Page, PageHeader, SectionTitle, Segmented, Skeleton, Switch, cn, timeLabel } from "../components/ui/kit";
 
 // Every setting of the app in one place, grouped. Changes save straight away.
 
@@ -49,6 +53,9 @@ export default function SettingsPage() {
   const [togglingReminder, setTogglingReminder] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [version, setVersion] = useState("");
+  const { data: numbering, error: numberingError } = useQuery("settings:numbering", getNumbering, { staleTime: 60000 });
+  const numberingSaved = (kind) => (state) =>
+    setQueryData("settings:numbering", (current) => ({ ...(current || {}), [kind]: state }));
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -83,7 +90,7 @@ export default function SettingsPage() {
     try {
       if (await requestReminderPermission()) {
         saveShopSettings({ reminderEnabled: true });
-        toast.success(`Reminder at ${settings.reminderTime}`);
+        toast.success(`Reminder at ${timeLabel(settings.reminderTime)}`);
       } else {
         toast.error("Allow notifications for CMA Delivery in phone settings to get the reminder.");
       }
@@ -187,6 +194,34 @@ export default function SettingsPage() {
       </section>
 
       <section className="space-y-2">
+        <SectionTitle>Bill numbers</SectionTitle>
+        {numbering ? (
+          <div className="space-y-3">
+            <NumberingCard
+              key={`order:${JSON.stringify(numbering.order)}`}
+              kind="order"
+              title="Order bills"
+              hint="Every delivery order's bill number"
+              saved={numbering.order}
+              onSaved={numberingSaved("order")}
+            />
+            <NumberingCard
+              key={`hotel:${JSON.stringify(numbering.hotel)}`}
+              kind="hotel"
+              title="Hotel bills"
+              hint="Separate numbers for hotel supply bills"
+              saved={numbering.hotel}
+              onSaved={numberingSaved("hotel")}
+            />
+          </div>
+        ) : numberingError ? (
+          <Card className="p-4 text-sm text-danger">{getErrorMessage(numberingError, "Couldn't load bill number settings.")}</Card>
+        ) : (
+          <Skeleton className="h-48 rounded-2xl" />
+        )}
+      </section>
+
+      <section className="space-y-2">
         <SectionTitle>Reminder</SectionTitle>
         <Card className="divide-y divide-line">
           <SettingRow
@@ -208,9 +243,15 @@ export default function SettingsPage() {
               <Input
                 type="time"
                 aria-label="Reminder time"
+                title="Remind me at"
+                quickPicks={["18:00", "19:00", "20:00", "21:00"]}
                 value={settings.reminderTime}
-                onChange={(event) => event.target.value && saveShopSettings({ reminderTime: event.target.value })}
-                className="w-36"
+                onChange={(event) => {
+                  if (!event.target.value) return;
+                  saveShopSettings({ reminderTime: event.target.value });
+                  toast.success(`Reminder at ${timeLabel(event.target.value)}`);
+                }}
+                className="w-40"
               />
             </div>
           )}
