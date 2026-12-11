@@ -1,5 +1,5 @@
 import { allocate, buildPassbook, computeBalance, oldestDueDays } from "../../lib/ledger/allocate";
-import { hotelBills, hotelLedger, hotels } from "../db/hotels";
+import { hotelBills, hotelLedger, hotelNumbering, hotels } from "../db/hotels";
 
 // Hotels module business rules. The ledger is the only source of money truth;
 // every total here is computed from ledger entries on the server.
@@ -91,15 +91,79 @@ const cleanHotel = (input, { partial = false } = {}) => {
   const date = isoDate(input.openingBalanceDate, "Earlier due date");
   if (date) hotel.openingBalanceDate = date;
 
+  // Own bill series: empty prefix keeps the current one (a new hotel gets
+  // one from its name, e.g. RNF- for Rice N Fish).
+  const prefix = String(input.billPrefix ?? "").trim().toUpperCase();
+  if (prefix) {
+    if (!BILL_PREFIX.test(prefix)) {
+      throw new HotelError("Bill prefix: up to 12 letters, numbers, - / or _.");
+    }
+    hotel.billPrefix = prefix;
+  }
+
   return hotel;
 };
 
-export const createHotelService = async (input) => hotels.create(cleanHotel(input));
+const BILL_PREFIX = /^[A-Z0-9/_-]{1,12}$/;
+
+const cleanNext = (value) => {
+  if (value === undefined || value === null || value === "") return null;
+  const next = Number(value);
+  if (!Number.isInteger(next) || next < 1 || next > 999999999) {
+    throw new HotelError("Next bill number must be a whole number from 1.");
+  }
+  return next;
+};
+
+// Two hotels can't share a prefix, or their bill numbers would clash.
+const checkPrefixFree = async (prefix, id = null) => {
+  if (!prefix) return;
+  const all = await hotels.list();
+  const other = all.find((hotel) => hotel._id !== id && hotel.billPrefix.toUpperCase() === prefix);
+  if (other) {
+    throw new HotelError(`${other.name} already uses the bill prefix ${prefix}. Choose another.`, 409);
+  }
+};
+
+const saveHotel = async (write) => {
+  try {
+    return await write();
+  } catch (error) {
+    if (/hotels_bill_prefix_key/.test(error.message)) {
+      throw new HotelError("Another hotel already uses that bill prefix. Choose another.", 409);
+    }
+    throw error;
+  }
+};
+
+/** The hotel's own series (prefix, next number, shared rules); null before migration 0009. */
+const numberingOf = async (id) => {
+  try {
+    return await hotelNumbering.state(id);
+  } catch {
+    return null;
+  }
+};
+
+export const createHotelService = async (input) => {
+  const hotel = cleanHotel(input);
+  const next = cleanNext(input.billNext);
+  await checkPrefixFree(hotel.billPrefix);
+  const created = await saveHotel(() => hotels.create(hotel));
+  if (next) await hotelNumbering.setNext(created._id, next);
+  return created;
+};
 
 // Switching daily <-> credit only changes the workflow; history is untouched.
+// A new prefix or next number only changes bills made from now on.
 export const updateHotelService = async (id, input) => {
   await requireHotel(id);
-  return hotels.update(id, cleanHotel(input, { partial: true }));
+  const hotel = cleanHotel(input, { partial: true });
+  const next = cleanNext(input.billNext);
+  await checkPrefixFree(hotel.billPrefix, id);
+  const updated = await saveHotel(() => hotels.update(id, hotel));
+  if (next) await hotelNumbering.setNext(id, next);
+  return updated;
 };
 
 export const deleteHotelService = async (id) => {
@@ -148,8 +212,9 @@ export const getHotelsSummaryService = async ({ asOf = new Date() } = {}) => {
 
 /** One hotel: bills, allocation, passbook for a date range. */
 export const getHotelDetailService = async (id, { from, to, asOf = new Date() } = {}) => {
-  const hotel = await requireHotel(id);
-  const [entries, bills] = await Promise.all([hotelLedger.listByHotel(id), hotelBills.listByHotel(id)]);
+  const found = await requireHotel(id);
+  const [entries, bills, billNumbering] = await Promise.all([hotelLedger.listByHotel(id), hotelBills.listByHotel(id), numberingOf(id)]);
+  const hotel = { ...found, billNumbering };
   const account = accountOf(hotel, entries, asOf);
   const allocation = allocate(account);
   const billsById = new Map(bills.map((bill) => [bill._id, bill]));

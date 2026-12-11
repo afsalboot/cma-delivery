@@ -9,14 +9,20 @@ import { MdFingerprint, MdOutlineWhatsapp } from "react-icons/md";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { getNumbering } from "@/service/settingsApi";
-import { isReminderSupported, requestReminderPermission } from "@/utils/duesReminder";
+import {
+  REMINDER_CHANGED,
+  isReminderSupported,
+  nextReminderAt,
+  requestReminderPermission,
+  sendTestReminder,
+} from "@/utils/duesReminder";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { setQueryData, useQuery } from "@/utils/queryCache";
 import { saveShopSettings, useShopSettings } from "@/utils/shopSettings";
 
 import NumberingCard from "../components/settings/NumberingCard";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
-import { Card, Input, Page, PageHeader, SectionTitle, Segmented, Skeleton, Switch, cn, timeLabel } from "../components/ui/kit";
+import { Button, Card, Input, Page, PageHeader, SectionTitle, Segmented, Skeleton, Switch, cn, timeLabel } from "../components/ui/kit";
 
 // Every setting of the app in one place, grouped. Changes save straight away.
 
@@ -53,6 +59,8 @@ export default function SettingsPage() {
   const [togglingReminder, setTogglingReminder] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [version, setVersion] = useState("");
+  // When the reminder is booked to come next.
+  const [nextReminder, setNextReminder] = useState(null);
   const { data: numbering, error: numberingError } = useQuery("settings:numbering", getNumbering, { staleTime: 60000 });
   const numberingSaved = (kind) => (state) =>
     setQueryData("settings:numbering", (current) => ({ ...(current || {}), [kind]: state }));
@@ -64,6 +72,39 @@ export default function SettingsPage() {
       .then((info) => setVersion(info.version))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!canRemind) return undefined;
+    let alive = true;
+    const refresh = () =>
+      nextReminderAt()
+        .then((next) => alive && setNextReminder(next))
+        .catch(() => {});
+    refresh();
+    window.addEventListener(REMINDER_CHANGED, refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener(REMINDER_CHANGED, refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [canRemind]);
+
+  const testReminder = async () => {
+    try {
+      await sendTestReminder();
+      toast.success("A test notification comes in 5 seconds");
+    } catch {
+      toast.error("Couldn't send a test. Allow notifications for CMA Delivery.");
+    }
+  };
+
+  const nextLabel = (date) => {
+    if (!date) return "Not set yet. Open Home once to set it.";
+    const today = new Date();
+    const day = date.toDateString() === today.toDateString() ? "Today" : "Tomorrow";
+    return `Next: ${day} ${timeLabel(`${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`)}`;
+  };
 
   const toggleFingerprint = async (on) => {
     setTogglingPrint(true);
@@ -209,7 +250,8 @@ export default function SettingsPage() {
               key={`hotel:${JSON.stringify(numbering.hotel)}`}
               kind="hotel"
               title="Hotel bills"
-              hint="Separate numbers for hotel supply bills"
+              hint="Every hotel has its own series, e.g. RNF-0001 for Rice N Fish. Delivery orders share one."
+              perHotel
               saved={numbering.hotel}
               onSaved={numberingSaved("hotel")}
             />
@@ -253,6 +295,16 @@ export default function SettingsPage() {
                 }}
                 className="w-40"
               />
+            </div>
+          )}
+          {canRemind && settings.reminderEnabled && (
+            <div className="space-y-3 px-4 py-3 pl-16">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-subtle">{nextLabel(nextReminder)}</p>
+                <Button size="sm" variant="secondary" onClick={testReminder}>
+                  Test
+                </Button>
+              </div>
             </div>
           )}
         </Card>

@@ -8,7 +8,17 @@ import { createHotel, updateHotel } from "@/service/hotelApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { todayKey } from "@/utils/hotels";
 
+import { previewNumber } from "../settings/NumberingCard";
 import { Button, Field, Input, Segmented, Sheet } from "../ui/kit";
+
+// Same guess the database makes for a new hotel: first letters (RNF-), or the
+// first three letters of a one-word name (SAR-).
+const guessPrefix = (name) => {
+  const words = String(name || "").toUpperCase().replace(/[^A-Z0-9 ]/g, "").split(/\s+/).filter(Boolean);
+  if (!words.length) return "H-";
+  const base = words.length === 1 ? words[0].slice(0, 3) : words.map((word) => word[0]).join("").slice(0, 6);
+  return `${base}-`;
+};
 
 /**
  * Add or edit a hotel. Mount with a key so values reset on open.
@@ -24,9 +34,15 @@ export default function HotelFormSheet({ open, hotel, onClose, onSaved }) {
     openingBalance: hotel ? String(hotel.openingBalance || "") : "",
     openingBalanceDate: hotel?.openingBalanceDate || todayKey(),
     notes: hotel?.notes || "",
+    billPrefix: hotel?.billNumbering?.prefix || hotel?.billPrefix || "",
+    billNext: String(hotel?.billNumbering?.next ?? 1),
   });
+  const numbering = hotel?.billNumbering || null;
   const [saving, setSaving] = useState(false);
   const set = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }));
+  const prefixInvalid = !/^[A-Za-z0-9/_-]{0,12}$/.test(form.billPrefix.trim());
+  const nextInvalid = !/^\d{1,9}$/.test(form.billNext) || Number(form.billNext) < 1;
+  const shownPrefix = form.billPrefix.trim().toUpperCase() || guessPrefix(form.name);
 
   const save = async (event) => {
     event?.preventDefault();
@@ -36,9 +52,21 @@ export default function HotelFormSheet({ open, hotel, onClose, onSaved }) {
       return;
     }
 
+    if (prefixInvalid || nextInvalid) {
+      toast.error("Check the bill number fields");
+      return;
+    }
+
     setSaving(true);
     try {
-      const payload = { ...form, openingBalance: Number(form.openingBalance || 0) };
+      const { billNext, ...rest } = form;
+      const payload = {
+        ...rest,
+        billPrefix: form.billPrefix.trim().toUpperCase(),
+        openingBalance: Number(form.openingBalance || 0),
+        // Only move the count when it was changed here.
+        ...(billNext !== String(numbering?.next ?? 1) ? { billNext: Number(billNext) } : {}),
+      };
       const saved = editing ? await updateHotel(hotel._id, payload) : await createHotel(payload);
       toast.success(editing ? "Hotel updated" : "Hotel added");
       onSaved?.(saved);
@@ -112,6 +140,38 @@ export default function HotelFormSheet({ open, hotel, onClose, onSaved }) {
           <Field label="Owed on date">
             <Input type="date" value={form.openingBalanceDate} onChange={set("openingBalanceDate")} />
           </Field>
+        </div>
+
+        <div className="space-y-3 rounded-xl bg-surface-2 p-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-sm font-semibold text-ink">Bill numbers</p>
+            <p className="tabular truncate text-sm font-bold text-ink">
+              {previewNumber({ prefix: shownPrefix, date: numbering?.date || "", padding: numbering?.padding ?? 4, next: form.billNext })}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Prefix" error={prefixInvalid ? "Letters, numbers, - / _" : undefined}>
+              <Input
+                value={form.billPrefix}
+                onChange={set("billPrefix")}
+                maxLength={12}
+                autoCapitalize="characters"
+                autoComplete="off"
+                placeholder={guessPrefix(form.name)}
+                className="uppercase"
+              />
+            </Field>
+            <Field label="Next number" error={nextInvalid ? "From 1" : undefined}>
+              <Input
+                type="text"
+                inputMode="numeric"
+                value={form.billNext}
+                onChange={(event) => /^\d{0,9}$/.test(event.target.value) && set("billNext")(event)}
+                className="tabular"
+              />
+            </Field>
+          </div>
+          <p className="text-xs text-subtle">This hotel&apos;s own series. Bills already made keep their numbers.</p>
         </div>
 
         <Field label="Notes" optional>

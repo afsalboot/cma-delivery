@@ -57,9 +57,11 @@ const RESET_OPTIONS = [
 const PERIOD = { daily: "today", monthly: "this month", yearly: "this year" };
 
 /**
- * @param {{ kind: "order" | "hotel", title: string, hint: string, saved: object, onSaved: (state) => void }} props
+ * perHotel: each hotel has its own prefix and count (set in the hotel's Edit),
+ * so only the shared date / digits / restart rules are shown here.
+ * @param {{ kind: "order" | "hotel", title: string, hint: string, saved: object, onSaved: (state) => void, perHotel?: boolean }} props
  */
-export default function NumberingCard({ kind, title, hint, saved, onSaved }) {
+export default function NumberingCard({ kind, title, hint, saved, onSaved, perHotel = false }) {
   const [form, setForm] = useState(() => ({
     prefix: saved.prefix ?? "",
     date: saved.date ?? "",
@@ -72,9 +74,9 @@ export default function NumberingCard({ kind, title, hint, saved, onSaved }) {
   const set = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }));
 
   const prefixInvalid = !/^[A-Za-z0-9/_-]{0,12}$/.test(form.prefix.trim());
-  const nextInvalid = !/^\d{1,9}$/.test(form.next) || Number(form.next) < 1;
+  const nextInvalid = !perHotel && (!/^\d{1,9}$/.test(form.next) || Number(form.next) < 1);
   const resetChanged = form.reset !== (saved.reset ?? "never");
-  const nextChanged = form.next !== String(saved.next ?? 1);
+  const nextChanged = !perHotel && form.next !== String(saved.next ?? 1);
   const dirty =
     form.prefix.trim() !== (saved.prefix ?? "") ||
     form.date !== (saved.date ?? "") ||
@@ -103,7 +105,7 @@ export default function NumberingCard({ kind, title, hint, saved, onSaved }) {
         next: String(state.next ?? 1),
       });
       onSaved(state);
-      toast.success(`${title} saved. Next: ${previewNumber(state)}`);
+      toast.success(perHotel ? `${title} saved` : `${title} saved. Next: ${previewNumber(state)}`);
     } catch (error) {
       toast.error(getErrorMessage(error, "Couldn't save. Try again."));
     } finally {
@@ -119,14 +121,19 @@ export default function NumberingCard({ kind, title, hint, saved, onSaved }) {
       </div>
 
       <div className="rounded-xl bg-surface-2 px-4 py-3 text-center">
-        <p className="text-xs font-medium text-subtle">Next number</p>
-        <p className="tabular mt-0.5 break-all text-xl font-bold tracking-tight text-ink">{previewNumber(form)}</p>
+        <p className="text-xs font-medium text-subtle">{perHotel ? "Looks like" : "Next number"}</p>
+        <p className="tabular mt-0.5 break-all text-xl font-bold tracking-tight text-ink">
+          {perHotel ? previewNumber({ ...form, prefix: "RNF-", next: 1 }) : previewNumber(form)}
+        </p>
+        {perHotel && <p className="mt-1 text-xs text-subtle">Each hotel has its own prefix and count. Change them in the hotel&apos;s Edit.</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Prefix" optional error={prefixInvalid ? "Letters, numbers, - / _ (up to 12)" : undefined}>
-          <Input value={form.prefix} onChange={set("prefix")} maxLength={12} autoCapitalize="characters" autoComplete="off" placeholder="e.g. INV-" />
-        </Field>
+        {!perHotel && (
+          <Field label="Prefix" optional error={prefixInvalid ? "Letters, numbers, - / _ (up to 12)" : undefined}>
+            <Input value={form.prefix} onChange={set("prefix")} maxLength={12} autoCapitalize="characters" autoComplete="off" placeholder="e.g. INV-" />
+          </Field>
+        )}
         <Field label="Digits">
           <Select value={form.padding} onChange={set("padding")}>
             {[1, 2, 3, 4, 5, 6, 7, 8].map((digits) => (
@@ -148,7 +155,7 @@ export default function NumberingCard({ kind, title, hint, saved, onSaved }) {
         </Select>
       </Field>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className={perHotel ? "" : "grid grid-cols-2 gap-3"}>
         <Field label="Start from 1 again">
           <Select value={form.reset} onChange={set("reset")}>
             {RESET_OPTIONS.map((option) => (
@@ -158,6 +165,7 @@ export default function NumberingCard({ kind, title, hint, saved, onSaved }) {
             ))}
           </Select>
         </Field>
+        {!perHotel && (
         <Field
           label="Next number"
           error={nextInvalid ? "A whole number from 1" : undefined}
@@ -165,6 +173,7 @@ export default function NumberingCard({ kind, title, hint, saved, onSaved }) {
         >
           <Input type="text" inputMode="numeric" value={form.next} onChange={(event) => /^\d{0,9}$/.test(event.target.value) && set("next")(event)} className="tabular" />
         </Field>
+        )}
       </div>
 
       <Button block onClick={save} loading={saving} loadingText="Saving" busyAnimation="save" disabled={!dirty || prefixInvalid || nextInvalid}>

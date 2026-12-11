@@ -15,6 +15,7 @@ export const toHotel = (row) =>
     openingBalance: num(row.opening_balance),
     openingBalanceDate: row.opening_balance_date,
     notes: row.notes || "",
+    billPrefix: row.bill_prefix || "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -29,6 +30,7 @@ const hotelToRow = (hotel) => {
     openingBalance: "opening_balance",
     openingBalanceDate: "opening_balance_date",
     notes: "notes",
+    billPrefix: "bill_prefix",
   };
 
   Object.entries(map).forEach(([key, column]) => {
@@ -98,6 +100,12 @@ export const hotels = {
     const rows = unwrap(await db().from("hotels").delete().eq("id", id).select("*"));
     return toHotel(rows[0]);
   },
+};
+
+// Each hotel's own bill series (migration 0009): prefix + count.
+export const hotelNumbering = {
+  state: async (hotelId) => unwrap(await db().rpc("hotel_numbering_state", { p_hotel: hotelId })),
+  setNext: async (hotelId, next) => unwrap(await db().rpc("save_hotel_bill_next", { p_hotel: hotelId, p_next: next })),
 };
 
 export const hotelBills = {

@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 const MIGRATIONS = [
   { tables: /hotel(s|_bills|_ledger)|save_hotel_bill|next_hotel_bill_number/, file: "0004_hotels.sql", feature: "Hotels" },
   { tables: /cash_handovers/, file: "0003_cash_handovers.sql", feature: "Cash in hand" },
+  { tables: /hotel_numbering_state|save_hotel_bill_next|bill_prefix/, file: "0009_hotel_bill_series.sql", feature: "Hotel bill series" },
   { tables: /numbering|app_settings|next_document_number/, file: "0008_bill_numbering.sql", feature: "Bill number settings" },
 ];
 
