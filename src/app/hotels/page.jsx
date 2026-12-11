@@ -6,7 +6,7 @@ import { useRemembered } from "@/utils/pageMemory";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiAlertCircle, FiBarChart2, FiClock, FiCoffee, FiMessageCircle, FiPhone, FiPlus, FiSearch, FiType } from "react-icons/fi";
+import { FiAlertCircle, FiArrowDownLeft, FiBarChart2, FiClock, FiCoffee, FiFilePlus, FiMessageCircle, FiPhone, FiPlus, FiSearch, FiType } from "react-icons/fi";
 
 import { invalidateHotels, useHotelsList } from "@/utils/hotelQueries";
 import { sendDueReminder } from "@/utils/dueReminder";
@@ -14,6 +14,7 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, plural } from "@/utils/format";
 import { LATE_DAYS, ageBar, hotelReminder, hotelState, initials, relativeDay } from "@/utils/hotels";
 
+import EntrySheet from "../components/hotels/EntrySheet";
 import HotelBillSheet from "../components/hotels/HotelBillSheet";
 import HotelFormSheet from "../components/hotels/HotelFormSheet";
 import { AnimatedNumber } from "../components/ui/motion";
@@ -37,9 +38,10 @@ const isLate = (hotel) => hotel.pending > 0 && (hotel.oldestDueDays ?? 0) > LATE
 
 const quickButton =
   "inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition active:scale-[0.98]";
+const iconButton = "w-11 shrink-0 border border-line bg-surface text-ink hover:bg-surface-2";
 
 // One hotel: who, how much, how long it's been waiting, and quick actions.
-function HotelCard({ hotel, onAddBill }) {
+function HotelCard({ hotel, onAddBill, onReceived }) {
   const state = hotelState(hotel);
   const owing = hotel.pending > 0;
   const days = hotel.oldestDueDays ?? 0;
@@ -82,19 +84,22 @@ function HotelCard({ hotel, onAddBill }) {
         </span>
       )}
 
-      <div className={cn("grid gap-2 border-t border-line p-2.5", hotel.phone ? (owing ? "grid-cols-3" : "grid-cols-2") : "grid-cols-1")}>
+      <div className="flex gap-2 border-t border-line p-2.5">
         {hotel.phone && (
-          <a href={`tel:${hotel.phone}`} className={cn(quickButton, "border border-line bg-surface text-ink hover:bg-surface-2")}>
-            <FiPhone size={15} className="shrink-0" /> <span className="truncate">Call</span>
+          <a href={`tel:${hotel.phone}`} aria-label={`Call ${hotel.name}`} title="Call" className={cn(quickButton, iconButton)}>
+            <FiPhone size={17} />
           </a>
         )}
         {hotel.phone && owing && (
-          <button type="button" onClick={remind} className={cn(quickButton, "border border-line bg-surface text-ink hover:bg-surface-2")}>
-            <FiMessageCircle size={15} className="shrink-0" /> <span className="truncate">Remind</span>
+          <button type="button" onClick={remind} aria-label={`Remind ${hotel.name} on WhatsApp`} title="Remind" className={cn(quickButton, iconButton)}>
+            <FiMessageCircle size={17} />
           </button>
         )}
-        <button type="button" onClick={() => onAddBill(hotel)} className={cn(quickButton, "bg-brand text-on-brand shadow-card hover:bg-brand-hover")}>
-          <FiPlus size={16} className="shrink-0" /> <span className="truncate">Bill</span>
+        <button type="button" onClick={() => onAddBill(hotel)} className={cn(quickButton, "flex-1 bg-brand text-on-brand shadow-card hover:bg-brand-hover")}>
+          <FiFilePlus size={16} className="shrink-0" /> <span className="truncate">Bill</span>
+        </button>
+        <button type="button" onClick={() => onReceived(hotel)} className={cn(quickButton, "flex-1 bg-success text-surface shadow-card hover:brightness-110")}>
+          <FiArrowDownLeft size={17} className="shrink-0" /> <span className="truncate">Received</span>
         </button>
       </div>
     </div>
@@ -111,6 +116,7 @@ export default function HotelsPage() {
   const [sortOpen, setSortOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [billFor, setBillFor] = useState(null); // hotel
+  const [receivedFor, setReceivedFor] = useState(null); // hotel
 
   // Older app versions remembered other filter names; fall back to "all".
   const filter = FILTER_VALUES.includes(savedFilter) ? savedFilter : "all";
@@ -232,7 +238,7 @@ export default function HotelsPage() {
                 {group.area} · {group.list.length}
               </h2>
               {group.list.map((hotel) => (
-                <HotelCard key={hotel._id} hotel={hotel} onAddBill={setBillFor} />
+                <HotelCard key={hotel._id} hotel={hotel} onAddBill={setBillFor} onReceived={setReceivedFor} />
               ))}
             </section>
           ))}
@@ -269,6 +275,20 @@ export default function HotelsPage() {
           onClose={() => setBillFor(null)}
           onSaved={() => {
             setBillFor(null);
+            invalidateHotels();
+          }}
+        />
+      )}
+
+      {receivedFor && (
+        <EntrySheet
+          open
+          hotel={receivedFor}
+          type="payment"
+          pending={receivedFor.pending}
+          onClose={() => setReceivedFor(null)}
+          onSaved={() => {
+            setReceivedFor(null);
             invalidateHotels();
           }}
         />
