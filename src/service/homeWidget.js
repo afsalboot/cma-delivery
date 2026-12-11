@@ -1,53 +1,80 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 import { formatCurrency, plural } from "@/utils/format";
-import { LATE_DAYS } from "@/utils/hotels";
 
-// Android home screen widget "To collect" (CollectWidgetProvider.java).
-// The app sends ready-to-show text; the widget keeps the last copy and shows it
-// until the app sends a new one. In the browser (or an older APK) it does nothing.
+// Android home screen widgets (CollectWidgetProvider.java, TodayWidgetProvider.java):
+// - "Who owes you": customers' dues, top three, tap one to open them.
+// - "Today": orders, cash in hand, unpaid today, plus New delivery / Tell the shop.
+// The app sends ready-to-show text; each widget keeps the last copy until the
+// app sends a new one. In the browser (or an older APK) this does nothing.
 
 const HomeWidget = registerPlugin("HomeWidget");
 
 const available = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("HomeWidget");
 
-/** Widget text from the hotels list ({ hotels, totals } from GET /hotels). */
-export const buildCollectSummary = ({ hotels = [], totals } = {}) => {
-  const owing = hotels.filter((hotel) => hotel.pending > 0).sort((a, b) => b.pending - a.pending);
-  const lateCount = owing.filter((hotel) => (hotel.oldestDueDays ?? 0) > LATE_DAYS).length;
-  const total = Math.max(0, totals?.pending ?? owing.reduce((sum, hotel) => sum + hotel.pending, 0));
+// Same colours as Dues by area: unpaid more than a week is late.
+const LATE_DAYS = 7;
+const DAY = 24 * 60 * 60 * 1000;
+
+const daysSince = (when) => {
+  if (!when) return 0;
+  const start = new Date(when);
+  start.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((today - start) / DAY));
+};
+
+/** "Who owes you" from the dues ({ rows, total, count }) of GET /cash. */
+export const buildDuesSummary = (dues) => {
+  const rows = dues?.rows || [];
+  const total = Math.max(0, Number(dues?.total || 0));
+  const late = rows.filter((row) => daysSince(row.oldest) > LATE_DAYS).length;
 
   return {
+    title: "Who owes you",
+    path: "/dues",
     total: formatCurrency(total),
     owing: total > 0,
     summary:
-      owing.length === 0
-        ? "All hotels paid up"
-        : `${plural(owing.length, "hotel")} ${owing.length === 1 ? "owes" : "owe"}${lateCount > 0 ? ` · ${lateCount} late` : ""}`,
-    rows: owing.slice(0, 3).map((hotel) => {
-      const days = hotel.oldestDueDays ?? 0;
+      rows.length === 0
+        ? "Everyone has paid"
+        : `${plural(rows.length, "customer")}${late > 0 ? ` · ${late} late` : ""}`,
+    rows: rows.slice(0, 3).map((row) => {
+      const days = daysSince(row.oldest);
       return {
-        id: String(hotel._id),
-        name: hotel.name,
-        amount: formatCurrency(hotel.pending),
+        name: row.name,
+        amount: formatCurrency(row.due),
         days: days > 0 ? plural(days, "day") : "today",
         late: days > LATE_DAYS,
+        path: `/customers/${row.id}`,
       };
     }),
     updatedAt: Date.now(),
   };
 };
 
-export const updateHomeWidget = async (list) => {
-  if (!available() || !list) return;
+/** "Today" from GET /cash for today. */
+export const buildTodaySummary = (cash) => ({
+  orders: String(cash?.orders?.count ?? 0),
+  cash: formatCurrency(cash?.cashInHand?.amount ?? 0),
+  unpaid: formatCurrency(cash?.orders?.unpaid ?? 0),
+  unpaidOwing: Number(cash?.orders?.unpaid || 0) > 0,
+  updatedAt: Date.now(),
+});
+
+/** Sends both widgets their text from today's cash summary. */
+export const updateHomeWidgets = async (cash) => {
+  if (!available() || !cash) return;
   try {
-    await HomeWidget.update({ data: buildCollectSummary(list) });
+    await HomeWidget.updateWidgets({ collect: buildDuesSummary(cash.dues), today: buildTodaySummary(cash) });
   } catch (error) {
-    console.error("Could not update the home screen widget", error);
+    // Older APK without these widgets: nothing to update.
+    console.warn("Could not update the home screen widgets", error);
   }
 };
 
-/** Empties the widget (full logout), so it stops showing amounts. */
+/** Empties the widgets (full logout), so they stop showing amounts. */
 export const clearHomeWidget = async () => {
   if (!available()) return;
   try {

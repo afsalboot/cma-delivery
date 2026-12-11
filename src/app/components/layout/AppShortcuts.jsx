@@ -7,15 +7,15 @@ import { Capacitor } from "@capacitor/core";
 // Long-press the app icon (Android): New order, Dues, Route.
 // Each shortcut opens the app with a link like cmadelivery://open/dues
 // (android/app/src/main/res/xml/shortcuts.xml); go to that page.
-// The home screen widget uses the same links for /hotels and /hotels/<id>.
-const ALLOWED = new Set(["/deliveries/new", "/dues", "/today", "/hotels"]);
-const HOTEL_PAGE = /^\/hotels\/[a-z0-9-]+$/i;
+// Home screen widgets use the same links: /, /summary and /customers/<id>.
+const ALLOWED = new Set(["/", "/deliveries/new", "/dues", "/today", "/summary", "/hotels"]);
+const ITEM_PAGE = /^\/(hotels|customers)\/[a-z0-9-]+$/i;
 const HANDLED_KEY = "cma.launchUrlHandled";
 
 const pathFromLink = (url) => {
   const match = /^cmadelivery:\/\/open(\/[a-z0-9/-]*)$/i.exec(String(url || ""));
   if (!match) return null;
-  return ALLOWED.has(match[1]) || HOTEL_PAGE.test(match[1]) ? match[1] : null;
+  return ALLOWED.has(match[1]) || ITEM_PAGE.test(match[1]) ? match[1] : null;
 };
 
 export default function AppShortcuts() {

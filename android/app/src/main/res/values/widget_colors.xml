@@ -8,4 +8,5 @@
     <color name="widget_subtle">#8A7B73</color>
     <color name="widget_danger">#B91C1C</color>
     <color name="widget_success">#047857</color>
+    <color name="widget_brand">#E3262D</color>
 </resources>

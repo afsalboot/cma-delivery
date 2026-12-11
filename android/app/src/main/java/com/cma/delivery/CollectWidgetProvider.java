@@ -18,9 +18,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Home screen widget: how much the hotels owe, how many are late, and the
- * three hotels that owe the most. Tapping a hotel opens it in the app;
- * tapping anywhere else opens the hotels list.
+ * Home screen widget "Who owes you": what customers owe in total, how many are
+ * late, and the three who owe the most. Tapping a customer opens them in the
+ * app; tapping anywhere else opens Dues by area. The title, links and text
+ * all come from the app (src/service/homeWidget.js).
  *
  * It shows the last summary the app saved (HomeWidgetPlugin), so it is as
  * fresh as the last time the app was open. No network, no login here.
@@ -75,9 +76,12 @@ public class CollectWidgetProvider extends AppWidgetProvider {
 
     private static RemoteViews build(Context context) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_collect);
-        views.setOnClickPendingIntent(R.id.widget_root, open(context, "/hotels", 0));
-
         JSONObject data = load(context);
+        String rootPath = data != null ? data.optString("path", "/dues") : "/dues";
+        views.setOnClickPendingIntent(R.id.widget_root, open(context, rootPath, 0));
+        views.setTextViewText(R.id.widget_title,
+            data != null ? data.optString("title", context.getString(R.string.widget_title)) : context.getString(R.string.widget_title));
+
         if (data == null) {
             views.setViewVisibility(R.id.widget_total, View.GONE);
             views.setViewVisibility(R.id.widget_summary, View.GONE);
@@ -121,9 +125,9 @@ public class CollectWidgetProvider extends AppWidgetProvider {
             views.setTextColor(DAYS[i], color(context, row.optBoolean("late", false) ? R.color.widget_danger : R.color.widget_muted));
             views.setTextViewText(AMOUNTS[i], row.optString("amount", ""));
 
-            String id = row.optString("id", "");
-            if (!id.isEmpty()) {
-                views.setOnClickPendingIntent(ROWS[i], open(context, "/hotels/" + Uri.encode(id), i + 1));
+            String path = row.optString("path", "");
+            if (path.startsWith("/")) {
+                views.setOnClickPendingIntent(ROWS[i], open(context, path, i + 1));
             }
         }
 
@@ -131,7 +135,7 @@ public class CollectWidgetProvider extends AppWidgetProvider {
     }
 
     /** Opens the app on a page, the same way the app icon shortcuts do. */
-    private static PendingIntent open(Context context, String path, int requestCode) {
+    static PendingIntent open(Context context, String path, int requestCode) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("cmadelivery://open" + path), context, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return PendingIntent.getActivity(

@@ -22,7 +22,7 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Home screen widget: "To collect" (CollectWidgetProvider) -->
+        <!-- Home screen widget: "Who owes you" (CollectWidgetProvider) -->
         <receiver
             android:name=".CollectWidgetProvider"
             android:exported="false">
@@ -30,6 +30,16 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_collect_info" />
+        </receiver>
+
+        <!-- Home screen widget: "Today" (TodayWidgetProvider) -->
+        <receiver
+            android:name=".TodayWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today_info" />
         </receiver>
 
         <provider

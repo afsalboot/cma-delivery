@@ -16,11 +16,11 @@ import {
 } from "react-icons/fi";
 
 import { useDeliveryActions } from "@/context/DeliveryContext";
-import { getCustomer, searchCustomers } from "@/service/customerApi";
+import { getCustomer, getCustomers, searchCustomers } from "@/service/customerApi";
 import { getDeliveries } from "@/service/deliveryApi";
 import { DELIVERIES_KEY } from "@/context/DeliveryContext";
 import { findPlace } from "@/lib/places";
-import { getQueryData } from "@/utils/queryCache";
+import { getQueryData, useQuery } from "@/utils/queryCache";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { roundCashAmount } from "@/utils/paymentMath";
 import { getTodayRate } from "@/utils/chickenRate";
@@ -225,6 +225,14 @@ export default function NewDelivery() {
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
+  // Empty name box: every saved customer, A to Z, to pick from.
+  const { data: savedCustomers } = useQuery("customers", async () => (await getCustomers()) || [], { staleTime: 60000 });
+  const allCustomers = useMemo(
+    () => [...(savedCustomers || [])].sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 200),
+    [savedCustomers],
+  );
+  // The name being searched now: a slow reply for older typing is ignored.
+  const latestSearch = useRef("");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
   // Quick kg picks: this customer's usual weights, else the most ordered overall.
@@ -299,20 +307,29 @@ export default function NewDelivery() {
   const handleCustomerSearch = async (value) => {
     setForm((current) => ({ ...current, customerName: value }));
     setSelectedCustomer(null);
+    latestSearch.current = value;
 
     if (!value.trim()) {
-      setSuggestions([]);
-      setShowSuggestions(false);
+      setSuggestions(allCustomers);
+      setShowSuggestions(true);
       return;
     }
 
+    let found;
     try {
-      const result = await searchCustomers(value);
-      setSuggestions(result.data || []);
+      found = (await searchCustomers(value)).data || [];
     } catch (error) {
       console.error(error);
-      setSuggestions(searchSavedCustomers(value));
+      found = searchSavedCustomers(value);
     }
+
+    if (latestSearch.current !== value) return;
+    setSuggestions(found);
+    setShowSuggestions(true);
+  };
+
+  const showCustomerList = () => {
+    if (!form.customerName.trim()) setSuggestions(allCustomers);
     setShowSuggestions(true);
   };
 
@@ -478,7 +495,13 @@ export default function NewDelivery() {
   const clearCustomer = () => {
     setSelectedCustomer(null);
     setLastOrder(null);
+    latestSearch.current = "";
     setForm((current) => ({ ...current, customerName: "", phone: "", place: "" }));
+    // Back to the full list, not the last search ("ummer chayakada" only).
+    setSuggestions(allCustomers);
+    clearCustomerAlert();
+    toast.dismiss("customer-money");
+    setTimeout(() => nameInputRef.current?.focus(), 0);
   };
 
   const handleSubmit = async (event) => {
@@ -601,7 +624,7 @@ export default function NewDelivery() {
                     value={form.customerName}
                     onChange={(event) => handleCustomerSearch(event.target.value)}
                     onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                    onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
+                    onFocus={showCustomerList}
                     required
                     autoComplete="off"
                     ref={nameInputRef}

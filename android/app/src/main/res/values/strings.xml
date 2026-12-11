@@ -11,8 +11,17 @@
     <string name="shortcut_dues_long">Dues by area</string>
     <string name="shortcut_route_short">Route</string>
     <string name="shortcut_route_long">Today\'s route</string>
-    <!-- Home screen widget (res/layout/widget_collect.xml) -->
-    <string name="widget_title">To collect</string>
-    <string name="widget_description">What hotels owe you and who is late</string>
-    <string name="widget_empty">Open CMA Delivery once to show what hotels owe.</string>
+    <!-- Home screen widgets (res/layout/widget_collect.xml, widget_today.xml) -->
+    <string name="widget_title">Who owes you</string>
+    <string name="widget_description">Customers who owe you, oldest dues in red</string>
+    <string name="widget_empty">Open CMA Delivery once to show who owes you.</string>
+    <string name="widget_today_title">Today</string>
+    <string name="widget_today_description">Today\'s orders, cash in hand, and quick buttons</string>
+    <string name="widget_today_old">Not updated today</string>
+    <string name="widget_today_empty">Open CMA Delivery once to show today.</string>
+    <string name="widget_today_orders">Orders</string>
+    <string name="widget_today_cash">Cash in hand</string>
+    <string name="widget_today_unpaid">Unpaid today</string>
+    <string name="widget_today_new">+ New delivery</string>
+    <string name="widget_today_shop">Tell the shop</string>
 </resources>

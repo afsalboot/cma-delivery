@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "To collect" home screen widget. No timed refresh: the app updates it
-     whenever it loads hotel data (updatePeriodMillis 0). -->
+<!-- "Who owes you" home screen widget. No timed refresh: the app updates it
+     whenever it loads the dues (updatePeriodMillis 0). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_collect"
