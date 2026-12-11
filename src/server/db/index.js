@@ -100,6 +100,7 @@ const deliveryMapper = makeMapper({
     deliveryBoyPayoutPaidAt: "delivery_boy_payout_paid_at",
     paymentMethod: "payment_method",
     paymentStatus: "payment_status",
+    payLaterVia: "pay_later_via",
     notes: "notes",
     createdAt: "created_at",
     updatedAt: "updated_at",
@@ -218,6 +219,13 @@ export const customers = {
 
 // Deliveries -------------------------------------------------------------------
 
+// "GPay later" is only a mark on an unpaid order: once the order is paid or
+// becomes shop pay later, the mark goes, whichever service changed it.
+const deliveryPatchRow = (patch) => {
+  const settled = patch.paymentStatus === "PAID" || patch.paymentMethod === "SHOP_CREDIT";
+  return stripManaged(deliveryToRow(settled ? { ...patch, payLaterVia: null } : patch));
+};
+
 export const deliveries = {
   async findById(id, { withCustomer = false } = {}) {
     const row = unwrap(
@@ -283,7 +291,7 @@ export const deliveries = {
     const row = unwrap(
       await db()
         .from("deliveries")
-        .update(stripManaged(deliveryToRow(patch)))
+        .update(deliveryPatchRow(patch))
         .eq("id", id)
         .select("*")
         .maybeSingle(),
@@ -311,7 +319,7 @@ export const deliveries = {
   async updateWhere(patch, filter) {
     const rows = unwrap(
       await filter(
-        db().from("deliveries").update(stripManaged(deliveryToRow(patch))),
+        db().from("deliveries").update(deliveryPatchRow(patch)),
       ).select("id"),
     );
     return rows.length;

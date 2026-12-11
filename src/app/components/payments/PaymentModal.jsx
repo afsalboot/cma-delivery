@@ -13,6 +13,7 @@ import {
   FiShuffle,
   FiSmartphone,
 } from "react-icons/fi";
+import { MdOutlineSendToMobile } from "react-icons/md";
 
 import { roundCashAmountDown, roundCashAmountUp } from "@/utils/paymentMath";
 import { formatCurrency } from "@/utils/format";
@@ -23,6 +24,7 @@ const methodStyles = {
   GPAY: "border-info bg-info-soft text-info",
   MIXED: "border-accent bg-accent-soft text-accent",
   SHOP_CREDIT: "border-danger bg-danger-soft text-danger",
+  GPAY_LATER: "border-info bg-info-soft text-info",
   CUSTOMER_CREDIT: "border-accent bg-accent-soft text-accent",
 };
 
@@ -128,6 +130,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
       { value: "GPAY", label: "GPay", icon: FiSmartphone, helper: "Paid online" },
       { value: "MIXED", label: "Cash + GPay", icon: FiShuffle, helper: "Split payment" },
       { value: "SHOP_CREDIT", label: "Pay later", icon: FiClock, helper: "Add to their due" },
+      { value: "GPAY_LATER", label: "GPay later", icon: MdOutlineSendToMobile, helper: "They'll send it by GPay" },
       ...(canUseCustomerCredit
         ? [
             {
@@ -142,10 +145,13 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
     [canUseCustomerCredit, usableCustomerCredit],
   );
 
+  // Pay later / GPay later: nothing is received now.
+  const noMoneyNow = method === "SHOP_CREDIT" || method === "GPAY_LATER";
+
   const displayReceivedAmount =
     method === "CUSTOMER_CREDIT"
       ? usableCustomerCredit
-      : method === "SHOP_CREDIT"
+      : noMoneyNow
         ? 0
         : method === "MIXED"
           ? Number(cashAmount || 0) + Number(gpayAmount || 0)
@@ -155,11 +161,11 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
   const extraAmount = Math.max(displayReceivedAmount - payableAmount, 0);
   const isPartialCashPayment =
     method !== "CUSTOMER_CREDIT" &&
-    method !== "SHOP_CREDIT" &&
+    !noMoneyNow &&
     displayReceivedAmount > 0 &&
     displayReceivedAmount < payableAmount;
   const canSubmit =
-    method === "SHOP_CREDIT" || method === "CUSTOMER_CREDIT" || displayReceivedAmount > 0;
+    noMoneyNow || method === "CUSTOMER_CREDIT" || displayReceivedAmount > 0;
 
   const handleMethodChange = (nextMethod) => {
     setMethod(nextMethod);
@@ -169,7 +175,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
       return;
     }
 
-    if (nextMethod === "SHOP_CREDIT") {
+    if (nextMethod === "SHOP_CREDIT" || nextMethod === "GPAY_LATER") {
       setReceivedAmount("");
       return;
     }
@@ -196,7 +202,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
     if (method === "MIXED") {
       setCashAmount("");
       setGpayAmount(String(nextAmount || ""));
-    } else if (!["CUSTOMER_CREDIT", "SHOP_CREDIT"].includes(method)) {
+    } else if (!["CUSTOMER_CREDIT", "SHOP_CREDIT", "GPAY_LATER"].includes(method)) {
       setReceivedAmount(String(nextAmount || ""));
     }
   };
@@ -252,13 +258,15 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
   const submitLabel =
     method === "SHOP_CREDIT"
       ? "Save as pay later"
-      : method === "CUSTOMER_CREDIT"
+      : method === "GPAY_LATER"
+        ? "Save as GPay later"
+        : method === "CUSTOMER_CREDIT"
         ? `Use ${formatCurrency(usableCustomerCredit)} advance`
         : isPartialCashPayment
           ? `Receive part ${formatCurrency(displayReceivedAmount)}`
           : `Receive ${formatCurrency(displayReceivedAmount)}`;
   const busyLabel =
-    method === "SHOP_CREDIT"
+    noMoneyNow
       ? "Saving"
       : method === "CUSTOMER_CREDIT"
         ? "Using advance"
@@ -284,15 +292,15 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             ) : (
               <>
                 <span className="text-muted">
-                  {method === "SHOP_CREDIT" ? "Added to their due" : remainingDue > 0 ? "Still due after this" : "Fully paid"}
+                  {method === "SHOP_CREDIT" ? "Added to their due" : method === "GPAY_LATER" ? "Waiting on GPay" : remainingDue > 0 ? "Still due after this" : "Fully paid"}
                 </span>
                 <span
                   className={cn(
                     "tabular font-bold",
-                    method === "SHOP_CREDIT" || remainingDue > 0 ? "text-warning" : "text-success",
+                    noMoneyNow || remainingDue > 0 ? "text-warning" : "text-success",
                   )}
                 >
-                  {formatCurrency(method === "SHOP_CREDIT" ? payableAmount : remainingDue)}
+                  {formatCurrency(noMoneyNow ? payableAmount : remainingDue)}
                 </span>
               </>
             )}
@@ -306,7 +314,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
               onClick={handleSubmit}
               loading={loading}
               loadingText={busyLabel}
-              busyAnimation={method === "SHOP_CREDIT" ? "save" : "receive"}
+              busyAnimation={noMoneyNow ? "save" : "receive"}
               disabled={!canSubmit}
             >
               {submitLabel}
@@ -395,6 +403,11 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
           <p className="rounded-xl bg-danger-soft p-3 text-[15px] text-danger">
             <FiClock className="mr-1.5 inline" />
             No money now. {formatCurrency(payableAmount)} will be added to what the customer owes.
+          </p>
+        ) : method === "GPAY_LATER" ? (
+          <p className="rounded-xl bg-info-soft p-3 text-[15px] text-info">
+            <MdOutlineSendToMobile className="mr-1.5 inline" />
+            No money now. Marked &quot;GPay later&quot; so you can check your GPay. Not added to the shop&apos;s pay later.
           </p>
         ) : method === "MIXED" ? (
           <div className="grid grid-cols-2 gap-3">

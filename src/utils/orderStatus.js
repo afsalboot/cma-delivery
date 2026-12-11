@@ -14,6 +14,11 @@ export const getOrderStatus = (order) => {
     return { key: "paid", label: "Paid", tone: "success" };
   }
 
+  // Customer said they'll send it by GPay (not shop pay later).
+  if (order?.payLaterVia === "GPAY") {
+    return { key: "gpay-later", label: "GPay later", tone: "info" };
+  }
+
   if (order?.paymentMethod === "SHOP_CREDIT") {
     return { key: "credit", label: "Pay later", tone: "danger" };
   }

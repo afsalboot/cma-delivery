@@ -676,6 +676,33 @@ export function Segmented({ options, value, onChange, className, size = "md", la
   );
 }
 
+// On/off switch. `busy` shows a spinner in the knob while a change is saving.
+export function Switch({ checked, disabled = false, busy = false, label, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled || busy}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition disabled:opacity-50",
+        checked ? "bg-brand" : "bg-surface-3 ring-1 ring-line",
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-5 place-items-center rounded-full bg-white shadow transition",
+          checked ? "translate-x-6" : "translate-x-1",
+        )}
+      >
+        {busy && <span className="size-3 animate-spin rounded-full border-2 border-brand border-t-transparent" />}
+      </span>
+    </button>
+  );
+}
+
 // Round-cornered tick box. checked: true | false | "mixed" (some selected).
 export function Checkbox({ checked, onChange, label, className, disabled = false }) {
   const mixed = checked === "mixed";

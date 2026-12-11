@@ -14,12 +14,12 @@ import {
   FiPackage,
   FiPlus,
   FiSend,
+  FiSettings,
   FiUsers,
 } from "react-icons/fi";
 
 import AccountMenu from "../auth/AccountMenu";
 import { cn } from "../ui/kit";
-import { ThemeMenu } from "./Navbar";
 
 // Desktop only (lg and up): the whole app menu in a charcoal sidebar, in place
 // of the phone's top bar and bottom bar.
@@ -43,6 +43,10 @@ const groups = [
       { label: "Reports", href: "/reports", icon: FiBarChart2 },
       { label: "Places", href: "/places", icon: FiMap },
     ],
+  },
+  {
+    title: "App",
+    items: [{ label: "Settings", href: "/settings", icon: FiSettings }],
   },
 ];
 
@@ -119,9 +123,8 @@ export default function SideNav() {
       </nav>
 
       <div className="flex items-center gap-2 border-t border-white/10 px-4 py-4">
-        <ThemeMenu up />
         <AccountMenu up />
-        <span className="ml-1 text-sm">Settings</span>
+        <span className="ml-1 text-sm">Account</span>
       </div>
     </aside>
   );

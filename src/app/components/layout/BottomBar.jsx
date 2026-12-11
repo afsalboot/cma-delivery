@@ -16,7 +16,7 @@ const menus = [
     label: "Home",
     href: "/",
     icon: HomeIcon,
-    also: ["/dues", "/summary", "/hotels", "/places", "/today"],
+    also: ["/dues", "/summary", "/hotels", "/places", "/today", "/settings"],
   },
   { label: "Orders", href: "/deliveries", icon: BoxIcon },
   { label: "New delivery", href: "/deliveries/new", icon: FiPlus, featured: true },

@@ -1,48 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
-import { FiLogOut, FiUser } from "react-icons/fi";
-import { MdFingerprint } from "react-icons/md";
+import Link from "next/link";
+import { FiChevronRight, FiLogOut, FiSettings, FiUser } from "react-icons/fi";
 
 import { useAuth } from "@/context/AuthContext";
 
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { Spinner } from "../ui/Loader";
 import { cn } from "../ui/kit";
 
-function Switch({ checked, disabled, busy, label, onChange }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled || busy}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition disabled:opacity-50",
-        checked ? "bg-brand" : "bg-surface-2 ring-1 ring-line",
-      )}
-    >
-      <span
-        className={cn(
-          "grid size-5 place-items-center rounded-full bg-white shadow transition",
-          checked ? "translate-x-6" : "translate-x-1",
-        )}
-      >
-        {busy && <Spinner className="scale-50 text-brand" />}
-      </span>
-    </button>
-  );
-}
-
-// Navbar account menu: who's logged in, the fingerprint login toggle (native
-// app only) and log out.
+// Profile menu: who's logged in, the way into Settings, and log out.
+// Every setting itself lives on the Settings page (src/app/settings/page.jsx).
 export default function AccountMenu({ up = false }) {
-  const { user, biometric, setBiometricEnabled, logout } = useAuth();
+  const { user, biometric, logout } = useAuth();
   const [open, setOpen] = useState(false);
-  const [toggling, setToggling] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const menuRef = useRef(null);
 
@@ -66,18 +37,6 @@ export default function AccountMenu({ up = false }) {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-
-  const handleToggle = async (on) => {
-    setToggling(true);
-    const result = await setBiometricEnabled(on);
-    setToggling(false);
-
-    if (result.ok) {
-      toast.success(on ? "Fingerprint login is on" : "Fingerprint login is off");
-    } else if (result.message) {
-      toast.error(result.message);
-    }
-  };
 
   return (
     <div ref={menuRef} className="relative">
@@ -107,27 +66,16 @@ export default function AccountMenu({ up = false }) {
             </p>
           </div>
 
-          {/* Hidden on the web and in APKs built without the plugin. */}
-          {biometric.supported && (
-            <div className="flex items-center gap-3 rounded-xl px-3 py-2.5">
-              <MdFingerprint size={20} className="shrink-0 text-muted" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] text-ink">Fingerprint login</p>
-                {!biometric.available && (
-                  <p className="text-xs text-subtle">
-                    Add a fingerprint in phone settings first
-                  </p>
-                )}
-              </div>
-              <Switch
-                label="Fingerprint login"
-                checked={biometric.enabled}
-                disabled={!biometric.available}
-                busy={toggling}
-                onChange={handleToggle}
-              />
-            </div>
-          )}
+          <Link
+            href="/settings"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] text-ink transition hover:bg-surface-2"
+          >
+            <FiSettings size={17} className="shrink-0 text-muted" />
+            <span className="flex-1">Settings</span>
+            <FiChevronRight size={16} className="text-subtle" />
+          </Link>
 
           <button
             type="button"

@@ -319,6 +319,45 @@ export const markCreditService = async (
   return savedDelivery;
 };
 
+/**
+ * "GPay later": the customer will send the money by GPay. The order stays
+ * unpaid (like a new "Not paid" order) with a mark, and is NOT shop pay later,
+ * so it stays out of what the shop is told. Paying it clears the mark.
+ */
+export const markGpayLaterService = async (deliveryId, roundedTotalAmount = null) => {
+  const { delivery, customer } = await loadDeliveryAndCustomer(deliveryId);
+
+  if (delivery.paymentStatus === "PAID") {
+    throw new Error("This order is already paid.");
+  }
+
+  applyRoundedTotal(delivery, roundedTotalAmount);
+  delivery.payLaterVia = "GPAY";
+
+  if (Number(delivery.paidAmount || 0) <= 0) {
+    // Nothing paid yet: same amounts as a fresh unpaid order, no shop credit.
+    delivery.paidAmount = 0;
+    delivery.creditAmount = 0;
+    delivery.paymentStatus = "PENDING";
+    delivery.paymentMethod = null;
+  } else {
+    // Part paid: the rest is what GPay will cover.
+    syncDeliveryPaymentState(delivery);
+  }
+
+  const [, savedDelivery] = await Promise.all([
+    syncShopCreditTransaction({
+      delivery,
+      customer,
+      amount: delivery.paymentStatus === "PARTIAL" ? delivery.creditAmount : 0,
+    }),
+    deliveries.save(delivery),
+  ]);
+  await recalculateCustomerBalances(customer._id);
+
+  return savedDelivery;
+};
+
 const orderTime = (delivery) =>
   new Date(delivery.deliveryDate || delivery.createdAt || 0).getTime();
 

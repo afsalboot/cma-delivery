@@ -58,6 +58,7 @@ const statusChips = [
   { value: "pending", label: "Not paid" },
   { value: "partial", label: "Part paid" },
   { value: "credit", label: "Pay later" },
+  { value: "gpay-later", label: "GPay later" },
   { value: "paid", label: "Paid" },
 ];
 

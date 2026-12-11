@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   FiArrowRight,
@@ -25,7 +26,6 @@ import { openWhatsappText } from "@/utils/shareBill";
 import { useShopSettings } from "@/utils/shopSettings";
 
 import HandoverSheet from "../components/summary/HandoverSheet";
-import ShopSettingsSheet from "../components/summary/ShopSettingsSheet";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import {
   Badge,
@@ -94,6 +94,7 @@ const buildShopMessage = ({ label, date, orders, money, cashInHand, dues }) => {
 };
 
 export default function SummaryPage() {
+  const router = useRouter();
   const settings = useShopSettings();
 
   const [offset, setOffset] = useState(0);
@@ -103,7 +104,6 @@ export default function SummaryPage() {
   const [handoverSaving, setHandoverSaving] = useState(false);
   const [undoTarget, setUndoTarget] = useState(null);
   const [undoing, setUndoing] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [showAllDues, setShowAllDues] = useState(false);
 
   const { from, to } = useMemo(() => dayRange(offset), [offset]);
@@ -144,8 +144,8 @@ export default function SummaryPage() {
 
   const sendToShop = () => {
     if (!settings.shopWhatsapp) {
-      setSettingsOpen(true);
-      toast("Add the shop's WhatsApp number first");
+      toast("Add the shop's WhatsApp number in Settings first");
+      router.push("/settings");
       return;
     }
 
@@ -191,7 +191,7 @@ export default function SummaryPage() {
         title="Tell the shop"
         subtitle="Today's money and who still owes"
         back
-        actions={<IconButton icon={FiSettings} label="Summary settings" variant="secondary" onClick={() => setSettingsOpen(true)} />}
+        actions={<IconButton icon={FiSettings} label="Settings" variant="secondary" href="/settings" />}
       />
 
       {/* Cash in hand (always "now") */}
@@ -330,8 +330,6 @@ export default function SummaryPage() {
         onClose={() => setHandoverOpen(false)}
         onSubmit={saveHandover}
       />
-
-      <ShopSettingsSheet key={settingsOpen ? "open" : "closed"} open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <ConfirmDialog
         open={Boolean(undoTarget)}

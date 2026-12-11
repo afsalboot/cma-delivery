@@ -4,6 +4,7 @@ import {
   applyCustomerCredit,
   createCustomerCredit,
   markCredit,
+  markGpayLater,
   payAll,
   massPay,
   receivePayment,
@@ -107,7 +108,20 @@ export const PaymentProvider = ({ children }) => {
       label: "Pay later",
       patch: (order) => ({
         paymentMethod: "SHOP_CREDIT",
+        payLaterVia: null,
         creditAmount: Math.max(0, Number(order.totalAmount || 0) - Number(order.paidAmount || 0)),
+      }),
+    });
+
+  const handleMarkGpayLater = (deliveryId, payload = {}) =>
+    runOrQueue({
+      url: "/payments/gpay-later",
+      body: { deliveryId, ...payload },
+      call: ({ deliveryId: id, ...rest }) => markGpayLater(id, rest),
+      label: "GPay later",
+      patch: (order) => ({
+        payLaterVia: "GPAY",
+        ...(Number(order.paidAmount || 0) > 0 ? {} : { paymentMethod: null, creditAmount: 0 }),
       }),
     });
 
@@ -169,6 +183,10 @@ export const PaymentProvider = ({ children }) => {
       return handleMarkCredit(deliveryId, { roundedTotalAmount });
     }
 
+    if (method === "GPAY_LATER") {
+      return handleMarkGpayLater(deliveryId, { roundedTotalAmount });
+    }
+
     if (method === "CUSTOMER_CREDIT") {
       return handleUseCustomerCredit({
         customerId,
@@ -217,6 +235,7 @@ export const PaymentProvider = ({ children }) => {
         loading,
         receivePayment: handleReceivePayment,
         markCredit: handleMarkCredit,
+        markGpayLater: handleMarkGpayLater,
         createCustomerCredit: handleCreateCustomerCredit,
         applyCustomerCredit: handleUseCustomerCredit,
         settleCustomerCredit: handleSettleCustomerCredit,

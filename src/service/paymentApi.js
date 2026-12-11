@@ -29,6 +29,13 @@ export const markCredit = async (
   return data;
 };
 
+// "GPay later": unpaid, the customer will send it by GPay.
+export const markGpayLater = async (deliveryId, payload = {}) => {
+  const { data } = await api.post("/payments/gpay-later", { deliveryId, ...payload }, { timeout: 15000 });
+
+  return data;
+};
+
 export const createCustomerCredit =
   async (payload) => {
     const { data } = await api.post(
