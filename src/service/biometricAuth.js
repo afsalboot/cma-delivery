@@ -266,7 +266,7 @@ export const loginWithBiometric = async ({ onError } = {}) => {
   }
 };
 
-/** Deletes the stored session and turns fingerprint login off. Call on logout. */
+/** Deletes the stored session and turns fingerprint login off. */
 export const disableBiometricLogin = async () => {
   writeFlag(false);
 

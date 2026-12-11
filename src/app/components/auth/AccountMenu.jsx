@@ -150,7 +150,7 @@ export default function AccountMenu({ up = false }) {
         title="Log out?"
         description={
           biometric.enabled
-            ? "This also turns off fingerprint login on this phone. You'll need your password next time."
+            ? "You can log back in with your fingerprint. To stop that, turn off fingerprint login first."
             : "You'll need your email and password to log in again."
         }
         confirmLabel="Log out"

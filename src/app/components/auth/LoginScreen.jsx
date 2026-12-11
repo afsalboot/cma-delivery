@@ -13,7 +13,7 @@ import BusyAnimation from "../ui/BusyAnimation";
 import { Button, Field, Input } from "../ui/kit";
 
 export default function LoginScreen() {
-  const { biometric, loginWithPassword, loginWithFingerprint } = useAuth();
+  const { biometric, justLoggedOut, loginWithPassword, loginWithFingerprint } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,8 +49,9 @@ export default function LoginScreen() {
 
   // Open the fingerprint prompt straight away when it's set up. Only once per
   // visit to this screen, so cancelling it leaves the user on the password form.
+  // Not right after pressing Log out: then the fingerprint waits for a tap.
   useEffect(() => {
-    if (canUseFingerprint && !autoPrompted.current) {
+    if (canUseFingerprint && !justLoggedOut && !autoPrompted.current) {
       autoPrompted.current = true;
       handleFingerprint();
     }

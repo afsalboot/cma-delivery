@@ -21,8 +21,10 @@ import {
   enableBiometricLogin,
   hasSavedCredentials,
   isBiometricAvailable,
+  isBiometricLoginEnabled,
   isBiometricSupported,
   loginWithBiometric,
+  updateBiometricSession,
 } from "@/service/biometricAuth";
 import {
   clearSession,
@@ -68,6 +70,9 @@ export const AuthProvider = ({ children }) => {
     enabled: false, // + user turned it on and a session is stored
   });
   const [offerBiometric, setOfferBiometric] = useState(false);
+  // True right after the logout button: the login screen then waits for a tap
+  // instead of popping the fingerprint prompt straight back up.
+  const [justLoggedOut, setJustLoggedOut] = useState(false);
 
   // Mirror the token store into React state. It changes on login, refresh,
   // logout, and when a refresh is rejected (-> back to the login screen).
@@ -126,7 +131,9 @@ export const AuthProvider = ({ children }) => {
     async (email, password) => {
       const session = await loginRequest(email, password);
 
-      setSession(session);
+      // With fingerprint login on, the stored copy becomes this new session.
+      setSession(session, { syncBiometric: true });
+      setJustLoggedOut(false);
 
       const { available, enabled } = await refreshBiometricState();
 
@@ -163,6 +170,7 @@ export const AuthProvider = ({ children }) => {
       const { user: verifiedUser } = await meRequest(stored.accessToken);
 
       setSession({ ...stored, user: verifiedUser ?? stored.user });
+      setJustLoggedOut(false);
       return { ok: true };
     } catch (error) {
       if (!isAuthRejection(error)) {
@@ -175,6 +183,7 @@ export const AuthProvider = ({ children }) => {
       const session = await refreshRequest(stored.refreshToken);
 
       setSession(session, { syncBiometric: true });
+      setJustLoggedOut(false);
       return { ok: true };
     } catch (error) {
       if (!isAuthRejection(error)) {
@@ -224,11 +233,18 @@ export const AuthProvider = ({ children }) => {
 
   const logout = useCallback(async () => {
     const session = getSession();
-
-    // Logging out also turns fingerprint login off on this device.
-    await disableBiometricLogin();
-    setBiometric((prev) => ({ ...prev, enabled: false }));
     setOfferBiometric(false);
+    setJustLoggedOut(true);
+
+    // Fingerprint login on: keep the session in the secure store and leave it
+    // alive on the server, so the fingerprint can open the app again. Revoking
+    // it here would kill the stored refresh token too.
+    if (isBiometricLoginEnabled()) {
+      await updateBiometricSession(session);
+      clearSession();
+      return;
+    }
+
     clearSession();
 
     if (session?.accessToken) {
@@ -242,6 +258,7 @@ export const AuthProvider = ({ children }) => {
       user,
       biometric,
       offerBiometric,
+      justLoggedOut,
       loginWithPassword,
       loginWithFingerprint,
       setBiometricEnabled,
@@ -252,6 +269,7 @@ export const AuthProvider = ({ children }) => {
       status,
       user,
       biometric,
+      justLoggedOut,
       offerBiometric,
       loginWithPassword,
       loginWithFingerprint,
