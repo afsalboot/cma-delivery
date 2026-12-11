@@ -1,11 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status bar icon for reminders (Material "notifications" bell, white). -->
+<!-- Status bar icon for every app notification (evening reminder, customer
+     money alerts): the CMA logo's chicken head as a one-colour shape, taken
+     from public/logo.svg without its red square. Android paints status bar
+     icons in a single colour, so the eye is a hole (evenOdd) and the beak is
+     solid. Viewport is cropped around the head so it fills the icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z" />
+    android:viewportWidth="380"
+    android:viewportHeight="380">
+    <group
+        android:translateX="-87"
+        android:translateY="-59">
+        <!-- Comb: three circles -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M178,128 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z M216,108 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0 Z M264,126 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z" />
+        <!-- Head with the eye cut out -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M256,424 C212,366 140,306 140,232 A116,116 0 1,1 372,232 C372,306 300,366 256,424 Z M283,214 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0 Z" />
+        <!-- Beak -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M366,214 L414,236 L366,258 Z" />
+    </group>
 </vector>
