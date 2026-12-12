@@ -1,4 +1,4 @@
-import { customers, deliveries, transactions } from "../db";
+import { customers, deliveries, joinGpayNames, transactions } from "../db";
 import {
   recalculateAllCustomerBalances,
   recalculateCustomerBalances,
@@ -67,6 +67,26 @@ export const updateCustomerService = async (id, payload) => {
     place: place || "",
     normalizedPlace: normalizeText(place),
     phone: phone || null,
+    ...(Array.isArray(payload.gpayNames) ? { gpayNamesText: joinGpayNames(payload.gpayNames) } : {}),
+  });
+};
+
+/** Adds one GPay name (from a matched payment) without touching anything else. */
+export const addGpayNameService = async (id, name) => {
+  const clean = String(name || "").trim();
+
+  if (!clean) {
+    throw new Error("No name to save.");
+  }
+
+  const customer = await customers.findById(id);
+
+  if (!customer) {
+    throw new Error("This customer was deleted. Pull down to refresh.");
+  }
+
+  return await customers.update(id, {
+    gpayNamesText: joinGpayNames([...(customer.gpayNames || []), clean]),
   });
 };
 

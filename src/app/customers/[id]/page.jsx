@@ -102,6 +102,11 @@ export default function CustomerDetailPage() {
                 <FiMapPin size={13} className="shrink-0" /> {customer.place}
               </p>
             )}
+            {customer?.gpayNames?.length > 0 && (
+              <p className="truncate text-xs text-subtle" title="Names their GPay money comes under">
+                GPay: {customer.gpayNames.join(", ")}
+              </p>
+            )}
           </div>
         </div>
 

@@ -8,7 +8,7 @@ import { Capacitor } from "@capacitor/core";
 // Each shortcut opens the app with a link like cmadelivery://open/dues
 // (android/app/src/main/res/xml/shortcuts.xml); go to that page.
 // Home screen widgets use the same links: /, /summary and /customers/<id>.
-const ALLOWED = new Set(["/", "/deliveries/new", "/dues", "/today", "/summary", "/hotels"]);
+const ALLOWED = new Set(["/", "/deliveries/new", "/dues", "/today", "/summary", "/hotels", "/payments"]);
 const ITEM_PAGE = /^\/(hotels|customers)\/[a-z0-9-]+$/i;
 const HANDLED_KEY = "cma.launchUrlHandled";
 

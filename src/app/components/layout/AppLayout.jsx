@@ -10,6 +10,7 @@ import OfflineSync from "./OfflineSync";
 import AppShortcuts from "./AppShortcuts";
 import HomeWidgetSync from "./HomeWidgetSync";
 import OfflineReady from "./OfflineReady";
+import PaymentWatcher from "./PaymentWatcher";
 import ScrollMemory, { ScrollSaver } from "./ScrollMemory";
 
 export default function AppLayout({ children }) {
@@ -40,6 +41,7 @@ export default function AppLayout({ children }) {
       <AppShortcuts />
       <HomeWidgetSync />
       <OfflineReady />
+      <PaymentWatcher />
       <ScrollMemory />
     </div>
   );

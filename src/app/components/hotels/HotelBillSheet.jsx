@@ -203,7 +203,7 @@ export default function HotelBillSheet({ open, hotel, bill, billPayment, pending
                 { value: "upi", label: "UPI", icon: FiSmartphone },
               ]}
             />
-            {mode === "upi" && paidValue > 0 && <UpiQr amount={paidValue} note={hotel?.name} />}
+            {mode === "upi" && paidValue > 0 && <UpiQr amount={paidValue} note={hotel?.name} onPaid={save} paidBy={hotel?.name} />}
             {amount > 0 && (
               <p className={stillDue > 0 ? "text-sm font-semibold text-warning" : "text-sm text-success"}>
                 {stillDue > 0 ? `${formatCurrency(stillDue)} stays due` : "Fully paid"}

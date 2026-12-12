@@ -188,6 +188,7 @@ export const getAccountsService = async ({
         transaction.customer?.name,
         transaction.customer?.phone,
         transaction.customer?.place,
+        ...(transaction.customer?.gpayNames || []),
         transaction.delivery?.invoiceNumber,
         transaction.delivery?.place,
         transaction.type,

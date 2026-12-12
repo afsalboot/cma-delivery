@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ContactPickerPlugin.class);
         registerPlugin(VoiceInputPlugin.class);
         registerPlugin(HomeWidgetPlugin.class);
+        registerPlugin(PaymentListenerPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

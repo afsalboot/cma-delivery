@@ -90,7 +90,10 @@ export default function MassPaySheet({ open, orders = [], loading, onClose, onSu
           ]}
         />
 
-        {method === "GPAY" && <UpiQr amount={total} note={plural(orders.length, "bill")} label={`${plural(orders.length, "order")} · ${plural(people.length, "customer")}`} />}
+        {method === "GPAY" && <UpiQr amount={total} note={plural(orders.length, "bill")} label={`${plural(orders.length, "order")} · ${plural(people.length, "customer")}`}
+            onPaid={() => onSubmit({ deliveryIds: orders.map((order) => order._id), method: "GPAY" })}
+            paidBy={people.length === 1 ? people[0].name : plural(people.length, "customer")}
+          />}
 
         <p className="text-sm text-subtle">
           Every selected order is marked fully paid by {method === "CASH" ? "cash" : "GPay"}.

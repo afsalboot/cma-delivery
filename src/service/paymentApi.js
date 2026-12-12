@@ -80,3 +80,6 @@ export const massPay = async (payload) => {
 
   return data;
 };
+
+// Customers who owe, with GPay names and open orders (to tell who sent a payment).
+export const getOpenPayers = async () => (await api.get("/payments/open-payers")).data.data;

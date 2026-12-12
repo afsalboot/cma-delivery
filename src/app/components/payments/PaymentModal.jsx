@@ -494,6 +494,8 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             amount={receivedAmount}
             note={`Bill ${order.invoiceNumber || ""}`.trim()}
             label={[order.invoiceNumber, order.customer?.name].filter(Boolean).join(" · ")}
+            onPaid={handleSubmit}
+            paidBy={order.customer?.name}
           />
         )}
         {method === "MIXED" && (
@@ -501,6 +503,8 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             amount={gpayAmount}
             note={`Bill ${order.invoiceNumber || ""}`.trim()}
             label={[order.invoiceNumber, order.customer?.name].filter(Boolean).join(" · ")}
+            onPaid={handleSubmit}
+            paidBy={order.customer?.name}
           />
         )}
 

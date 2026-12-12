@@ -30,7 +30,10 @@ import {
 } from "../components/ui/kit";
 
 const PAGE_SIZE = 30;
-const emptyForm = { name: "", phone: "", place: "" };
+const emptyForm = { name: "", phone: "", place: "", gpayNames: "" };
+
+// GPay names are typed comma-separated; the API keeps a list.
+const splitNames = (text) => String(text || "").split(",").map((name) => name.trim()).filter(Boolean);
 
 const sorters = {
   recent: (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0),
@@ -76,7 +79,7 @@ export default function CustomersPage() {
 
         return (
           !term ||
-          [customer.name, customer.phone, customer.place].filter(Boolean).join(" ").toLowerCase().includes(term)
+          [customer.name, customer.phone, customer.place, ...(customer.gpayNames || [])].filter(Boolean).join(" ").toLowerCase().includes(term)
         );
       })
       .sort(sorters[sort]);
@@ -89,7 +92,7 @@ export default function CustomersPage() {
 
   const openEdit = (customer) => {
     setEditingCustomer(customer);
-    setForm({ name: customer.name || "", phone: customer.phone || "", place: customer.place || "" });
+    setForm({ name: customer.name || "", phone: customer.phone || "", place: customer.place || "", gpayNames: (customer.gpayNames || []).join(", ") });
   };
 
   const closeEdit = () => {
@@ -119,6 +122,7 @@ export default function CustomersPage() {
         name: form.name.trim(),
         phone: form.phone.trim(),
         place: form.place.trim(),
+        gpayNames: splitNames(form.gpayNames),
       });
 
       setCustomers((current) =>
@@ -317,6 +321,15 @@ export default function CustomersPage() {
             optional
             onChange={(place) => setForm((current) => ({ ...current, place }))}
           />
+          <Field label="GPay name" optional hint="Name their GPay money comes under, e.g. MUHAMMED RAHIM K. More than one: separate with a comma.">
+            <Input
+              value={form.gpayNames}
+              onChange={(event) => setForm((current) => ({ ...current, gpayNames: event.target.value }))}
+              placeholder="Name shown in GPay"
+              autoCapitalize="characters"
+              autoComplete="off"
+            />
+          </Field>
           <button type="submit" hidden />
         </form>
       </Sheet>

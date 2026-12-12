@@ -143,7 +143,7 @@ export default function EntrySheet({ open, hotel, type, entry, pending = 0, unpa
                 { value: "upi", label: "UPI", icon: FiSmartphone },
               ]}
             />
-            {mode === "upi" && !editing && <UpiQr amount={value} note={hotel?.name} />}
+            {mode === "upi" && !editing && <UpiQr amount={value} note={hotel?.name} onPaid={save} paidBy={hotel?.name} />}
           </>
         )}
 

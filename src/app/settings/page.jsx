@@ -21,6 +21,7 @@ import { setQueryData, useQuery } from "@/utils/queryCache";
 import { saveShopSettings, useShopSettings } from "@/utils/shopSettings";
 
 import NumberingCard from "../components/settings/NumberingCard";
+import PaymentWatchCard from "../components/settings/PaymentWatchCard";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { Button, Card, Input, Page, PageHeader, SectionTitle, Segmented, Skeleton, Switch, cn, timeLabel } from "../components/ui/kit";
 
@@ -233,6 +234,8 @@ export default function SettingsPage() {
           </div>
         </Card>
       </section>
+
+      <PaymentWatchCard />
 
       <section className="space-y-2">
         <SectionTitle>Bill numbers</SectionTitle>

@@ -1,0 +1,199 @@
+package com.cma.delivery;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+
+import androidx.core.app.NotificationCompat;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Watches the notifications of GPay, GPay for Business, PhonePe, Paytm and the
+ * SMS apps (bank SMS) for money coming in. Only notifications that mention an
+ * amount are kept; nothing else is read or stored.
+ *
+ * It does not decide anything: it saves the text in a small queue on the phone
+ * and hands it to the web app (PaymentListenerPlugin), which reads it and asks
+ * who paid (src/lib/paymentNotice.js, src/utils/incomingPayments.js).
+ * When the app is in the background it also shows "₹480 received · Tap to
+ * choose who paid", which opens the Payments to check page.
+ */
+public class PaymentListenerService extends NotificationListenerService {
+
+    static final String PREFS = "payment_listener";
+    static final String KEY_QUEUE = "queue";
+    static final String KEY_RECENT = "recent";
+    static final String KEY_SEEN = "seen";
+    static final int QUEUE_MAX = 40;
+    static final int RECENT_MAX = 15;
+    static final int SEEN_MAX = 60;
+
+    static final String CHANNEL_ID = "incoming-payments";
+    static final int NOTIFY_ID = 7003;
+
+    static final Set<String> PAYMENT_APPS = new HashSet<>(Arrays.asList(
+        "com.google.android.apps.nbu.paisa.user",      // GPay
+        "com.google.android.apps.nbu.paisa.merchant",  // GPay for Business
+        "com.phonepe.app",
+        "net.one97.paytm"
+    ));
+
+    // Bank SMS arrive as notifications of the phone's SMS app.
+    static final Set<String> SMS_APPS = new HashSet<>(Arrays.asList(
+        "com.google.android.apps.messaging",
+        "com.samsung.android.messaging",
+        "com.android.mms",
+        "com.android.messaging",
+        "com.oneplus.mms",
+        "com.coloros.mms",
+        "com.miui.smsextra",
+        "com.truecaller"
+    ));
+
+    static final Pattern AMOUNT = Pattern.compile("(?:₹|\\bRs\\.?|\\bINR)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE);
+    static final Pattern INCOMING = Pattern.compile("\\b(received|credited|paid you|sent you|has sent|deposited)\\b", Pattern.CASE_INSENSITIVE);
+    static final Pattern OUTGOING = Pattern.compile("\\b(debited|you paid|paid to|sent to|you sent|requested|otp|failed|declined|cashback|reward|refund)\\b", Pattern.CASE_INSENSITIVE);
+    static final Pattern FROM_NAME = Pattern.compile("\\bfrom\\s+([A-Za-z][A-Za-z .]{1,40}?)(?=\\s+(?:on|via|to|upi|ref)\\b|[.,(]|$)", Pattern.CASE_INSENSITIVE);
+
+    @Override
+    public void onNotificationPosted(StatusBarNotification sbn) {
+        try {
+            handle(sbn);
+        } catch (Exception ignored) {
+            // A bad notification must never crash the listener.
+        }
+    }
+
+    private void handle(StatusBarNotification sbn) throws JSONException {
+        String pkg = sbn.getPackageName();
+        if (pkg == null || pkg.equals(getPackageName())) return;
+        if (!PAYMENT_APPS.contains(pkg) && !SMS_APPS.contains(pkg)) return;
+
+        Notification notification = sbn.getNotification();
+        if (notification == null) return;
+        if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+
+        Bundle extras = notification.extras;
+        if (extras == null) return;
+
+        String title = text(extras.getCharSequence(Notification.EXTRA_TITLE));
+        String body = text(extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+        if (body.isEmpty()) body = text(extras.getCharSequence(Notification.EXTRA_TEXT));
+        CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        if (body.isEmpty() && lines != null && lines.length > 0) body = text(lines[lines.length - 1]);
+
+        String all = title + "\n" + body;
+        if (!AMOUNT.matcher(all).find()) return;
+
+        // The same notification is often posted again (updated, re-shown).
+        String id = Integer.toHexString((pkg + "|" + title + "|" + body).hashCode());
+        Context context = getApplicationContext();
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
+        JSONArray seen = array(prefs, KEY_SEEN);
+        for (int i = 0; i < seen.length(); i++) {
+            if (id.equals(seen.optString(i))) return;
+        }
+
+        JSONObject item = new JSONObject();
+        item.put("id", id + "-" + sbn.getPostTime());
+        item.put("pkg", pkg);
+        item.put("title", title);
+        item.put("text", body);
+        item.put("postTime", sbn.getPostTime());
+
+        synchronized (PaymentListenerService.class) {
+            seen.put(id);
+            prefs.edit()
+                .putString(KEY_SEEN, trim(seen, SEEN_MAX).toString())
+                .putString(KEY_QUEUE, trim(array(prefs, KEY_QUEUE).put(item), QUEUE_MAX).toString())
+                .putString(KEY_RECENT, trim(array(prefs, KEY_RECENT).put(item), RECENT_MAX).toString())
+                .apply();
+        }
+
+        boolean delivered = PaymentListenerPlugin.deliver(item);
+        if (!delivered && looksIncoming(all)) {
+            notifyPayment(context, all);
+        }
+    }
+
+    static boolean looksIncoming(String all) {
+        return INCOMING.matcher(all).find() && !OUTGOING.matcher(all).find();
+    }
+
+    /** "₹480 received from SHAFEEQ P · Tap to choose who paid". */
+    private static void notifyPayment(Context context, String all) {
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Payments to check", NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("When GPay money comes in, to mark who paid");
+            manager.createNotificationChannel(channel);
+        }
+
+        Matcher amount = AMOUNT.matcher(all);
+        String money = amount.find() ? "₹" + amount.group(1).replaceAll("\\.00$", "") : "Money";
+        Matcher from = FROM_NAME.matcher(all);
+        String title = money + " received" + (from.find() ? " from " + from.group(1).trim() : "");
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("cmadelivery://open/payments"), context, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent open = PendingIntent.getActivity(context, NOTIFY_ID, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_notify)
+            .setColor(0xFFE3262D)
+            .setContentTitle(title)
+            .setContentText("Tap to choose who paid")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setAutoCancel(true)
+            .setContentIntent(open);
+
+        try {
+            // Every payment gets its own notification, so none is lost.
+            manager.notify("payment", (int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+        } catch (SecurityException ignored) {
+            // Notifications not allowed: the payment still waits in the app.
+        }
+    }
+
+    static String text(CharSequence value) {
+        return value == null ? "" : value.toString().trim();
+    }
+
+    static JSONArray array(SharedPreferences prefs, String key) {
+        try {
+            return new JSONArray(prefs.getString(key, "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    /** Keeps the newest `max` items. */
+    static JSONArray trim(JSONArray items, int max) {
+        if (items.length() <= max) return items;
+        JSONArray kept = new JSONArray();
+        for (int i = items.length() - max; i < items.length(); i++) kept.put(items.opt(i));
+        return kept;
+    }
+}

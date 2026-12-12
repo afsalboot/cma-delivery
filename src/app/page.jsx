@@ -22,6 +22,7 @@ import { formatCurrency, formatCurrencyShort, getGreeting, plural } from "@/util
 
 import OrderCard from "./components/dashboard/OrderCard";
 import PaymentModal from "./components/payments/PaymentModal";
+import PendingPaymentsBanner from "./components/payments/PendingPaymentsBanner";
 import PageLoader from "./components/ui/Loader";
 import {
   Button,
@@ -242,6 +243,7 @@ export default function Home() {
           wrappers are display:contents on the phone so `order` works. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
       <div className="contents lg:flex lg:flex-col lg:gap-4">
+      <PendingPaymentsBanner className="order-1" />
       {/* What needs attention */}
       <Card className="animate-rise order-1 overflow-hidden">
         <div className="bg-brand-soft p-4">

@@ -24,4 +24,6 @@
     <string name="widget_today_unpaid">Unpaid today</string>
     <string name="widget_today_new">+ New delivery</string>
     <string name="widget_today_shop">Tell the shop</string>
+    <!-- Name shown in Android settings, Notification access (PaymentListenerService) -->
+    <string name="payment_listener_label">CMA Delivery: GPay payments</string>
 </resources>

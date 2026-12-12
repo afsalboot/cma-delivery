@@ -37,3 +37,10 @@ export const deleteCustomer = async (
 
   return data;
 };
+
+// Remember one more name this customer's GPay money arrives under.
+export const addGpayName = async (id, name) => {
+  const { data } = await api.post(`/customers/${id}/gpay-names`, { name });
+
+  return data;
+};

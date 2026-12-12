@@ -67,19 +67,49 @@ const customerMapper = makeMapper({
     totalOrders: "total_orders",
     totalSpent: "total_spent",
     lastOrderDate: "last_order_date",
+    gpayNamesText: "gpay_names",
     createdAt: "created_at",
     updatedAt: "updated_at",
   },
   dates: ["lastOrderDate", "createdAt", "updatedAt"],
 });
 
+// GPay names are stored one per line; the API gives an array.
+export const splitGpayNames = (text) =>
+  String(text || "")
+    .split("\n")
+    .map((name) => name.trim())
+    .filter(Boolean);
+
+export const joinGpayNames = (names = []) => {
+  const seen = new Set();
+
+  return names
+    .map((name) => String(name || "").trim().replace(/\s+/g, " ").slice(0, 60))
+    .filter((name) => {
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 10)
+    .join("\n");
+};
+
 export const toCustomer = (row) => {
   const customer = customerMapper.fromRow(row);
 
+  if (!customer) {
+    return customer;
+  }
+
   // Mongo omitted `phone` entirely when absent.
-  if (customer && customer.phone === null) {
+  if (customer.phone === null) {
     delete customer.phone;
   }
+
+  customer.gpayNames = splitGpayNames(customer.gpayNamesText);
+  delete customer.gpayNamesText;
 
   return customer;
 };
