@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
-import { parsePaymentNotice } from "@/lib/paymentNotice";
+import { parsePaymentNotice, SOURCES } from "@/lib/paymentNotice";
 
 // Incoming GPay / bank payments caught from phone notifications (Android app,
 // PaymentListenerService.java). Each one waits in "Payments to check" until
@@ -147,10 +147,44 @@ export const onNewPayment = (callback) => {
 
 const isSms = (source) => source === "SMS";
 
+const PKG_OF_SOURCE = Object.fromEntries(Object.entries(SOURCES).map(([pkg, source]) => [source, pkg]));
+
+// GPay for Business shows the same payment again later, e.g. title "Payments you
+// receive will be shown here" with "₹1 received from MR A R C A at 12:38am" under
+// it. That sentence (spaces ignored) names one payment, wherever it appears.
+const fingerprintOf = (source, { title = "", text = "" } = {}) => {
+  const match = /(?:₹|\brs\.?)\s*[\d,.]+\s+received from\s+.+?\s+at\s+\d{1,2}:\d{2}\s*[ap]m/i.exec(`${title}\n${text}`);
+  return match ? `${source}|${match[0].replace(/\s+/g, "").toLowerCase()}` : "";
+};
+
+/**
+ * Payments caught before a reading fix keep what the old code read. Read the
+ * ones still waiting again, so they get the name (and fingerprint) now.
+ */
+const rereadStored = () => {
+  let changed = false;
+  const items = read().map((item) => {
+    if (!item.raw) return item;
+    const next = { ...item };
+    if (item.status === "pending" && !item.payerName) {
+      const parsed = parsePaymentNotice({ pkg: PKG_OF_SOURCE[item.source] || "", ...item.raw });
+      if (parsed.payerName) next.payerName = parsed.payerName;
+      if (!next.payerVpa && parsed.payerVpa) next.payerVpa = parsed.payerVpa;
+    }
+    if (!item.fingerprint) next.fingerprint = fingerprintOf(item.source, item.raw);
+    if (next.payerName !== item.payerName || next.payerVpa !== item.payerVpa || next.fingerprint !== (item.fingerprint || "")) {
+      changed = true;
+    }
+    return next;
+  });
+  if (changed) write(items);
+};
+
 const isDuplicate = (items, payment) =>
   items.some(
     (item) =>
       item.id === payment.id ||
+      (payment.fingerprint && item.fingerprint === payment.fingerprint) ||
       (SAME_AMOUNT(item.amount, payment.amount) &&
         isSms(item.source) !== isSms(payment.source) &&
         Math.abs(item.receivedAt - payment.receivedAt) < SAME_PAYMENT_MS),
@@ -164,6 +198,7 @@ export const syncPayments = () => {
 
   syncing ??= (async () => {
     try {
+      rereadStored();
       const { items = [] } = await PaymentListener.getQueue();
       if (items.length === 0) return [];
 
@@ -184,6 +219,7 @@ export const syncPayments = () => {
           status: "pending",
           raw: { title: notice.title || "", text: notice.text || "" },
         };
+        payment.fingerprint = fingerprintOf(payment.source, payment.raw);
 
         if (isDuplicate([...stored, ...added], payment)) {
           // Keep the better name if the second copy has one.
