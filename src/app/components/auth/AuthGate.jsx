@@ -3,7 +3,10 @@
 import { DashboardProvider } from "@/context/DashboardContext";
 import { DeliveryProvider } from "@/context/DeliveryContext";
 import { PaymentProvider } from "@/context/PaymentContext";
+import { useEffect } from "react";
+
 import { useAuth } from "@/context/AuthContext";
+import { appReady } from "@/utils/launchScreen";
 
 import AppLayout from "../layout/AppLayout";
 import PageLoader from "../ui/Loader";
@@ -14,6 +17,11 @@ import LoginScreen from "./LoginScreen";
 // after login, so they never fire API calls without a token.
 export default function AuthGate({ children }) {
   const { status } = useAuth();
+
+  // First real screen (login or the app) is up: let the launch logo fade into it.
+  useEffect(() => {
+    if (status !== "loading") appReady();
+  }, [status]);
 
   if (status === "loading") {
     return (

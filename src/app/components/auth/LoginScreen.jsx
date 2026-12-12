@@ -8,6 +8,7 @@ import { MdFingerprint } from "react-icons/md";
 
 import { useAuth } from "@/context/AuthContext";
 import { getErrorMessage } from "@/utils/errorMessage";
+import { appReady } from "@/utils/launchScreen";
 
 import BusyAnimation from "../ui/BusyAnimation";
 import { Button, Field, Input } from "../ui/kit";
@@ -53,7 +54,8 @@ export default function LoginScreen() {
   useEffect(() => {
     if (canUseFingerprint && !justLoggedOut && !autoPrompted.current) {
       autoPrompted.current = true;
-      handleFingerprint();
+      // Wait until the launch logo has faded, so the prompt doesn't cover it.
+      appReady().then(() => handleFingerprint());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canUseFingerprint]);
