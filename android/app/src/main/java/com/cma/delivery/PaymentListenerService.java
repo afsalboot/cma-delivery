@@ -71,7 +71,9 @@ public class PaymentListenerService extends NotificationListenerService {
     static final Pattern AMOUNT = Pattern.compile("(?:₹|\\bRs\\.?|\\bINR)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE);
     static final Pattern INCOMING = Pattern.compile("\\b(received|credited|paid you|sent you|has sent|deposited)\\b", Pattern.CASE_INSENSITIVE);
     static final Pattern OUTGOING = Pattern.compile("\\b(debited|you paid|paid to|sent to|you sent|requested|otp|failed|declined|cashback|reward|refund)\\b", Pattern.CASE_INSENSITIVE);
-    static final Pattern FROM_NAME = Pattern.compile("\\bfrom\\s+([A-Za-z][A-Za-z .]{1,40}?)(?=\\s+(?:on|via|to|upi|ref)\\b|[.,(]|$)", Pattern.CASE_INSENSITIVE);
+    static final Pattern FROM_NAME = Pattern.compile("\\bfrom\\s+(?:(?:mr|mrs|ms|dr)\\.?\\s+)?([A-Za-z][A-Za-z .]{1,40}?)(?=\\s+(?:on|via|to|upi|ref|at)\\b|[.,(]|$)", Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
+    // GPay: "MR Afsal Rahman C A paid you ₹1.00" (the body "Payment from slice" is only the app they used).
+    static final Pattern PAID_YOU = Pattern.compile("^\\s*(?:(?:mr|mrs|ms|dr)\\.?\\s+)?([A-Za-z][A-Za-z .]{1,40}?)\\s+(?:paid you|sent you|has sent you|has paid you)\\b", Pattern.CASE_INSENSITIVE);
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
@@ -151,8 +153,10 @@ public class PaymentListenerService extends NotificationListenerService {
 
         Matcher amount = AMOUNT.matcher(all);
         String money = amount.find() ? "₹" + amount.group(1).replaceAll("\\.00$", "") : "Money";
+        Matcher paidYou = PAID_YOU.matcher(all);
         Matcher from = FROM_NAME.matcher(all);
-        String title = money + " received" + (from.find() ? " from " + from.group(1).trim() : "");
+        String name = paidYou.find() ? paidYou.group(1).trim() : (from.find() ? from.group(1).trim() : "");
+        String title = money + " received" + (name.isEmpty() ? "" : " from " + name);
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("cmadelivery://open/payments"), context, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

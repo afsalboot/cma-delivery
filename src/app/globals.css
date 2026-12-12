@@ -775,6 +775,36 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 }
 
+/* Payments: "Notifications the app saw" → Clear. Each row sweeps right and
+   fades, then folds its height to zero (grid 1fr → 0fr), one after another. */
+.notice-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    transform 0.32s cubic-bezier(0.5, 0, 0.75, 0),
+    opacity 0.26s ease-in,
+    grid-template-rows 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.12s;
+}
+.notice-row > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.notice-row.is-leaving {
+  grid-template-rows: 0fr;
+  transform: translateX(45%) rotate(1.5deg);
+  opacity: 0;
+}
+@keyframes notice-tick-pop {
+  from { transform: scale(0) rotate(-45deg); }
+  60% { transform: scale(1.25) rotate(8deg); }
+  to { transform: none; }
+}
+.notice-cleared-tick { animation: notice-tick-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) 0.1s both; }
+@media (prefers-reduced-motion: reduce) {
+  .notice-row { transition: none; }
+  .notice-cleared-tick { animation: none; }
+}
+
 /* QR zoom (full-screen scan view) ---------------------------------------- */
 @keyframes qr-zoom-fade {
   from { opacity: 0; }

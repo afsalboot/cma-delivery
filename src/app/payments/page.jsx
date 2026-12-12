@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import toast from "react-hot-toast";
-import { FiBell, FiCheckCircle, FiChevronDown, FiCopy, FiSearch, FiSmartphone, FiUserX } from "react-icons/fi";
+import { FiBell, FiCheck, FiCheckCircle, FiChevronDown, FiCopy, FiSearch, FiSmartphone, FiTrash2, FiUserX } from "react-icons/fi";
 
 import { payerLabel, SOURCE_LABELS, sourceOf } from "@/lib/paymentNotice";
 import { isKnownGpayName, isSureMatch, planPayment, rankPayers } from "@/lib/paymentMatch";
@@ -14,6 +14,7 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { invalidateQueries, useQuery } from "@/utils/queryCache";
 import { markOrderTotalsStale, loadDeliveries } from "@/context/DeliveryContext";
 import {
+  clearRecentNotices,
   getRecentNotices,
   ignorePayment,
   isPaymentWatchAvailable,
@@ -296,14 +297,37 @@ function ConfirmSheet({ choice, onClose, onDone }) {
   );
 }
 
+const CLEAR_STAGGER_MS = 55;
+const CLEAR_STAGGER_CAP = 8;
+
 /** What GPay and the bank actually send: to copy and send to the app maker. */
 function RecentNotices() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
+  // "idle" → "clearing" (rows sweep out) → "cleared" (tick shows).
+  const [phase, setPhase] = useState("idle");
 
   useEffect(() => {
     if (open) getRecentNotices().then((list) => setItems([...list].reverse()));
   }, [open]);
+
+  const clear = async () => {
+    if (phase === "clearing") return;
+    try {
+      await clearRecentNotices();
+    } catch {
+      toast.error("Couldn't clear");
+      return;
+    }
+    setPhase("clearing");
+    // Wait for the last row's sweep (staggered, capped) before emptying the list.
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const wait = reduce ? 0 : Math.min(items.length - 1, CLEAR_STAGGER_CAP) * CLEAR_STAGGER_MS + 380;
+    setTimeout(() => {
+      setItems([]);
+      setPhase("cleared");
+    }, wait);
+  };
 
   const copy = async () => {
     const text = items.map((item) => `[${item.pkg}] ${item.title} | ${item.text}`).join("\n");
@@ -327,23 +351,45 @@ function RecentNotices() {
       {open && (
         <div className="space-y-2 border-t border-line px-4 py-3">
           {items.length === 0 ? (
-            <p className="text-sm text-muted">None yet. They appear after the next GPay or bank notification.</p>
+            phase === "cleared" ? (
+              <p className="animate-rise flex items-center gap-2 text-sm text-success">
+                <span className="notice-cleared-tick grid size-6 place-items-center rounded-full bg-success/15">
+                  <FiCheck />
+                </span>
+                Cleared. New GPay and bank notifications will show here.
+              </p>
+            ) : (
+              <p className="text-sm text-muted">None yet. They appear after the next GPay or bank notification.</p>
+            )
           ) : (
             <>
-              <ul className="space-y-2">
-                {items.map((item) => (
-                  <li key={item.id} className="rounded-lg bg-surface-2 px-3 py-2 text-sm">
-                    <span className="block text-xs text-subtle">
-                      {SOURCE_LABELS[sourceOf(item.pkg)]} · {formatSmartDateTime(item.postTime)}
-                    </span>
-                    <span className="block font-semibold text-ink">{item.title}</span>
-                    <span className="block text-muted">{item.text}</span>
+              <ul>
+                {items.map((item, index) => (
+                  <li
+                    key={item.id}
+                    className={cn("notice-row", phase === "clearing" && "is-leaving")}
+                    style={{ transitionDelay: `${Math.min(index, CLEAR_STAGGER_CAP) * CLEAR_STAGGER_MS}ms` }}
+                  >
+                    <div>
+                      <div className="mb-2 rounded-lg bg-surface-2 px-3 py-2 text-sm">
+                        <span className="block text-xs text-subtle">
+                          {SOURCE_LABELS[sourceOf(item.pkg)]} · {formatSmartDateTime(item.postTime)}
+                        </span>
+                        <span className="block font-semibold text-ink">{item.title}</span>
+                        <span className="block text-muted">{item.text}</span>
+                      </div>
+                    </div>
                   </li>
                 ))}
               </ul>
-              <Button variant="secondary" icon={FiCopy} block onClick={copy}>
-                Copy all
-              </Button>
+              <div className={cn("grid grid-cols-2 gap-2 transition-opacity", phase === "clearing" && "pointer-events-none opacity-40")}>
+                <Button variant="secondary" icon={FiCopy} block onClick={copy}>
+                  Copy all
+                </Button>
+                <Button variant="secondary" icon={FiTrash2} block onClick={clear} className="text-danger">
+                  Clear
+                </Button>
+              </div>
             </>
           )}
         </div>

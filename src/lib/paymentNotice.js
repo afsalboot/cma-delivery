@@ -39,11 +39,14 @@ const NAME_CHARS = "[A-Za-z][A-Za-z .'&-]{0,48}?";
 // Words that end a name: "from RAHIM on 12-12", "from RAHIM via GPay", "from RAHIM.".
 const NAME_END = "(?=\\s+(?:on|via|to|in|at|for|upi|ref|using|through|with|and|is|has|towards)\\b|\\s*[.,(:;!\\n]|\\s*$|\\s+\\d)";
 
+const HONORIFIC = "(?:(?:mr|mrs|ms|dr)\\.?\\s+)?";
+const PAID_YOU = new RegExp(`^\\s*${HONORIFIC}(${NAME_CHARS})\\s+(?:paid you|sent you|has sent you|has paid you)\\b`, "i");
+
 const NAME_PATTERNS = [
   // "from VPA rahim@okaxis", "from rahim@okaxis"
   { re: /\bfrom\s+(?:vpa\s+|upi\s+id\s+)?([\w.-]+@[\w.-]+)/i, vpa: true },
-  // "Muhammed Rahim paid you ₹480", "RAHIM K has sent you ₹480"
-  { re: new RegExp(`^\\s*(${NAME_CHARS})\\s+(?:paid you|sent you|has sent you|has paid you)\\b`, "i") },
+  // "Muhammed Rahim paid you ₹480", "RAHIM K has sent you ₹480", "MR Afsal Rahman C A paid you ₹1.00"
+  { re: PAID_YOU },
   // "Received ₹480 from MUHAMMED RAHIM K"
   { re: new RegExp(`\\bfrom\\s+(?:mr\\.?\\s+|mrs\\.?\\s+|ms\\.?\\s+)?(${NAME_CHARS})${NAME_END}`, "i") },
   // "by MUHAMMED RAHIM" (some banks)
@@ -82,7 +85,8 @@ export const payerOf = (text) => {
 
     if (isVpa) {
       vpa ||= value.toLowerCase();
-    } else if (!name && !NOT_A_NAME.test(value) && /[a-z]{2}/i.test(value)) {
+    } else if (!name && !NOT_A_NAME.test(value) && (value.match(/[a-z]/gi) || []).length >= 2) {
+      // At least two letters, not necessarily together: GPay shows initials like "MR A R C A".
       name = value;
     }
   }
@@ -103,8 +107,14 @@ export const parsePaymentNotice = ({ pkg = "", title = "", text = "" } = {}) => 
   const amount = amountOf(bodyText) || amountOf(titleText);
   const incoming = amount > 0 && INCOMING.test(all) && !NOT_INCOMING.test(all);
 
+  // GPay: title "MR Afsal Rahman C A paid you ₹1.00", text "Payment from slice".
+  // The title names the person; "from slice" is only the app they paid with.
+  const paidYou = PAID_YOU.exec(titleText);
+  const titleName = paidYou ? cleanName(paidYou[1]) : "";
+
   // The name can be in the body or (GPay) the title alone, e.g. title "Muhammed Rahim", text "Paid you ₹480".
   let { name, vpa } = payerOf(bodyText);
+  if (titleName && !NOT_A_NAME.test(titleName)) name = titleName;
   if (!name) {
     const fromTitle = payerOf(titleText);
     name = fromTitle.name;

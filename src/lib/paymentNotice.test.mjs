@@ -16,6 +16,33 @@ test("GPay for Business: received from", () => {
   assert.equal(p.source, "GPAY_BUSINESS");
 });
 
+test("GPay for Business live notification: initials name in the title", () => {
+  const p = parsePaymentNotice({
+    pkg: BIZ,
+    title: "₹1 received from MR A R C A at 12:38 am",
+    text: "See live notifications here when you receive customer payments",
+  });
+  assert.equal(p.incoming, true);
+  assert.equal(p.amount, 1);
+  assert.equal(p.payerName, "A R C A");
+});
+
+test("GPay: 'paid you' in title wins over 'Payment from slice' in body", () => {
+  const p = parsePaymentNotice({ pkg: GPAY, title: "MR Afsal Rahman C A paid you ₹1.00", text: "Payment from slice" });
+  assert.equal(p.incoming, true);
+  assert.equal(p.amount, 1);
+  assert.equal(p.payerName, "Afsal Rahman C A");
+});
+
+test("Federal Bank IMPS credit SMS", () => {
+  const p = parsePaymentNotice({
+    pkg: SMS,
+    title: "AX-FEDBNK-S",
+    text: "Rs 1 credited to your A/c XX7084 via IMPS on 13DEC2026 00:39:09 IMPS Ref no 634700949065 Bal:Rs 1013.75 -Federal Bank",
+  });
+  assert.equal(p.amount, 1);
+});
+
 test("GPay: name paid you", () => {
   const p = parsePaymentNotice({ pkg: GPAY, title: "₹1,250 received", text: "Shafeeq P paid you ₹1,250" });
   assert.equal(p.incoming, true);
