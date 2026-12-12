@@ -17,6 +17,7 @@ import {
 import { useDashboard } from "@/context/DashboardContext";
 import { useHotelsList } from "@/utils/hotelQueries";
 import { usePayment } from "@/context/PaymentContext";
+import { useProfile } from "@/service/profileApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, formatCurrencyShort, getGreeting, plural } from "@/utils/format";
 
@@ -180,6 +181,9 @@ function HotelsCard() {
 }
 
 export default function Home() {
+  // "Good morning, Afsal": first name, once a name is saved in Profile.
+  const { data: profile } = useProfile();
+  const firstName = String(profile?.name || "").trim().split(/\s+/)[0];
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -224,7 +228,14 @@ export default function Home() {
     <Page width="max-w-3xl lg:max-w-6xl">
       <header className="flex items-end justify-between gap-3 pt-1">
         <div>
-          <p className="text-[15px] text-muted">{getGreeting()}</p>
+          <p className="text-[15px] text-muted">
+            {getGreeting()}
+            {firstName && (
+              <>
+                , <span className="font-semibold text-ink">{firstName}</span>
+              </>
+            )}
+          </p>
           <h1 className="text-2xl font-bold tracking-tight text-ink">
             Today&apos;s overview
           </h1>
