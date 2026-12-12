@@ -71,10 +71,13 @@ public class MainActivity extends BridgeActivity {
                     markSplashGone();
                 })
                 .start();
+            // Samsung draws the logo on its own layer, so fading the screen does
+            // not fade it: fade the logo too, or it stays and then just vanishes.
             if (view.getIconView() != null) {
                 view.getIconView().animate()
-                    .scaleX(1.12f)
-                    .scaleY(1.12f)
+                    .alpha(0f)
+                    .scaleX(1.1f)
+                    .scaleY(1.1f)
                     .setDuration(FADE_MS)
                     .setInterpolator(ease)
                     .start();
