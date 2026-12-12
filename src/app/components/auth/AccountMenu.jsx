@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FiChevronRight, FiLogOut, FiSettings, FiUser } from "react-icons/fi";
 
 import { useAuth } from "@/context/AuthContext";
+import { displayName, useProfile } from "@/service/profileApi";
 
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { cn } from "../ui/kit";
@@ -13,6 +14,7 @@ import { cn } from "../ui/kit";
 // Every setting itself lives on the Settings page (src/app/settings/page.jsx).
 export default function AccountMenu({ up = false }) {
   const { user, biometric, logout } = useAuth();
+  const { data: profile } = useProfile();
   const [open, setOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const menuRef = useRef(null);
@@ -57,14 +59,21 @@ export default function AccountMenu({ up = false }) {
           className={cn("animate-menu absolute z-50 w-72 overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 opacity-100 shadow-pop isolate", up ? "bottom-12 left-0" : "right-0 top-12")}
           style={{ backgroundColor: "var(--surface)" }}
         >
-          <div className="px-3 pb-2 pt-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-subtle">
-              Logged in as
-            </p>
-            <p className="mt-0.5 truncate text-[15px] font-semibold text-ink">
-              {user?.email || "Unknown user"}
-            </p>
-          </div>
+          <Link
+            href="/profile"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-surface-2"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft font-bold uppercase text-brand-text">
+              {displayName(profile, user).charAt(0)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold text-ink">{displayName(profile, user)}</span>
+              <span className="block text-xs text-subtle">View profile</span>
+            </span>
+            <FiChevronRight size={16} className="text-subtle" />
+          </Link>
 
           <Link
             href="/settings"

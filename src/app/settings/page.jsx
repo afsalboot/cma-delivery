@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import toast from "react-hot-toast";
 import { Capacitor } from "@capacitor/core";
-import { FiBell, FiGlobe, FiInfo, FiLogOut, FiMonitor, FiMoon, FiSun, FiSmartphone } from "react-icons/fi";
+import { FiBell, FiChevronRight, FiGlobe, FiInfo, FiLogOut, FiMonitor, FiMoon, FiSun, FiSmartphone } from "react-icons/fi";
 import { MdFingerprint, MdOutlineWhatsapp } from "react-icons/md";
 
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { getNumbering } from "@/service/settingsApi";
+import { displayName, useProfile } from "@/service/profileApi";
 import {
   REMINDER_CHANGED,
   isReminderSupported,
@@ -52,6 +54,8 @@ const themeOptions = [
 export default function SettingsPage() {
   const { user, biometric, setBiometricEnabled, logout } = useAuth();
   const { preference, setPreference } = useTheme();
+  const { data: profile } = useProfile();
+  const name = displayName(profile, user);
   const settings = useShopSettings();
   const canRemind = isReminderSupported();
 
@@ -147,16 +151,19 @@ export default function SettingsPage() {
     <Page width="max-w-2xl">
       <PageHeader title="Settings" back />
 
-      {/* Who is logged in */}
-      <Card className="flex items-center gap-3 p-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft text-lg font-bold uppercase text-brand-text">
-          {(user?.email || "?").charAt(0)}
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm text-subtle">Logged in as</p>
-          <p className="truncate text-[15px] font-semibold text-ink">{user?.email || "Unknown user"}</p>
-        </div>
-      </Card>
+      {/* The one person who uses the app: tap for the profile */}
+      <Link href="/profile" className="block">
+        <Card className="flex items-center gap-3 p-4 transition active:scale-[0.99]">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft text-lg font-bold uppercase text-brand-text">
+            {name.charAt(0) || "?"}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[17px] font-bold text-ink">{name}</p>
+            <p className="text-sm text-subtle">View profile</p>
+          </div>
+          <FiChevronRight size={18} className="shrink-0 text-subtle" />
+        </Card>
+      </Link>
 
       {biometric.supported && (
         <section className="space-y-2">
