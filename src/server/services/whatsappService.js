@@ -1,6 +1,6 @@
 import { deliveries } from "../db";
 import { getItemName } from "../../utils/orderStatus";
-import { SHOP } from "../../utils/shop";
+import { getShopService } from "./shopService";
 
 // The bill sent to the customer on WhatsApp: short, in plain words, with
 // what was bought, the total and whether anything is left to pay. Like the
@@ -71,7 +71,7 @@ const itemLines = (item, t) => {
 };
 
 // What is paid and what is left. Unpaid bills end with how to pay.
-const paymentLines = (delivery, t) => {
+const paymentLines = (delivery, t, shop) => {
   const total = Number(delivery.totalAmount || 0);
   const paid = Number(delivery.paidAmount || 0);
   const left = Math.max(total - paid, 0);
@@ -90,7 +90,7 @@ const paymentLines = (delivery, t) => {
     lines.push(`*${paid > 0 ? t.balance : t.toPay}: ${money(left)}*`);
   }
 
-  lines.push("", t.payBy(SHOP.gpay));
+  lines.push("", t.payBy(shop.gpay));
   return lines;
 };
 
@@ -102,6 +102,7 @@ export const generateWhatsappMessage = async (deliveryId, { lang = "en" } = {}) 
   }
 
   const t = TEXT[lang] || TEXT.en;
+  const shop = await getShopService();
   const name = String(delivery.customer?.name || "").trim();
   const change = Number(delivery.changeGiven || 0);
   const advance = Number(delivery.customerCredit || 0);
@@ -112,7 +113,7 @@ export const generateWhatsappMessage = async (deliveryId, { lang = "en" } = {}) 
       : [`${t.order}: ${money(delivery.totalAmount)}`];
 
   return [
-    `*${SHOP.name}*`,
+    `*${shop.name}*`,
     `${t.bill} ${delivery.invoiceNumber} · ${formatDate(delivery.deliveryDate)}`,
     "",
     name ? t.hello(name) : null,
@@ -121,11 +122,11 @@ export const generateWhatsappMessage = async (deliveryId, { lang = "en" } = {}) 
     ...items,
     "",
     `*${t.total}: ${money(delivery.totalAmount)}*`,
-    ...paymentLines(delivery, t),
+    ...paymentLines(delivery, t, shop),
     change > 0 ? `${t.change}: ${money(change)}` : null,
     advance > 0 ? `${t.advance}: ${money(advance)}` : null,
     "",
-    t.questions(SHOP.phone),
+    t.questions(shop.phone),
   ]
     .filter((line) => line !== null)
     .join("\n");

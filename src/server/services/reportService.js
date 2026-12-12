@@ -4,8 +4,9 @@ import { addMonthsToKey, buildInsights } from "@/lib/insights";
 import { rangeChart, validateRange } from "@/lib/periods";
 import { addDaysToKey, istDateKey, istDayStart, istMonthKey, istStartOfMonth, istStartOfToday } from "@/lib/ist";
 import { loadDueOrders } from "./duesService";
+import { getPayPerOrder } from "./shopService";
+import { DEFAULT_SHOP } from "@/utils/shop";
 
-const DELIVERY_BOY_PAYOUT_PER_ORDER = 10;
 
 export const REPORT_COLUMNS =
   "id, created_at, total_amount, paid_amount, credit_amount, payment_method, payment_status, delivery_boy_payout_amount, delivery_boy_payout_paid";
@@ -38,21 +39,25 @@ export const loadPaymentsByDelivery = async () => {
 
 const collectedFor = (delivery, payments) => payments.byDelivery.get(String(delivery._id)) || 0;
 
-const getDeliveryBoyPayoutSummary = (allDeliveries) => {
+// Each order keeps the pay it was made with (Settings: pay per order);
+// payoutPerOrder is today's rate, for new orders.
+const getDeliveryBoyPayoutSummary = (allDeliveries, payoutPerOrder) => {
   const summary = {
     totalOrders: allDeliveries.length,
     paidOrders: 0,
     pendingOrders: 0,
-    payoutPerOrder: DELIVERY_BOY_PAYOUT_PER_ORDER,
+    payoutPerOrder,
     totalPayout: 0,
     paidPayout: 0,
     pendingPayout: 0,
+    // Pay of each unpaid order, oldest first: a part payout pays these in order.
+    pendingAmounts: [],
   };
 
+  const pending = [];
+
   for (const delivery of allDeliveries) {
-    const payout = Number(
-      delivery.deliveryBoyPayoutAmount ?? DELIVERY_BOY_PAYOUT_PER_ORDER,
-    );
+    const payout = Number(delivery.deliveryBoyPayoutAmount ?? payoutPerOrder);
 
     if (delivery.deliveryBoyPayoutPaid) {
       summary.paidOrders += 1;
@@ -60,9 +65,13 @@ const getDeliveryBoyPayoutSummary = (allDeliveries) => {
     } else {
       summary.pendingOrders += 1;
       summary.pendingPayout += payout;
+      pending.push({ at: new Date(delivery.createdAt).getTime(), payout });
     }
   }
 
+  summary.pendingAmounts = pending.sort((a, b) => a.at - b.at).map((item) => item.payout);
+  summary.paidPayout = round2(summary.paidPayout);
+  summary.pendingPayout = round2(summary.pendingPayout);
   summary.totalPayout = summary.pendingPayout;
 
   return summary;
@@ -119,7 +128,7 @@ const generateReport = async (startDate, preloaded = null, preloadedPayments = n
     paymentBreakdown: [...breakdown.values()]
       .map((entry) => ({ ...entry, billed: round2(entry.billed), collected: round2(entry.collected), credit: round2(entry.credit) }))
       .sort((first, second) => second.collected - first.collected || second.billed - first.billed),
-    deliveryBoyPayout: getDeliveryBoyPayoutSummary(allDeliveries),
+    deliveryBoyPayout: getDeliveryBoyPayoutSummary(allDeliveries, await getPayPerOrder().catch(() => DEFAULT_SHOP.payPerOrder)),
   };
 };
 
@@ -131,42 +140,52 @@ export const getMonthlyReportService = async (preloaded = null, payments = null)
 
 /**
  * Pays the delivery boy. With no `amount`, every unpaid order is paid.
- * With an `amount` (partial payout), the oldest unpaid orders are paid first,
- * as many whole orders as the amount covers (amount is rounded down to a
- * multiple of the per-order payout).
+ * With an `amount` (part payout), the oldest unpaid orders are paid first,
+ * whole orders only, as many as the amount covers. Each order is paid at the
+ * rate it was made with.
  */
 export const takeDeliveryBoyPayoutService = async ({ amount } = {}) => {
   const patch = {
-    deliveryBoyPayoutAmount: DELIVERY_BOY_PAYOUT_PER_ORDER,
     deliveryBoyPayoutPaid: true,
     deliveryBoyPayoutPaidAt: new Date().toISOString(),
   };
   const unpaid = (query) => query.eq("delivery_boy_payout_paid", false);
-
-  if (amount === undefined || amount === null || amount === "") {
-    const paidOrders = await deliveries.updateWhere(patch, unpaid);
-
-    return { paidOrders, paidAmount: paidOrders * DELIVERY_BOY_PAYOUT_PER_ORDER, remainingOrders: 0 };
-  }
-
-  const orderCount = Math.floor(Number(amount) / DELIVERY_BOY_PAYOUT_PER_ORDER);
-
-  if (!(orderCount > 0)) {
-    throw new Error(`Pay at least ₹${DELIVERY_BOY_PAYOUT_PER_ORDER} (the pay for one order).`);
-  }
-
-  const pending = await deliveries.find({ columns: "id, created_at", filter: unpaid, ascending: true });
+  const pending = await deliveries.find({
+    columns: "id, created_at, delivery_boy_payout_amount",
+    filter: unpaid,
+    ascending: true,
+  });
 
   if (pending.length === 0) {
     throw new Error("There is nothing to pay right now.");
   }
 
-  const ids = pending.slice(0, orderCount).map((delivery) => delivery._id);
+  const payOf = (delivery) => Number(delivery.deliveryBoyPayoutAmount || 0);
+  let chosen = pending;
+
+  if (amount !== undefined && amount !== null && amount !== "") {
+    const budget = Number(amount);
+    chosen = [];
+    let sum = 0;
+
+    for (const delivery of pending) {
+      if (sum + payOf(delivery) > budget + 0.001) break;
+      sum += payOf(delivery);
+      chosen.push(delivery);
+    }
+
+    if (chosen.length === 0) {
+      throw new Error(`Pay at least ₹${payOf(pending[0])} (the pay for the oldest order).`);
+    }
+  }
+
+  const ids = chosen.map((delivery) => delivery._id);
   const paidOrders = await deliveries.updateWhere(patch, (query) => unpaid(query).in("id", ids));
+  const paidAmount = round2(chosen.slice(0, paidOrders).reduce((total, delivery) => total + payOf(delivery), 0));
 
   return {
     paidOrders,
-    paidAmount: paidOrders * DELIVERY_BOY_PAYOUT_PER_ORDER,
+    paidAmount,
     remainingOrders: pending.length - paidOrders,
   };
 };

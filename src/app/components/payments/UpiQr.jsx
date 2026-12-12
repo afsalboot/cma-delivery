@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FiCheckCircle, FiMaximize2 } from "react-icons/fi";
 
 import { payerLabel } from "@/lib/paymentNotice";
+import { useShop } from "@/hooks/useShop";
 import {
   isPaymentWatchAvailable,
   isPaymentWatchEnabled,
@@ -12,10 +13,10 @@ import {
   watchForPayment,
 } from "@/utils/incomingPayments";
 
-import { SHOP } from "@/utils/shop";
 import { formatCurrency } from "@/utils/format";
 import { upiQrDataUrl } from "@/utils/upi";
 
+import { cn } from "../ui/kit";
 import QrZoomModal from "./QrZoomModal";
 
 // How long a QR waits for its payment, and the countdown before it saves.
@@ -33,11 +34,16 @@ const SAVE_IN_SECONDS = 3;
  */
 export default function UpiQr({ amount, note, label, onPaid, paidBy }) {
   const value = Math.round(Number(amount || 0) * 100) / 100;
+  const shop = useShop();
+  // Which UPI ID the money goes to (Settings can have several).
+  const [upiChoice, setUpiChoice] = useState(null);
+  const payee = shop.upiIds.find((entry) => entry.id === upiChoice) || shop.upiIds.find((entry) => entry.id === shop.defaultUpi) || shop.upiIds[0];
+  const upi = payee.upi;
   const [qr, setQr] = useState({ key: "", url: "" });
-  const key = `${value}|${note || ""}`;
+  const key = `${value}|${note || ""}|${upi}`;
   const [zoomed, setZoomed] = useState(false);
   // Full-size render for the zoom view, so the big QR stays sharp.
-  const getLargeQr = useCallback(() => upiQrDataUrl({ amount: value, note }, 1024), [value, note]);
+  const getLargeQr = useCallback(() => upiQrDataUrl({ amount: value, note, upi }, 1024), [value, note, upi]);
 
   // Auto-save when the money comes in.
   const canWatch = Boolean(onPaid) && isPaymentWatchAvailable();
@@ -123,7 +129,7 @@ export default function UpiQr({ amount, note, label, onPaid, paidBy }) {
     let active = true;
 
     if (value > 0) {
-      upiQrDataUrl({ amount: value, note })
+      upiQrDataUrl({ amount: value, note, upi })
         .then((url) => active && setQr({ key, url }))
         .catch((error) => console.error(error));
     }
@@ -131,7 +137,7 @@ export default function UpiQr({ amount, note, label, onPaid, paidBy }) {
     return () => {
       active = false;
     };
-  }, [key, value, note]);
+  }, [key, value, note, upi]);
 
   if (value <= 0) {
     return null;
@@ -164,6 +170,27 @@ export default function UpiQr({ amount, note, label, onPaid, paidBy }) {
   const waiting = canWatch && watchOn && !gaveUp;
 
   return (
+    <div className="space-y-2">
+      {shop.upiIds.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5" role="radiogroup" aria-label="Pay to">
+          <span className="shrink-0 text-xs font-semibold text-subtle">Pay to</span>
+          {shop.upiIds.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="radio"
+              aria-checked={entry.id === payee.id}
+              onClick={() => setUpiChoice(entry.id)}
+              className={cn(
+                "shrink-0 rounded-full border px-3 py-1.5 text-sm font-semibold transition active:scale-95",
+                entry.id === payee.id ? "border-brand bg-brand-soft text-brand-text" : "border-line bg-surface text-muted",
+              )}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+      )}
     <div className="flex items-center gap-4 rounded-xl border border-line bg-surface-2 p-3">
       <button
         type="button"
@@ -187,8 +214,8 @@ export default function UpiQr({ amount, note, label, onPaid, paidBy }) {
       <div className="min-w-0">
         <p className="text-sm font-semibold text-ink">Scan to pay</p>
         <p className="tabular text-2xl font-bold text-ink">{formatCurrency(value)}</p>
-        <p className="mt-1 truncate text-xs text-muted">{SHOP.name}</p>
-        <p className="truncate text-xs text-subtle">{SHOP.upi}</p>
+        <p className="mt-1 truncate text-xs text-muted">{shop.upiIds.length > 1 ? payee.label : shop.name}</p>
+        <p className="truncate text-xs text-subtle">{upi}</p>
         {waiting ? (
           <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-info">
             <span className="size-2 shrink-0 animate-pulse rounded-full bg-info" />
@@ -205,9 +232,10 @@ export default function UpiQr({ amount, note, label, onPaid, paidBy }) {
         qrSrc={ready ? qr.url : undefined}
         getQrSrc={getLargeQr}
         amount={value}
-        upiId={SHOP.upi}
-        label={label || note || SHOP.name}
+        upiId={upi}
+        label={label || note || shop.name}
       />
+    </div>
     </div>
   );
 }

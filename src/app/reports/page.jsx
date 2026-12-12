@@ -431,7 +431,7 @@ export default function ReportsPage() {
       <Card>
         <CardHeader
           title="Delivery boy payout"
-          subtitle={`${formatCurrency(payout.payoutPerOrder || 10)} per order`}
+          subtitle={`${formatCurrency(payout.payoutPerOrder ?? 10)} per order · change in Settings`}
           icon={FiTruck}
         />
         <div className="p-4">
@@ -486,7 +486,7 @@ export default function ReportsPage() {
       <PayoutSheet
         key={payoutConfirmOpen ? `open-${payout.pendingOrders}` : "closed"}
         open={payoutConfirmOpen}
-        pendingOrders={Number(payout.pendingOrders || 0)}
+        pendingAmounts={payout.pendingAmounts || Array.from({ length: Number(payout.pendingOrders || 0) }, () => Number(payout.payoutPerOrder || 10))}
         perOrder={Number(payout.payoutPerOrder || 10)}
         loading={takingPayout}
         onClose={() => setPayoutConfirmOpen(false)}

@@ -1,11 +1,12 @@
 import { SHOP } from "./shop";
 
-// UPI payment link for the shop's GPay for Business ID. Any UPI app (GPay,
+// UPI payment link to one of the shop's UPI IDs (Settings). Any UPI app (GPay,
 // PhonePe, Paytm, bank apps) opens it with the payee and amount filled in.
-// Money can only go to SHOP.upi.
+// Money can only go to a UPI ID saved in Settings; anything else uses the default.
 
-export const upiLink = ({ amount, note } = {}) => {
-  const params = new URLSearchParams({ pa: SHOP.upi, pn: SHOP.name, cu: "INR" });
+export const upiLink = ({ amount, note, upi } = {}) => {
+  const payee = SHOP.upiIds.some((entry) => entry.upi === upi) ? upi : SHOP.upi;
+  const params = new URLSearchParams({ pa: payee, pn: SHOP.name, cu: "INR" });
   const value = Number(amount || 0);
 
   if (value > 0) {

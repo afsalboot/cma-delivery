@@ -9,24 +9,33 @@ import { Button, ChipGroup, Input, Sheet, cn } from "../ui/kit";
 
 /**
  * Delivery boy payout, full or partial. Partial pays the oldest unpaid orders
- * first, whole orders only (amount rounds down to a multiple of perOrder).
+ * first, whole orders only. Each order has its own pay (the rate when it was
+ * made), so amounts are added up order by order.
  *
- * @param {{ open, pendingOrders, perOrder, loading, onClose, onSubmit }} props
+ * @param {{ open, pendingAmounts: number[], perOrder, loading, onClose, onSubmit }} props
+ *   pendingAmounts: pay of each unpaid order, oldest first
  *   onSubmit(amount | undefined)  undefined = pay everything
  */
-export default function PayoutSheet({ open, pendingOrders = 0, perOrder = 10, loading, onClose, onSubmit }) {
-  const pending = pendingOrders * perOrder;
+export default function PayoutSheet({ open, pendingAmounts = [], perOrder = 10, loading, onClose, onSubmit }) {
+  // Running totals: steps[n] = pay for the n oldest orders.
+  const steps = pendingAmounts.reduce((list, pay) => [...list, list[list.length - 1] + Number(pay || 0)], [0]);
+  const pendingOrders = pendingAmounts.length;
+  const pending = steps[pendingOrders];
   const [value, setValue] = useState(String(pending || ""));
 
   const typed = Number(value || 0);
-  const orders = Math.min(pendingOrders, Math.floor(typed / perOrder));
-  const payAmount = orders * perOrder;
+  // Whole orders that fit in the typed amount.
+  let orders = 0;
+  while (orders < pendingOrders && steps[orders + 1] <= typed + 0.001) orders += 1;
+  const payAmount = steps[orders];
   const remaining = pending - payAmount;
   const isFull = orders === pendingOrders && pendingOrders > 0;
   const roundedDown = typed > 0 && typed !== payAmount && typed <= pending;
+  const sameRate = pendingAmounts.every((pay) => pay === pendingAmounts[0]);
+  const rateText = pendingOrders === 0 ? formatCurrency(perOrder) : sameRate ? formatCurrency(pendingAmounts[0]) : "mixed rates";
 
   const setAmount = (amount) => setValue(String(Math.max(0, Math.min(pending, amount))));
-  const half = Math.floor(pendingOrders / 2) * perOrder;
+  const half = steps[Math.floor(pendingOrders / 2)];
 
   const presets = [
     { value: "50", amount: 50, label: "₹50" },
@@ -43,7 +52,7 @@ export default function PayoutSheet({ open, pendingOrders = 0, perOrder = 10, lo
       onClose={onClose}
       dismissable={!loading}
       title="Pay delivery boy"
-      subtitle={`${formatCurrency(pending)} pending · ${plural(pendingOrders, "order")} · ${formatCurrency(perOrder)} each`}
+      subtitle={`${formatCurrency(pending)} pending · ${plural(pendingOrders, "order")} · ${rateText}${sameRate ? " each" : ""}`}
       footer={
         <Button
           block
@@ -54,7 +63,7 @@ export default function PayoutSheet({ open, pendingOrders = 0, perOrder = 10, lo
           busyAnimation="giveBack"
           disabled={orders <= 0}
         >
-          {orders > 0 ? `Pay ${formatCurrency(payAmount)}` : `Enter at least ${formatCurrency(perOrder)}`}
+          {orders > 0 ? `Pay ${formatCurrency(payAmount)}` : `Enter at least ${formatCurrency(steps[1] || perOrder)}`}
         </Button>
       }
     >
@@ -62,9 +71,9 @@ export default function PayoutSheet({ open, pendingOrders = 0, perOrder = 10, lo
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setAmount(payAmount - perOrder)}
+            onClick={() => setAmount(steps[Math.max(0, orders - 1)])}
             disabled={payAmount <= 0}
-            aria-label={`Pay ${formatCurrency(perOrder)} less`}
+            aria-label="Pay for one order less"
             className="grid size-14 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink transition active:scale-95 disabled:opacity-40"
           >
             <FiMinus size={20} />
@@ -83,9 +92,9 @@ export default function PayoutSheet({ open, pendingOrders = 0, perOrder = 10, lo
           </span>
           <button
             type="button"
-            onClick={() => setAmount(payAmount + perOrder)}
+            onClick={() => setAmount(steps[Math.min(pendingOrders, orders + 1)])}
             disabled={payAmount >= pending}
-            aria-label={`Pay ${formatCurrency(perOrder)} more`}
+            aria-label="Pay for one order more"
             className="grid size-14 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink transition active:scale-95 disabled:opacity-40"
           >
             <FiPlus size={20} />

@@ -24,6 +24,7 @@ import { saveShopSettings, useShopSettings } from "@/utils/shopSettings";
 
 import NumberingCard from "../components/settings/NumberingCard";
 import PaymentWatchCard from "../components/settings/PaymentWatchCard";
+import ShopCard from "../components/settings/ShopCard";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { Button, Card, Input, Page, PageHeader, SectionTitle, Segmented, Skeleton, Switch, cn, timeLabel } from "../components/ui/kit";
 
@@ -193,6 +194,8 @@ export default function SettingsPage() {
           <Segmented label="Theme" value={preference} onChange={setPreference} options={themeOptions} />
         </Card>
       </section>
+
+      <ShopCard />
 
       <section className="space-y-2">
         <SectionTitle>Shop and messages</SectionTitle>

@@ -5,6 +5,7 @@ import { runAfterResponse } from "../lib/after";
 import { recalculateCustomerBalances, withTotalDue } from "./customerBalanceService";
 import { syncShopCreditTransaction } from "./creditSyncService";
 import { findExistingCustomer } from "./customerService";
+import { getPayPerOrder } from "./shopService";
 
 const toNumber = (value) => Number(value || 0);
 
@@ -164,8 +165,13 @@ export const createDeliveryService = async (payload) => {
       ? savedAt.toISOString()
       : null;
 
+  // The delivery boy's pay for this order: the rate in Settings now. Later
+  // changes to the rate don't touch orders already made.
+  const payPerOrder = await getPayPerOrder().catch(() => null);
+
   const delivery = await deliveries.create({
     ...(clientId ? { _id: clientId } : {}),
+    ...(payPerOrder !== null ? { deliveryBoyPayoutAmount: payPerOrder } : {}),
     ...(offlineTime ? { deliveryDate: offlineTime, createdAt: offlineTime } : {}),
     invoiceNumber,
     customer: customer._id,
