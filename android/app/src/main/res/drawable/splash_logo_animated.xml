@@ -2,7 +2,7 @@
 <!-- Animated app logo on the launch screen (Android 12+, MainActivity).
      Drawn from public/logo.svg, on the logo's red screen (styles.xml), which
      stays still: the white chicken head bounces in, the three comb circles
-     pop one by one, the beak slides in, the eye blinks. Under 1 second.
+     pop one by one, the beak slides in, the eye blinks. About 1.2 seconds.
 
      The splash icon canvas is 288dp; Android shows only the middle circle of
      192dp (radius 96 around 144,144), so everything stays inside that.
@@ -95,9 +95,9 @@
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="30" android:duration="420" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="40" android:duration="590" android:interpolator="@android:interpolator/overshoot" />
                 <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="30" android:duration="420" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="40" android:duration="590" android:interpolator="@android:interpolator/overshoot" />
             </set>
         </aapt:attr>
     </target>
@@ -107,9 +107,9 @@
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="280" android:duration="220" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="390" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
                 <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="280" android:duration="220" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="390" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
             </set>
         </aapt:attr>
     </target>
@@ -117,9 +117,9 @@
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="360" android:duration="220" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="500" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
                 <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="360" android:duration="220" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="500" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
             </set>
         </aapt:attr>
     </target>
@@ -127,9 +127,9 @@
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="440" android:duration="220" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="620" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
                 <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="440" android:duration="220" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="620" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
             </set>
         </aapt:attr>
     </target>
@@ -138,13 +138,13 @@
     <target android:name="beak">
         <aapt:attr name="android:animation">
             <objectAnimator android:propertyName="translateX" android:valueFrom="-60" android:valueTo="0" android:valueType="floatType"
-                android:startOffset="410" android:duration="260" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:startOffset="570" android:duration="360" android:interpolator="@android:interpolator/fast_out_slow_in" />
         </aapt:attr>
     </target>
     <target android:name="beakPath">
         <aapt:attr name="android:animation">
             <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                android:startOffset="410" android:duration="160" />
+                android:startOffset="570" android:duration="220" />
         </aapt:attr>
     </target>
 
@@ -152,7 +152,7 @@
     <target android:name="eye">
         <aapt:attr name="android:animation">
             <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.1" android:valueType="floatType"
-                android:startOffset="710" android:duration="70" android:repeatCount="1" android:repeatMode="reverse" />
+                android:startOffset="990" android:duration="100" android:repeatCount="1" android:repeatMode="reverse" />
         </aapt:attr>
     </target>
 </animated-vector>
