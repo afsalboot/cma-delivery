@@ -19,7 +19,7 @@ public class MainActivity extends BridgeActivity {
     /** Never keep the logo longer than this, even if the page is slow to load. */
     private static final long SPLASH_MAX_MS = 6000;
     /** The launch screen fades out over this long. */
-    private static final long EXIT_MS = 400;
+    private static final long EXIT_MS = 700;
 
     // Launch logo state for this start of the app (LaunchScreenPlugin).
     private static volatile boolean webReady;
