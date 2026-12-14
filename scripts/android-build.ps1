@@ -12,10 +12,24 @@ if (Test-Path -LiteralPath $portableJdkRoot) {
         Sort-Object Name -Descending |
         Select-Object -First 1
 }
+# Gradle 8.14 runs on Java 17-24, so look for an installed JDK 21 next.
+# Android Studio's own Java (jbr) is only the last resort: newer Android
+# Studio ships Java 25, which this Gradle can't run on.
+$installedJdk = $null
+$javaRoot = "C:\Program Files\Java"
+if (Test-Path -LiteralPath $javaRoot) {
+    $installedJdk = Get-ChildItem -LiteralPath $javaRoot -Directory -Filter "jdk-21*" |
+        Sort-Object Name -Descending |
+        Select-Object -First 1
+}
 $androidStudioJdk = "C:\Program Files\Android\Android Studio\jbr"
 
 if ($portableJdk) {
     $env:JAVA_HOME = $portableJdk.FullName
+    $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+}
+elseif ($installedJdk) {
+    $env:JAVA_HOME = $installedJdk.FullName
     $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 }
 elseif (Test-Path -LiteralPath $androidStudioJdk) {
