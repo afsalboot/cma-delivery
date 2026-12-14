@@ -163,7 +163,7 @@ public class MainActivity extends BridgeActivity {
                 pin.add(sink);
             }
 
-            // The dark screen closes into the pin's point.
+            // The red screen closes into the pin's point.
             float radius = (float) Math.hypot(Math.max(tipX, screen.getWidth() - tipX), Math.max(tipY, screen.getHeight() - tipY));
             Animator close = ViewAnimationUtils.createCircularReveal(screen, Math.round(tipX), Math.round(tipY), radius, 0f);
             close.setDuration(480);
