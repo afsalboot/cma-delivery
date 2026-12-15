@@ -6,7 +6,6 @@ import toast from "react-hot-toast";
 import {
   FiArrowRight,
   FiCalendar,
-  FiCheckCircle,
   FiClock,
   FiCoffee,
   FiCreditCard,
@@ -102,8 +101,8 @@ const formatKg = (value) => {
   return `${kg.toLocaleString("en-IN", { maximumFractionDigits: kg >= 100 ? 0 : kg >= 10 ? 1 : 2 })} kg`;
 };
 
-const HotelKpi = ({ label, value, tone = "text-ink", index = 0 }) => (
-  <div className="animate-rise min-w-0 px-2 py-3 text-center" style={riseDelay(index + 1, 80)}>
+const HotelKpi = ({ label, value, tone = "text-ink" }) => (
+  <div className="min-w-0 px-2 py-3 text-center">
     <p className={`tabular truncate text-lg font-bold leading-tight ${tone}`}>{value}</p>
     <p className="mt-0.5 text-xs font-medium leading-tight text-muted">{label}</p>
   </div>
@@ -111,12 +110,16 @@ const HotelKpi = ({ label, value, tone = "text-ink", index = 0 }) => (
 
 const ROTATE_MS = 3500;
 
-// One hotel that owes at a time, changing by itself every few seconds (from
-// the biggest due down). Tap it to open that hotel; tap a dot to jump.
-function OwingHotelTicker({ hotels }) {
+// Hotels card: one hotel at a time with its own numbers (owes, chicken given,
+// received), changing by itself every few seconds, biggest due first. Tap a
+// dot to jump to a hotel. Nothing here opens another page (use the Hotels
+// shortcut for that). Loads on its own so the dashboard never waits for it.
+function HotelsCard() {
+  // Shared with the Hotels page (cached; refreshed in the background).
+  const { data } = useHotelsList();
   const [index, setIndex] = useState(0);
+  const hotels = data?.hotels || [];
   const count = hotels.length;
-  const current = hotels[index % count];
 
   useEffect(() => {
     if (count < 2) return undefined;
@@ -126,108 +129,83 @@ function OwingHotelTicker({ hotels }) {
     return () => clearInterval(timer);
   }, [count, index]);
 
-  return (
-    <div className="border-b border-line">
-      <Link
-        key={current._id}
-        href={`/hotels/${current._id}`}
-        className="animate-rise flex items-center gap-3 px-4 py-3 transition hover:bg-surface-2"
-      >
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-danger-soft text-base font-bold text-danger">
-          {String(current.name || "?").trim().charAt(0).toUpperCase()}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold text-ink">{current.name}</span>
-          <span className="block truncate text-xs text-subtle">
-            {current.oldestDueDays != null && current.oldestDueDays > 0
-              ? `Oldest unpaid ${plural(current.oldestDueDays, "day")}`
-              : current.place || "Owes now"}
-          </span>
-        </span>
-        <span className="shrink-0 text-right">
-          <span className="tabular block text-lg font-bold leading-tight text-danger">{formatCurrency(current.pending)}</span>
-          <span className="block text-[11px] font-medium text-subtle">owes</span>
-        </span>
-      </Link>
-      {count > 1 && (
-        <div className="flex items-center justify-center gap-1.5 pb-2.5">
-          {hotels.map((hotel, dot) => (
-            <button
-              key={hotel._id}
-              type="button"
-              aria-label={`Show ${hotel.name}`}
-              onClick={() => setIndex(dot)}
-              className={cn(
-                "h-1.5 rounded-full transition-all",
-                dot === index % count ? "w-4 bg-danger" : "w-1.5 bg-surface-3 hover:bg-line",
-              )}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// Hotels card: who owes now (changes by itself), then three totals. Loads on
-// its own so the dashboard never waits for it.
-function HotelsCard() {
-  // Shared with the Hotels page (cached; refreshed in the background).
-  const { data } = useHotelsList();
-
   if (!data) {
     return null;
   }
 
-  const hotels = data.hotels || [];
-
-  if (hotels.length === 0) {
+  if (count === 0) {
     return (
-      <Link
-        href="/hotels"
-        className="animate-rise flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:bg-surface-2 active:scale-[0.99]"
-      >
+      <Card className="animate-rise flex items-center gap-3 p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
           <FiCoffee size={19} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-ink">Hotels</span>
-          <span className="block text-sm text-subtle">Add the hotels you supply</span>
+          <span className="block text-sm text-subtle">No hotels added yet</span>
         </span>
-        <FiArrowRight className="shrink-0 text-subtle" />
-      </Link>
+      </Card>
     );
   }
 
-  const { totals } = data;
-  const owing = hotels.filter((hotel) => hotel.pending > 0).sort((a, b) => b.pending - a.pending);
+  const active = index % count;
+  const hotel = hotels[active];
   const money = (amount) => <AnimatedNumber value={amount} format={(value) => formatCurrencyShort(Math.round(value))} />;
+  const owes = Number(hotel.pending || 0);
 
   return (
     <Card className="animate-rise overflow-hidden">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <FiCoffee className="shrink-0 text-accent" size={16} />
         <span className="flex-1 text-sm font-semibold text-ink">Hotels</span>
-        {owing.length > 0 && (
-          <span className="text-xs font-medium text-subtle">{plural(owing.length, "hotel")} owe</span>
+        {count > 1 && (
+          <span className="tabular text-xs font-medium text-subtle">
+            {active + 1} / {count}
+          </span>
         )}
       </div>
-      {owing.length > 0 ? (
-        <OwingHotelTicker hotels={owing} />
-      ) : (
-        <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm font-medium text-success">
-          <FiCheckCircle size={16} /> All hotels have paid
+      <div key={hotel._id} className="animate-rise">
+        <div className="flex items-center gap-3 px-4 pt-3">
+          <span
+            className={cn(
+              "grid size-10 shrink-0 place-items-center rounded-xl text-base font-bold",
+              owes > 0 ? "bg-danger-soft text-danger" : "bg-success-soft text-success",
+            )}
+          >
+            {String(hotel.name || "?").trim().charAt(0).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-semibold text-ink">{hotel.name}</span>
+            <span className="block truncate text-xs text-subtle">
+              {owes <= 0
+                ? "All paid"
+                : hotel.oldestDueDays > 0
+                  ? `Oldest unpaid ${plural(hotel.oldestDueDays, "day")}`
+                  : hotel.place || "Owes now"}
+            </span>
+          </span>
+        </div>
+        <div className="grid grid-cols-3 divide-x divide-line">
+          <HotelKpi label="Owes" value={money(Math.max(0, owes))} tone={owes > 0 ? "text-danger" : "text-success"} />
+          <HotelKpi label="Chicken given" value={money(hotel.supplied)} />
+          <HotelKpi label="Received" value={money(hotel.received)} tone="text-success" />
+        </div>
+      </div>
+      {count > 1 && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-line px-4 py-2.5">
+          {hotels.map((item, dot) => (
+            <button
+              key={item._id}
+              type="button"
+              aria-label={`Show ${item.name}`}
+              onClick={() => setIndex(dot)}
+              className={cn(
+                "h-1.5 rounded-full transition-all",
+                dot === active ? "w-4 bg-brand" : "w-1.5 bg-surface-3 hover:bg-line",
+              )}
+            />
+          ))}
         </div>
       )}
-      <Link href="/hotels" className="grid grid-cols-3 divide-x divide-line transition hover:bg-surface-2">
-        <HotelKpi
-          label="Owes now"
-          value={money(totals.pending)}
-          tone={totals.pending > 0 ? "text-danger" : "text-success"}
-        />
-        <HotelKpi label="Chicken given" index={1} value={money(totals.supplied)} />
-        <HotelKpi label="Received" index={2} value={money(totals.received)} tone="text-success" />
-      </Link>
     </Card>
   );
 }

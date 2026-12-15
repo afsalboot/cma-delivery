@@ -183,6 +183,13 @@ export const getHotelsSummaryService = async ({ asOf = new Date() } = {}) => {
       const result = allocate(accountOf(hotel, byHotel.get(hotel._id), asOf));
       const lastEntry = byHotel.get(hotel._id).at(-1);
       const lastSupply = byHotel.get(hotel._id).findLast((entry) => entry.type === "supply");
+      const sumOf = (type) =>
+        Math.round(
+          byHotel
+            .get(hotel._id)
+            .filter((entry) => entry.type === type)
+            .reduce((sum, entry) => sum + Number(entry.amount || 0) * 100, 0),
+        ) / 100;
 
       return {
         ...hotel,
@@ -193,25 +200,17 @@ export const getHotelsSummaryService = async ({ asOf = new Date() } = {}) => {
         unpaidBills: result.bills.filter((bill) => bill.dueAmount > 0).length,
         lastActivity: lastEntry?.date || hotel.openingBalanceDate,
         lastBill: lastSupply ? { date: lastSupply.date, amount: Number(lastSupply.amount || 0) } : null,
+        // All time, this hotel only: chicken given (bills) and money received.
+        supplied: sumOf("supply"),
+        received: sumOf("payment"),
       };
     })
     .sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
 
   const withDues = rows.filter((row) => row.pending > 0);
-  const known = new Set(list.map((hotel) => hotel._id));
-  const sumOf = (type) =>
-    Math.round(
-      entries
-        .filter((entry) => entry.type === type && known.has(entry.hotelId))
-        .reduce((sum, entry) => sum + Number(entry.amount || 0) * 100, 0),
-    ) / 100;
-
   return {
     hotels: rows,
     totals: {
-      // All time: chicken given (supply bills) and money received.
-      supplied: sumOf("supply"),
-      received: sumOf("payment"),
       pending: Math.round(withDues.reduce((sum, row) => sum + row.pending * 100, 0)) / 100,
       hotelsWithDues: withDues.length,
       advance: Math.round(rows.reduce((sum, row) => sum + row.advance * 100, 0)) / 100,
