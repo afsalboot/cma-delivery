@@ -37,6 +37,7 @@ export const useDashboard = () => {
     todayPending: fresh?.dashboard.todayPending ?? [],
     todayCredit: fresh?.dashboard.todayCredit ?? [],
     customerCredits: fresh?.dashboard.customerCredits ?? [],
+    sales: fresh?.dashboard.sales ?? null,
     dailyReport: fresh?.daily ?? null,
     monthlyReport: fresh?.monthly ?? null,
     dailyChart: fresh?.dailyChart ?? [],

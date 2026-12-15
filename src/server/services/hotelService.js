@@ -198,10 +198,20 @@ export const getHotelsSummaryService = async ({ asOf = new Date() } = {}) => {
     .sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
 
   const withDues = rows.filter((row) => row.pending > 0);
+  const known = new Set(list.map((hotel) => hotel._id));
+  const sumOf = (type) =>
+    Math.round(
+      entries
+        .filter((entry) => entry.type === type && known.has(entry.hotelId))
+        .reduce((sum, entry) => sum + Number(entry.amount || 0) * 100, 0),
+    ) / 100;
 
   return {
     hotels: rows,
     totals: {
+      // All time: chicken given (supply bills) and money received.
+      supplied: sumOf("supply"),
+      received: sumOf("payment"),
       pending: Math.round(withDues.reduce((sum, row) => sum + row.pending * 100, 0)) / 100,
       hotelsWithDues: withDues.length,
       advance: Math.round(rows.reduce((sum, row) => sum + row.advance * 100, 0)) / 100,

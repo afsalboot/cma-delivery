@@ -116,6 +116,14 @@ export const hotelBills = {
     return rows.map(toBill);
   },
 
+  /** Bills dated on or after an IST day key (Home: kg sold this month). */
+  async listSince(dateKey) {
+    const rows = await selectAll(() =>
+      db().from("hotel_bills").select("id, hotel_id, date, items, amount").gte("date", dateKey).order("date").order("id"),
+    );
+    return rows.map(toBill);
+  },
+
   async get(id) {
     return toBill(unwrap(await db().from("hotel_bills").select("*").eq("id", id).maybeSingle()));
   },

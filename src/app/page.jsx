@@ -5,12 +5,16 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import {
   FiArrowRight,
+  FiCalendar,
+  FiCheckCircle,
   FiClock,
   FiCoffee,
   FiCreditCard,
   FiNavigation,
+  FiPackage,
   FiPlus,
   FiRefreshCw,
+  FiShoppingBag,
   FiSmartphone,
 } from "react-icons/fi";
 
@@ -92,22 +96,80 @@ const QuickLinks = () => {
   );
 };
 
-// Count-up text for days: never shows "0 day" on the way up (starts at 1 when
-// the real value is 1 or more) and picks day/days for each step.
-const dayCount = (target) => (value) => {
-  const days = target >= 1 ? Math.max(1, Math.round(value)) : Math.round(value);
-  return `${days} ${days === 1 ? "day" : "days"}`;
+/** 12.5 → "12.5 kg", 3.25 → "3.25 kg", 0 → "0 kg". */
+const formatKg = (value) => {
+  const kg = Number(value || 0);
+  return `${kg.toLocaleString("en-IN", { maximumFractionDigits: kg >= 100 ? 0 : kg >= 10 ? 1 : 2 })} kg`;
 };
 
-const HotelKpi = ({ label, value, hint, tone = "text-ink", index = 0 }) => (
+const HotelKpi = ({ label, value, tone = "text-ink", index = 0 }) => (
   <div className="animate-rise min-w-0 px-2 py-3 text-center" style={riseDelay(index + 1, 80)}>
     <p className={`tabular truncate text-lg font-bold leading-tight ${tone}`}>{value}</p>
     <p className="mt-0.5 text-xs font-medium leading-tight text-muted">{label}</p>
-    {hint && <p className="mt-0.5 truncate text-[11px] leading-tight text-subtle">{hint}</p>}
   </div>
 );
 
-// Hotels card: three hotel numbers at a glance; tap to open Hotels. Loads on
+const ROTATE_MS = 3500;
+
+// One hotel that owes at a time, changing by itself every few seconds (from
+// the biggest due down). Tap it to open that hotel; tap a dot to jump.
+function OwingHotelTicker({ hotels }) {
+  const [index, setIndex] = useState(0);
+  const count = hotels.length;
+  const current = hotels[index % count];
+
+  useEffect(() => {
+    if (count < 2) return undefined;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") setIndex((value) => (value + 1) % count);
+    }, ROTATE_MS);
+    return () => clearInterval(timer);
+  }, [count, index]);
+
+  return (
+    <div className="border-b border-line">
+      <Link
+        key={current._id}
+        href={`/hotels/${current._id}`}
+        className="animate-rise flex items-center gap-3 px-4 py-3 transition hover:bg-surface-2"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-danger-soft text-base font-bold text-danger">
+          {String(current.name || "?").trim().charAt(0).toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold text-ink">{current.name}</span>
+          <span className="block truncate text-xs text-subtle">
+            {current.oldestDueDays != null && current.oldestDueDays > 0
+              ? `Oldest unpaid ${plural(current.oldestDueDays, "day")}`
+              : current.place || "Owes now"}
+          </span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="tabular block text-lg font-bold leading-tight text-danger">{formatCurrency(current.pending)}</span>
+          <span className="block text-[11px] font-medium text-subtle">owes</span>
+        </span>
+      </Link>
+      {count > 1 && (
+        <div className="flex items-center justify-center gap-1.5 pb-2.5">
+          {hotels.map((hotel, dot) => (
+            <button
+              key={hotel._id}
+              type="button"
+              aria-label={`Show ${hotel.name}`}
+              onClick={() => setIndex(dot)}
+              className={cn(
+                "h-1.5 rounded-full transition-all",
+                dot === index % count ? "w-4 bg-danger" : "w-1.5 bg-surface-3 hover:bg-line",
+              )}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Hotels card: who owes now (changes by itself), then three totals. Loads on
 // its own so the dashboard never waits for it.
 function HotelsCard() {
   // Shared with the Hotels page (cached; refreshed in the background).
@@ -138,45 +200,86 @@ function HotelsCard() {
   }
 
   const { totals } = data;
-  const oldest = hotels
-    .filter((hotel) => hotel.pending > 0 && hotel.oldestDueDays != null)
-    .sort((a, b) => b.oldestDueDays - a.oldestDueDays)[0];
+  const owing = hotels.filter((hotel) => hotel.pending > 0).sort((a, b) => b.pending - a.pending);
+  const money = (amount) => <AnimatedNumber value={amount} format={(value) => formatCurrencyShort(Math.round(value))} />;
 
   return (
-    <Link
-      href="/hotels"
-      className="animate-rise block overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition hover:bg-surface-2 active:scale-[0.99]"
-    >
-      <span className="flex items-center gap-2 border-b border-line px-4 py-2.5">
+    <Card className="animate-rise overflow-hidden">
+      <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <FiCoffee className="shrink-0 text-accent" size={16} />
         <span className="flex-1 text-sm font-semibold text-ink">Hotels</span>
-        <span className="text-xs font-medium text-subtle">See all</span>
-        <FiArrowRight className="shrink-0 text-subtle" size={14} />
-      </span>
-      <span className="grid grid-cols-3 divide-x divide-line">
+        {owing.length > 0 && (
+          <span className="text-xs font-medium text-subtle">{plural(owing.length, "hotel")} owe</span>
+        )}
+      </div>
+      {owing.length > 0 ? (
+        <OwingHotelTicker hotels={owing} />
+      ) : (
+        <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm font-medium text-success">
+          <FiCheckCircle size={16} /> All hotels have paid
+        </div>
+      )}
+      <Link href="/hotels" className="grid grid-cols-3 divide-x divide-line transition hover:bg-surface-2">
         <HotelKpi
-          label="To collect"
-          value={<AnimatedNumber value={totals.pending} format={(amount) => formatCurrencyShort(Math.round(amount))} />}
-          hint={totals.hotelsWithDues > 0 ? plural(totals.hotelsWithDues, "hotel") : "All paid"}
+          label="Owes now"
+          value={money(totals.pending)}
           tone={totals.pending > 0 ? "text-danger" : "text-success"}
         />
-        <HotelKpi
-          label="Late (15+ days)"
-          index={1}
-          value={<AnimatedNumber value={totals.overdue15} format={Math.round} />}
-          hint={totals.overdue15 > 0 ? "Ask them to pay" : "None late"}
-          tone={totals.overdue15 > 0 ? "text-warning" : "text-ink"}
-        />
-        <HotelKpi
-          label="Oldest unpaid"
-          index={2}
-          value={
-            oldest ? <AnimatedNumber value={oldest.oldestDueDays} format={dayCount(oldest.oldestDueDays)} /> : "-"
-          }
-          hint={oldest ? oldest.name : "Nothing unpaid"}
-        />
-      </span>
-    </Link>
+        <HotelKpi label="Chicken given" index={1} value={money(totals.supplied)} />
+        <HotelKpi label="Received" index={2} value={money(totals.received)} tone="text-success" />
+      </Link>
+    </Card>
+  );
+}
+
+// Today's orders and chicken sold (kg), customers + hotels.
+function TodaySalesCard({ sales }) {
+  if (!sales) {
+    return null;
+  }
+
+  const { today, month } = sales;
+  const kgSplit = [
+    today.customerKg > 0 && `Customers ${formatKg(today.customerKg)}`,
+    today.hotelKg > 0 && `Hotels ${formatKg(today.hotelKg)}`,
+  ].filter(Boolean);
+
+  return (
+    <Card className="animate-rise order-1 overflow-hidden">
+      <div className="grid grid-cols-3 divide-x divide-line">
+        <div className="p-3">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-subtle">
+            <FiShoppingBag size={13} /> Orders today
+          </p>
+          <p className="tabular mt-0.5 text-xl font-bold text-ink">
+            <AnimatedNumber value={today.orders} format={Math.round} />
+          </p>
+          <p className="truncate text-[11px] text-subtle">
+            {today.hotelBills > 0 ? `+ ${plural(today.hotelBills, "hotel bill")}` : "Customer orders"}
+          </p>
+        </div>
+        <div className="p-3">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-subtle">
+            <FiPackage size={13} /> Chicken today
+          </p>
+          <p className="tabular mt-0.5 text-xl font-bold text-brand-text">
+            <AnimatedNumber value={today.kg} format={formatKg} />
+          </p>
+          <p className="truncate text-[11px] text-subtle" title={kgSplit.join(" · ")}>
+            {kgSplit.length > 0 ? kgSplit.join(" · ") : "Nothing sold yet"}
+          </p>
+        </div>
+        <div className="p-3">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-subtle">
+            <FiCalendar size={13} /> This month
+          </p>
+          <p className="tabular mt-0.5 text-xl font-bold text-ink">
+            <AnimatedNumber value={month.kg} format={formatKg} />
+          </p>
+          <p className="truncate text-[11px] text-subtle">{plural(month.orders, "order")}</p>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -187,7 +290,7 @@ export default function Home() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const { stats, todayPending, todayCredit, customerCredits, loading, loadDashboard } =
+  const { stats, todayPending, todayCredit, customerCredits, sales, loading, loadDashboard } =
     useDashboard();
   const { submitPayment, loading: paymentLoading } = usePayment();
 
@@ -283,6 +386,8 @@ export default function Home() {
           </div>
         </div>
       </Card>
+
+      <TodaySalesCard sales={sales} />
 
       <div className="order-2 grid grid-cols-[2fr_1fr] gap-3">
         <Button href="/deliveries/new" size="lg" block icon={FiPlus}>

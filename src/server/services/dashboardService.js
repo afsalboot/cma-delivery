@@ -1,5 +1,6 @@
 import { deliveries } from "../db";
-import { istDateKey, istStartOfToday } from "@/lib/ist";
+import { hotelBills } from "../db/hotels";
+import { istDateKey, istMonthKey, istStartOfMonth, istStartOfToday } from "@/lib/ist";
 import { getDuesService } from "./duesService";
 import {
   REPORT_COLUMNS,
@@ -73,6 +74,43 @@ export const getCustomerCreditOrdersService = async () => {
   });
 };
 
+const num = (value) => Number(value || 0);
+const kgOfItems = (items) =>
+  (items || []).reduce((sum, item) => sum + num(item.kg) * Math.max(1, num(item.quantity) || 1), 0);
+
+/**
+ * Today's orders and chicken sold (kg) for Home: customer orders plus hotel
+ * bills, today and this month (IST). Kg comes from items entered by kg.
+ */
+export const getSalesSummaryService = async (now = new Date()) => {
+  const todayKey = istDateKey(now);
+  const [monthOrders, monthBills] = await Promise.all([
+    deliveries.find({
+      columns: "id, created_at, items",
+      filter: (query) => query.gte("created_at", istStartOfMonth(now).toISOString()),
+    }),
+    hotelBills.listSince(`${istMonthKey(now)}-01`).catch(() => []),
+  ]);
+
+  const todayOrders = monthOrders.filter((order) => istDateKey(order.createdAt) === todayKey);
+  const todayBills = monthBills.filter((bill) => bill.date === todayKey);
+  const kg = (rows) => round2(rows.reduce((sum, row) => sum + kgOfItems(row.items), 0));
+
+  return {
+    today: {
+      orders: todayOrders.length,
+      hotelBills: todayBills.length,
+      customerKg: kg(todayOrders),
+      hotelKg: kg(todayBills),
+      kg: round2(kg(todayOrders) + kg(todayBills)),
+    },
+    month: {
+      kg: round2(kg(monthOrders) + kg(monthBills)),
+      orders: monthOrders.length,
+    },
+  };
+};
+
 /**
  * Everything the dashboard and reports screens need, in one request.
  * The orders table is read once (summary columns) and every stat, report and
@@ -80,13 +118,17 @@ export const getCustomerCreditOrdersService = async () => {
  * alongside. Replaces five separate requests that each read every order.
  */
 export const getDashboardBundleService = async () => {
-  const [summaryRows, payments, dues, todayPending, todayCredit, customerCredits] = await Promise.all([
+  const [summaryRows, payments, dues, todayPending, todayCredit, customerCredits, sales] = await Promise.all([
     deliveries.find({ columns: REPORT_COLUMNS, ascending: true }),
     loadPaymentsByDelivery(),
     getDuesService(),
     getTodayPendingOrdersService(),
     getTodayCreditOrdersService(),
     getCustomerCreditOrdersService(),
+    getSalesSummaryService().catch((error) => {
+      console.error("Sales summary failed", error);
+      return null;
+    }),
   ]);
 
   const [stats, daily, monthly, dailyChart, monthlyChart] = await Promise.all([
@@ -100,7 +142,7 @@ export const getDashboardBundleService = async () => {
   return {
     // IST day these numbers belong to; the app drops data from another day.
     dateKey: istDateKey(),
-    dashboard: { stats, todayPending, todayCredit, customerCredits },
+    dashboard: { stats, todayPending, todayCredit, customerCredits, sales },
     daily,
     monthly,
     dailyChart,
