@@ -110,6 +110,10 @@ const HotelKpi = ({ label, value, tone = "text-ink" }) => (
 
 const ROTATE_MS = 3500;
 
+// "Change to give back" orders are paid, but money is still owed to the
+// customer: violet (same as "Change to give" above), not the paid green.
+const GIVE_BACK = { tone: "accent", label: "Give back" };
+
 // Hotels card: one hotel at a time with its own numbers (owes, chicken given,
 // received), changing by itself every few seconds, biggest due first. Tap a
 // dot to jump to a hotel. Nothing here opens another page (use the Hotels
@@ -149,7 +153,7 @@ function HotelsCard() {
 
   const active = index % count;
   const hotel = hotels[active];
-  const money = (amount) => <AnimatedNumber value={amount} format={(value) => formatCurrencyShort(Math.round(value))} />;
+  const money = (amount) => formatCurrencyShort(Math.round(Number(amount || 0)));
   const owes = Number(hotel.pending || 0);
 
   return (
@@ -481,6 +485,7 @@ export default function Home() {
                 order={order}
                 amount={order.customerCredit}
                 amountLabel="to give back"
+                statusOverride={GIVE_BACK}
               />
             ))}
           </div>

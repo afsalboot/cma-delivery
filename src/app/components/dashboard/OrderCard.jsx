@@ -12,6 +12,8 @@ import {
 } from "@/utils/orderStatus";
 import { Avatar, Badge, Button, Card } from "../ui/kit";
 
+const toneText = { accent: "text-accent", warning: "text-warning", info: "text-info", danger: "text-danger" };
+
 // The standard way an order is shown in every list. Tapping the card opens the
 // order; the optional button collects payment without leaving the list.
 export default function OrderCard({
@@ -21,8 +23,10 @@ export default function OrderCard({
   onPayment,
   amountLabel,
   amount,
+  // Optional { tone, label } in place of the paid/unpaid status (e.g. change to give back).
+  statusOverride,
 }) {
-  const status = getOrderStatus(order);
+  const status = statusOverride || getOrderStatus(order);
   const due = getDueAmount(order);
   const open = isOrderOpen(order);
   const displayAmount = amount ?? order.totalAmount;
@@ -60,7 +64,9 @@ export default function OrderCard({
 
         {/* Right: fixed-width money column, identical in every card. */}
         <div className="flex min-w-20 shrink-0 flex-col items-end gap-1 text-right">
-          <p className="tabular text-base font-bold text-ink">{formatCurrency(displayAmount)}</p>
+          <p className={`tabular text-base font-bold ${statusOverride ? toneText[statusOverride.tone] || "text-ink" : "text-ink"}`}>
+            {formatCurrency(displayAmount)}
+          </p>
           <Badge tone={status.tone}>{status.label}</Badge>
           {amountLabel ? (
             <span className="text-sm text-subtle">{amountLabel}</span>
