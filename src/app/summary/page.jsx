@@ -20,6 +20,7 @@ import {
 import { addHandover, getCashSummary, removeHandover } from "@/service/cashApi";
 import { SHOP } from "@/utils/shop";
 import { getErrorMessage } from "@/utils/errorMessage";
+import { useQuery } from "@/utils/queryCache";
 import { formatCurrency, formatCurrencyShort, formatDate, formatTime, plural } from "@/utils/format";
 import { openWhatsappText } from "@/utils/shareBill";
 import { useShopSettings } from "@/utils/shopSettings";
@@ -97,8 +98,6 @@ export default function SummaryPage() {
   const settings = useShopSettings();
 
   const [offset, setOffset] = useState(0);
-  const [cash, setCash] = useState(null);
-  const [cashError, setCashError] = useState("");
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [handoverSaving, setHandoverSaving] = useState(false);
   const [undoTarget, setUndoTarget] = useState(null);
@@ -108,29 +107,14 @@ export default function SummaryPage() {
   const { from, to } = useMemo(() => dayRange(offset), [offset]);
   const label = dayLabel(offset, from);
 
-  const loadCash = useCallback(async () => {
-    try {
-      setCash(await getCashSummary(from, to));
-      setCashError("");
-    } catch (error) {
-      setCashError(getErrorMessage(error, "Couldn't load cash details"));
-    }
-  }, [from, to]);
-
-  useEffect(() => {
-    let active = true;
-    getCashSummary(from, to)
-      .then((data) => {
-        if (active) {
-          setCash(data);
-          setCashError("");
-        }
-      })
-      .catch((error) => active && setCashError(getErrorMessage(error, "Couldn't load cash details")));
-    return () => {
-      active = false;
-    };
-  }, [from, to]);
+  // Cached per day: going back to a day (or this page) shows at once and
+  // refreshes in the background. Saving an order or payment marks "cash" stale.
+  const {
+    data: cash,
+    error: cashLoadError,
+    refetch: loadCash,
+  } = useQuery(`cash:summary:${from.getTime()}:${to.getTime()}`, () => getCashSummary(from, to), { staleTime: 15000 });
+  const cashError = cashLoadError && !cash ? getErrorMessage(cashLoadError, "Couldn't load cash details") : "";
 
   // Day's orders and who owes come with the cash summary (worked out on the
   // server with the shared dues rule), so this page never loads every order.

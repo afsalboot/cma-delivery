@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { FiFileText, FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
@@ -8,6 +8,7 @@ import { FiFileText, FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
 import { getAccounts } from "@/service/accountApi";
 import { getCustomer } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
+import { useQuery } from "@/utils/queryCache";
 import { formatCurrency, formatDateHeading, getDateKey, plural } from "@/utils/format";
 import TransactionRow from "../../components/accounts/TransactionRow";
 import PageLoader from "../../components/ui/Loader";
@@ -24,37 +25,27 @@ import {
 export default function CustomerDetailPage() {
   const params = useParams();
   const customerId = params?.id;
-  const [customer, setCustomer] = useState(null);
-  const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const loadCustomerHistory = useCallback(async () => {
-    if (!customerId) {
-      return;
-    }
-
-    try {
-      setLoading(true);
+  // Cached: a second visit shows at once and refreshes in the background.
+  // Saving an order or a payment marks "customer:" stale (markOrderTotalsStale).
+  const { data, error, loading } = useQuery(
+    customerId ? `customer:${customerId}:history` : null,
+    async () => {
       const [customerData, accountsData] = await Promise.all([
         getCustomer(customerId),
         getAccounts({ customerId, limit: 0 }),
       ]);
-
-      setCustomer(customerData);
-      setTransactions(accountsData.data?.transactions || []);
-    } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error, "Couldn't load this customer. Pull down to try again."));
-    } finally {
-      setLoading(false);
-    }
-  }, [customerId]);
+      return { customer: customerData, transactions: accountsData.data?.transactions || [] };
+    },
+    { staleTime: 15000 },
+  );
+  const customer = data?.customer || null;
+  const transactions = useMemo(() => data?.transactions || [], [data]);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(loadCustomerHistory, 0);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [loadCustomerHistory]);
+    if (error && !data) {
+      toast.error(getErrorMessage(error, "Couldn't load this customer. Pull down to try again."));
+    }
+  }, [error, data]);
 
   const groupedTransactions = useMemo(
     () =>
