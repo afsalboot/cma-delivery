@@ -31,7 +31,6 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PageLoader from "../../components/ui/Loader";
 import {
   Avatar,
-  Badge,
   Button,
   Card,
   CardHeader,
@@ -41,6 +40,7 @@ import {
   PageHeader,
   Row,
 } from "../../components/ui/kit";
+import StatusBadge from "../../components/ui/StatusBadge";
 
 export default function DeliveryDetailPage() {
   const { id } = useParams();
@@ -144,7 +144,7 @@ export default function DeliveryDetailPage() {
               {formatCurrency(canCollectPayment ? dueAmount : totalAmount)}
             </p>
           </div>
-          <Badge tone={status.tone} className="mt-1 px-3 py-1 text-sm">{status.label}</Badge>
+          <StatusBadge status={status} className="mt-1 px-3 py-1 text-sm" />
         </div>
 
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-3">

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiFileText, FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
+import { FiEdit2, FiFileText, FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
 
 import { getAccounts } from "@/service/accountApi";
 import { getCustomer } from "@/service/customerApi";
@@ -11,6 +11,8 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { useQuery } from "@/utils/queryCache";
 import { formatCurrency, formatDateHeading, getDateKey, plural } from "@/utils/format";
 import TransactionRow from "../../components/accounts/TransactionRow";
+import DeletePaymentDialog from "../../components/accounts/DeletePaymentDialog";
+import ChangePlaceSheet from "../../components/places/ChangePlaceSheet";
 import PageLoader from "../../components/ui/Loader";
 import {
   Avatar,
@@ -25,6 +27,8 @@ import {
 export default function CustomerDetailPage() {
   const params = useParams();
   const customerId = params?.id;
+  const [deleting, setDeleting] = useState(null);
+  const [changingPlace, setChangingPlace] = useState(false);
   // Cached: a second visit shows at once and refreshes in the background.
   // Saving an order or a payment marks "customer:" stale (markOrderTotalsStale).
   const { data, error, loading } = useQuery(
@@ -88,11 +92,16 @@ export default function CustomerDetailPage() {
           <Avatar name={customer?.name} className="size-13 text-base" tone={due > 0 ? "danger" : "brand"} />
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-xl font-bold text-ink">{customer?.name || "Customer"}</h2>
-            {customer?.place && (
-              <p className="flex items-center gap-1 truncate text-sm text-muted">
-                <FiMapPin size={13} className="shrink-0" /> {customer.place}
-              </p>
-            )}
+            <button
+              type="button"
+              onClick={() => customer && setChangingPlace(true)}
+              className="flex max-w-full items-center gap-1 truncate text-sm text-muted hover:text-ink"
+              title="Change place"
+            >
+              <FiMapPin size={13} className="shrink-0" />
+              <span className="truncate">{customer?.place || "Add place"}</span>
+              <FiEdit2 size={12} className="shrink-0 text-subtle" />
+            </button>
             {customer?.gpayNames?.length > 0 && (
               <p className="truncate text-xs text-subtle" title="Names their GPay money comes under">
                 GPay: {customer.gpayNames.join(", ")}
@@ -146,13 +155,16 @@ export default function CustomerDetailPage() {
               </p>
               <div className="divide-y divide-line">
                 {group.transactions.map((transaction) => (
-                  <TransactionRow key={transaction._id} transaction={transaction} />
+                  <TransactionRow key={transaction._id} transaction={transaction} onDelete={setDeleting} />
                 ))}
               </div>
             </div>
           ))
         )}
       </Card>
+
+      <DeletePaymentDialog transaction={deleting} onClose={() => setDeleting(null)} />
+      <ChangePlaceSheet customer={changingPlace ? customer : null} onClose={() => setChangingPlace(false)} />
     </Page>
   );
 }

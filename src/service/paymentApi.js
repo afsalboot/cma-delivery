@@ -83,3 +83,6 @@ export const massPay = async (payload) => {
 
 // Customers who owe, with GPay names and open orders (to tell who sent a payment).
 export const getOpenPayers = async () => (await api.get("/payments/open-payers")).data.data;
+
+// Remove one payment entry saved by mistake.
+export const deletePayment = async (transactionId) => (await api.delete(`/payments/${transactionId}`)).data.data;

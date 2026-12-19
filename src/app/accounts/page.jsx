@@ -9,6 +9,7 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency, formatDateHeading, getDateKey, plural } from "@/utils/format";
 import TransactionRow from "../components/accounts/TransactionRow";
+import DeletePaymentDialog from "../components/accounts/DeletePaymentDialog";
 import PageLoader from "../components/ui/Loader";
 import {
   Button,
@@ -50,6 +51,7 @@ const emptyAccounts = {
 
 export default function AccountsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [deleting, setDeleting] = useState(null);
   const [filters, setFilters] = useState(emptyFilters);
   // Typing in search waits a moment; every other filter applies at once, and
   // the first load starts immediately (cached: revisits show data at once).
@@ -207,7 +209,7 @@ export default function AccountsPage() {
               <p className="border-b border-line bg-surface-2 px-4 py-1.5 text-sm font-semibold text-muted">{group.label}</p>
               <div className="divide-y divide-line border-b border-line last:border-b-0">
                 {group.transactions.map((transaction) => (
-                  <TransactionRow key={transaction._id} transaction={transaction} showCustomer />
+                  <TransactionRow key={transaction._id} transaction={transaction} showCustomer onDelete={setDeleting} />
                 ))}
               </div>
             </div>
@@ -227,6 +229,8 @@ export default function AccountsPage() {
           Show more ({accounts.totalCount - accounts.transactions.length} left)
         </Button>
       )}
+
+      <DeletePaymentDialog transaction={deleting} onClose={() => setDeleting(null)} onDeleted={() => loadAccounts()} />
 
       <Sheet
         open={filtersOpen}

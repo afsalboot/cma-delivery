@@ -18,7 +18,8 @@ import { useQuery } from "@/utils/queryCache";
 
 import PageLoader from "../components/ui/Loader";
 import { usePlaces } from "../components/places/PlacePicker";
-import { Badge, Button, Card, ChipGroup, EmptyState, Page, PageHeader, cn } from "../components/ui/kit";
+import { Button, Card, ChipGroup, EmptyState, Page, PageHeader, cn } from "../components/ui/kit";
+import StatusBadge from "../components/ui/StatusBadge";
 
 // The order places are visited in, kept on the phone (place keys).
 const ROUTE_KEY = "cma.routeOrder";
@@ -298,9 +299,9 @@ export default function TodayRoutePage() {
                               person.orders.map((order) => {
                                 const status = getOrderStatus(order);
                                 return (
-                                  <Badge key={order._id} tone={status.tone}>
+                                  <StatusBadge key={order._id} status={status}>
                                     {formatCurrency(order.totalAmount)} · {status.label}
-                                  </Badge>
+                                  </StatusBadge>
                                 );
                               })
                             ) : (

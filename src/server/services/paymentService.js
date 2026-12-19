@@ -305,10 +305,16 @@ export const markCreditService = async (
 
   applyRoundedTotal(delivery, roundedTotalAmount);
 
-  delivery.paidAmount = 0;
-  delivery.creditAmount = delivery.totalAmount;
+  if (delivery.paymentStatus === "PAID") {
+    // Nothing left to owe (e.g. a late offline retry): leave it as it is.
+    return delivery;
+  }
+
+  // Money already received stays received: only the rest becomes pay later.
+  // (Resetting it to 0 here left the old payment row behind, so paying again
+  // recorded the same money twice.)
+  syncDeliveryPaymentState(delivery);
   delivery.paymentMethod = "SHOP_CREDIT";
-  delivery.paymentStatus = "PENDING";
 
   const [, savedDelivery] = await Promise.all([
     syncShopCreditTransaction({ delivery, customer, amount: delivery.creditAmount }),
@@ -372,6 +378,83 @@ export const markGpayLaterService = async (deliveryId, roundedTotalAmount = null
   await recalculateCustomerBalances(customer._id);
 
   return savedDelivery;
+};
+
+/**
+ * Delete one payment entry recorded by mistake (e.g. the same money saved
+ * twice). The order's paid amount goes down only by the part of this entry
+ * that the order really counts: an entry the order never counted (a duplicate
+ * whose money isn't in paidAmount) is just removed.
+ */
+export const deletePaymentService = async (transactionId) => {
+  const [entry] = await transactions.find({
+    filter: (query) => query.eq("id", transactionId),
+  });
+
+  if (!entry) {
+    throw new Error("This payment was already deleted. Pull down to refresh.");
+  }
+
+  if (!["PAYMENT", "PAYMENT_RECEIVED"].includes(entry.type)) {
+    throw new Error("Only received payments can be deleted here.");
+  }
+
+  const deliveryId = entry.delivery;
+  const customerId = entry.customer;
+  const delivery = deliveryId ? await deliveries.findById(deliveryId) : null;
+
+  if (delivery && Number(delivery.customerCredit || 0) > 0) {
+    throw new Error("Part of this money was kept as advance or change. Edit the order instead.");
+  }
+
+  let reducedBy = 0;
+
+  if (delivery) {
+    const otherPayments = (
+      await transactions.find({
+        filter: (query) =>
+          query.eq("delivery_id", deliveryId).in("type", ["PAYMENT", "PAYMENT_RECEIVED"]).neq("id", transactionId),
+      })
+    ).reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    const amount = Number(entry.amount || 0);
+    const paid = Number(delivery.paidAmount || 0);
+    // How much the payment rows say more than the order counts.
+    const extra = Math.max(0, otherPayments + amount - paid);
+
+    reducedBy = Math.min(paid, Math.max(0, amount - extra));
+  }
+
+  await transactions.deleteWhere((query) => query.eq("id", transactionId));
+
+  if (delivery && reducedBy > 0) {
+    delivery.paidAmount = Number(delivery.paidAmount || 0) - reducedBy;
+    syncDeliveryPaymentState(delivery);
+
+    if (delivery.paidAmount <= 0 && delivery.paymentMethod !== "SHOP_CREDIT") {
+      // Back to a plain "Not paid" order, as when it was created.
+      delivery.paidAmount = 0;
+      delivery.creditAmount = 0;
+      delivery.paymentMethod = null;
+      delivery.changeGiven = 0;
+    }
+
+    const keepsShopCredit = delivery.paymentMethod === "SHOP_CREDIT" || delivery.paymentStatus === "PARTIAL";
+
+    await Promise.all([
+      syncShopCreditTransaction({
+        delivery,
+        customer: { _id: customerId },
+        amount: keepsShopCredit ? delivery.creditAmount : 0,
+      }),
+      deliveries.save(delivery),
+    ]);
+  }
+
+  if (customerId) {
+    await recalculateCustomerBalances(customerId);
+  }
+
+  return { deleted: true, orderPaidReducedBy: reducedBy };
 };
 
 const orderTime = (delivery) =>

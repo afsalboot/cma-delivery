@@ -26,7 +26,6 @@ import { getOrderStatus } from "@/utils/orderStatus";
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import PageLoader from "../../../components/ui/Loader";
 import {
-  Badge,
   Button,
   Card,
   CardHeader,
@@ -40,6 +39,7 @@ import {
   Row,
   Segmented,
 } from "../../../components/ui/kit";
+import StatusBadge from "../../../components/ui/StatusBadge";
 
 const numericProps = (integer = false) => ({
   type: "text",
@@ -356,7 +356,7 @@ function EditOrderForm({ delivery }) {
           <CardHeader
             title="Payment"
             icon={FiCreditCard}
-            action={<Badge tone={status.tone}>{status.label}</Badge>}
+            action={<StatusBadge status={status} />}
           />
           <div className="space-y-4 p-4">
             <div className="divide-y divide-line rounded-xl bg-surface-2 px-4 py-1 text-[15px]">

@@ -52,23 +52,51 @@ export const getCustomerByIdService = async (id) => {
   return customer;
 };
 
+// Only the fields sent are changed (sending just { place } keeps the phone).
+// A new place also moves the customer's orders that were at the old place,
+// so the orders list, route and dues by area show where they live now.
 export const updateCustomerService = async (id, payload) => {
+  const has = (key) => Object.prototype.hasOwnProperty.call(payload, key);
   const name = payload.name?.trim();
   const phone = payload.phone?.trim();
-  const place = payload.place?.trim();
+  const place = String(payload.place || "").trim();
+  const before = has("place") ? await customers.findById(id) : null;
 
-  return await customers.update(id, {
+  const updated = await customers.update(id, {
     ...(name
       ? {
           name,
           normalizedName: normalizeText(name),
         }
       : {}),
-    place: place || "",
-    normalizedPlace: normalizeText(place),
-    phone: phone || null,
+    ...(has("place") ? { place, normalizedPlace: normalizeText(place) } : {}),
+    ...(has("phone") ? { phone: phone || null } : {}),
     ...(Array.isArray(payload.gpayNames) ? { gpayNamesText: joinGpayNames(payload.gpayNames) } : {}),
   });
+
+  const oldPlace = normalizeText(before?.place);
+
+  if (before && place && oldPlace !== normalizeText(place)) {
+    const orderIds = (
+      await deliveries.find({
+        columns: "id, place",
+        filter: (query) => query.eq("customer_id", id),
+      })
+    )
+      .filter((order) => {
+        const orderPlace = normalizeText(order.place);
+        return !orderPlace || orderPlace === oldPlace;
+      })
+      .map((order) => String(order._id));
+
+    if (orderIds.length > 0) {
+      await deliveries.updateWhere({ place }, (query) => query.in("id", orderIds));
+    }
+
+    return { ...updated, movedOrders: orderIds.length };
+  }
+
+  return updated;
 };
 
 /** Adds one GPay name (from a matched payment) without touching anything else. */

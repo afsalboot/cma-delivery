@@ -8,6 +8,7 @@ import {
   FiCornerUpLeft,
   FiEye,
   FiFileText,
+  FiMapPin,
   FiMoreVertical,
   FiTrash2,
   FiUser,
@@ -21,7 +22,8 @@ import {
   getOrderStatus,
   isOrderOpen,
 } from "@/utils/orderStatus";
-import { ActionSheet, Avatar, Badge, Button, Card, Checkbox, IconButton, cn } from "../ui/kit";
+import { ActionSheet, Avatar, Button, Card, Checkbox, IconButton, cn } from "../ui/kit";
+import StatusBadge from "../ui/StatusBadge";
 
 const orderDate = (order) => order.deliveryDate || order.createdAt;
 const byNewest = (a, b) => new Date(orderDate(b)) - new Date(orderDate(a));
@@ -56,6 +58,7 @@ export default function CustomerCard({
   onViewCustomer,
   onDelete,
   onDeleteCustomer,
+  onChangePlace,
   onPayment,
   onSettleCustomerCredit,
   onPayAll,
@@ -165,7 +168,7 @@ export default function CustomerCard({
         {/* Fixed-width money column so every card lines up the same. */}
         <div className="flex min-w-20 shrink-0 flex-col items-end gap-1 text-right">
           <p className="tabular text-base font-bold text-ink">{formatCurrency(dayTotal)}</p>
-          <Badge tone={groupStatus.tone}>{groupStatus.label}</Badge>
+          <StatusBadge status={groupStatus} />
           {dayDue > 0 && dayDue < dayTotal && (
             <span className="tabular text-sm font-semibold text-warning">Due {formatCurrency(dayDue)}</span>
           )}
@@ -203,7 +206,7 @@ export default function CustomerCard({
                     <button type="button" onClick={() => onView?.(order)} className="min-w-0 flex-1 text-left">
                       <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                         <span className="truncate">{order.invoiceNumber || "Order"}</span>
-                        <Badge tone={status.tone}>{status.label}</Badge>
+                        <StatusBadge status={status} />
                       </p>
                       <p className="mt-0.5 truncate text-sm text-muted">
                         {formatTime(orderDate(order))} · {getOrderItemsLabel(order)}
@@ -263,7 +266,7 @@ export default function CustomerCard({
                       <button type="button" onClick={() => onView?.(order)} className="min-w-0 flex-1 text-left">
                         <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                           <span className="truncate">{formatDate(orderDate(order))}</span>
-                          <Badge tone={status.tone}>{status.label}</Badge>
+                          <StatusBadge status={status} />
                         </p>
                         <p className="truncate text-sm text-muted">{order.invoiceNumber}</p>
                       </button>
@@ -363,6 +366,9 @@ export default function CustomerCard({
         subtitle={customer?.phone || customer?.place}
         items={[
           { label: "View all orders", icon: FiUser, onClick: () => onViewCustomer?.(customer, sortedOrders) },
+          ...(onChangePlace
+            ? [{ label: customer?.place ? `Change place (now ${customer.place})` : "Set place", icon: FiMapPin, onClick: () => onChangePlace(customer) }]
+            : []),
           {
             label: "Delete customer and all their orders",
             icon: FiTrash2,

@@ -14,7 +14,7 @@ import {
   FiShuffle,
   FiSmartphone,
 } from "react-icons/fi";
-import { MdOutlineSendToMobile } from "react-icons/md";
+import { FcGoogle } from "react-icons/fc";
 
 import { canPickContact, pickContactPhone, tidyPhone } from "@/utils/contactPicker";
 import { roundCashAmountDown, roundCashAmountUp } from "@/utils/paymentMath";
@@ -29,6 +29,12 @@ const methodStyles = {
   GPAY_LATER: "border-info bg-info-soft text-info",
   CUSTOMER_CREDIT: "border-accent bg-accent-soft text-accent",
 };
+
+// The two kinds of "pay later", picked after tapping Pay later.
+const payLaterKinds = [
+  { value: "SHOP_CREDIT", label: "Shop pay later", icon: FiClock, helper: "Add to their due" },
+  { value: "GPAY_LATER", label: "GPay later", icon: FcGoogle, helper: "They'll send it by GPay" },
+];
 
 const MethodButton = ({ item, active, onClick }) => {
   const Icon = item.icon;
@@ -138,8 +144,8 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
       { value: "CASH", label: "Cash", icon: FiDollarSign, helper: "Paid in cash" },
       { value: "GPAY", label: "GPay", icon: FiSmartphone, helper: "Paid online" },
       { value: "MIXED", label: "Cash + GPay", icon: FiShuffle, helper: "Split payment" },
-      { value: "SHOP_CREDIT", label: "Pay later", icon: FiClock, helper: "Add to their due" },
-      { value: "GPAY_LATER", label: "GPay later", icon: MdOutlineSendToMobile, helper: "They'll send it by GPay" },
+      // GPay later is chosen inside Pay later (see payLaterKinds).
+      { value: "SHOP_CREDIT", label: "Pay later", icon: FiClock, helper: "No money now" },
       ...(canUseCustomerCredit
         ? [
             {
@@ -397,12 +403,32 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
               <MethodButton
                 key={item.value}
                 item={item}
-                active={method === item.value}
-                onClick={() => handleMethodChange(item.value)}
+                active={method === item.value || (item.value === "SHOP_CREDIT" && method === "GPAY_LATER")}
+                onClick={() => {
+                  // Tapping Pay later again keeps the kind already picked.
+                  if (!(item.value === "SHOP_CREDIT" && noMoneyNow)) handleMethodChange(item.value);
+                }}
               />
             ))}
           </div>
         </div>
+
+        {/* Pay later: shop's due, or the customer sends it by GPay */}
+        {noMoneyNow && (
+          <div>
+            <p className="mb-2 text-sm font-semibold text-ink">How will they pay later?</p>
+            <div className="grid grid-cols-2 gap-2">
+              {payLaterKinds.map((item) => (
+                <MethodButton
+                  key={item.value}
+                  item={item}
+                  active={method === item.value}
+                  onClick={() => handleMethodChange(item.value)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* How much */}
         {method === "CUSTOMER_CREDIT" ? (
@@ -418,7 +444,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
         ) : method === "GPAY_LATER" ? (
           <div className="space-y-3">
             <p className="rounded-xl bg-info-soft p-3 text-[15px] text-info">
-              <MdOutlineSendToMobile className="mr-1.5 inline" />
+              <FcGoogle className="mr-1.5 inline" />
               No money now. Marked &quot;GPay later&quot; so you can check your GPay. Not added to the shop&apos;s pay later.
             </p>
             {savedPhone ? (

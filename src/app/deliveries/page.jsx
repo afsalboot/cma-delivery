@@ -23,6 +23,7 @@ import PaymentModal from "../components/payments/PaymentModal";
 import PayAllSheet from "../components/payments/PayAllSheet";
 import MassPaySheet from "../components/payments/MassPaySheet";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
+import ChangePlaceSheet from "../components/places/ChangePlaceSheet";
 import PageLoader from "../components/ui/Loader";
 import {
   Button,
@@ -69,6 +70,7 @@ export default function DeliveriesPage() {
 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [pdfOrder, setPdfOrder] = useState(null);
+  const [placeCustomer, setPlaceCustomer] = useState(null);
   const [payAllTarget, setPayAllTarget] = useState(null); // { customer, orders }
   // Mass payment selection (order ids).
   const [selectMode, setSelectMode] = useState(false);
@@ -571,6 +573,7 @@ export default function DeliveriesPage() {
                     onView={(order) => router.push(`/deliveries/${order._id}`)}
                     onDelete={(order) => handleDelete(order._id)}
                     onDeleteCustomer={handleCustomerDelete}
+                    onChangePlace={setPlaceCustomer}
                     onPayment={setSelectedOrder}
                     onSettleCustomerCredit={handleSettleCustomerCredit}
                     onPayAll={(customer, orders) => setPayAllTarget({ customer, orders })}
@@ -713,6 +716,8 @@ export default function DeliveriesPage() {
         onClose={() => setPayAllTarget(null)}
         onSubmit={handlePayAll}
       />
+
+      <ChangePlaceSheet customer={placeCustomer} onClose={() => setPlaceCustomer(null)} />
 
       <ConfirmDialog
         open={confirmDialog.type === "giveBackAll"}

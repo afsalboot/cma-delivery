@@ -6,12 +6,13 @@ import {
   FiArrowDownLeft,
   FiCornerUpLeft,
   FiGift,
+  FiTrash2,
 } from "react-icons/fi";
 
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency, formatTime } from "@/utils/format";
 import { transactionTypeMeta } from "@/utils/orderStatus";
-import { cn } from "../ui/kit";
+import { IconButton, cn } from "../ui/kit";
 
 const typeIcons = {
   PAYMENT: FiArrowDownLeft,
@@ -38,7 +39,9 @@ const toneText = {
 };
 
 // One ledger line: what happened, for which order, how much.
-export default function TransactionRow({ transaction, showCustomer = false }) {
+// onDelete: shows a delete button on received payments (to remove one saved
+// by mistake, e.g. the same money twice).
+export default function TransactionRow({ transaction, showCustomer = false, onDelete }) {
   const meta = transactionTypeMeta[transaction.type] || { label: transaction.type, tone: "neutral" };
   const Icon = typeIcons[transaction.type] || FiArrowDownLeft;
   const deliveryId = transaction.delivery?._id || transaction.delivery;
@@ -77,12 +80,31 @@ export default function TransactionRow({ transaction, showCustomer = false }) {
   );
 
   const className = "flex items-center gap-3 px-4 py-3 transition";
+  const canDelete = Boolean(onDelete) && ["PAYMENT", "PAYMENT_RECEIVED"].includes(transaction.type) && !isDueEntry;
 
-  return deliveryId ? (
-    <Link href={`/deliveries/${deliveryId}`} className={cn(className, "hover:bg-surface-2")}>
+  const row = deliveryId ? (
+    <Link href={`/deliveries/${deliveryId}`} className={cn(className, "min-w-0 flex-1 hover:bg-surface-2")}>
       {content}
     </Link>
   ) : (
-    <div className={className}>{content}</div>
+    <div className={cn(className, "min-w-0 flex-1")}>{content}</div>
+  );
+
+  if (!canDelete) {
+    return row;
+  }
+
+  return (
+    <div className="flex items-center">
+      {row}
+      <IconButton
+        icon={FiTrash2}
+        size="sm"
+        variant="ghost-danger"
+        label="Delete this payment"
+        onClick={() => onDelete(transaction)}
+        className="mr-2"
+      />
+    </div>
   );
 }

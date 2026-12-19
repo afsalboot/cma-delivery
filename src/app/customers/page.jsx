@@ -9,7 +9,7 @@ import { getCustomers, updateCustomer } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, plural } from "@/utils/format";
 import PageLoader from "../components/ui/Loader";
-import PlacePicker from "../components/places/PlacePicker";
+import PlacePicker, { markPlacesChanged } from "../components/places/PlacePicker";
 import PhoneInput from "../components/ui/PhoneInput";
 import { setQueryData, useQuery } from "@/utils/queryCache";
 import {
@@ -129,6 +129,10 @@ export default function CustomersPage() {
         // Name/phone/place changed; keep the worked-out totals.
         current.map((customer) => (customer._id === updatedCustomer._id ? { ...customer, ...updatedCustomer, totalDue: customer.totalDue } : customer)),
       );
+      if (form.place.trim().toLowerCase() !== String(editingCustomer.place || "").trim().toLowerCase()) {
+        // Their orders moved to the new place too.
+        markPlacesChanged();
+      }
       toast.success("Customer updated");
       setEditingCustomer(null);
       setForm(emptyForm);

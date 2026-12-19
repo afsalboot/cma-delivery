@@ -10,7 +10,8 @@ import {
   getOrderStatus,
   isOrderOpen,
 } from "@/utils/orderStatus";
-import { Avatar, Badge, Button, Card } from "../ui/kit";
+import { Avatar, Button, Card } from "../ui/kit";
+import StatusBadge from "../ui/StatusBadge";
 
 const toneText = { accent: "text-accent", warning: "text-warning", info: "text-info", danger: "text-danger" };
 
@@ -67,7 +68,7 @@ export default function OrderCard({
           <p className={`tabular text-base font-bold ${statusOverride ? toneText[statusOverride.tone] || "text-ink" : "text-ink"}`}>
             {formatCurrency(displayAmount)}
           </p>
-          <Badge tone={status.tone}>{status.label}</Badge>
+          <StatusBadge status={status} />
           {amountLabel ? (
             <span className="text-sm text-subtle">{amountLabel}</span>
           ) : (
