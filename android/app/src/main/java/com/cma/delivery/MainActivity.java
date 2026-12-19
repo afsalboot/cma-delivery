@@ -18,8 +18,11 @@ public class MainActivity extends BridgeActivity {
     private static final long SPLASH_MIN_MS = 1700;
     /** Never keep the logo longer than this, even if the page is slow to load. */
     private static final long SPLASH_MAX_MS = 6000;
-    /** The launch screen fades out over this long. */
-    private static final long EXIT_MS = 700;
+    /** First the logo fades out over this long... */
+    private static final long LOGO_FADE_MS = 350;
+    /** ...then the red screen fades into the app over this long. */
+    private static final long SCREEN_FADE_MS = 700;
+    private static final long EXIT_MS = LOGO_FADE_MS + SCREEN_FADE_MS;
 
     // Launch logo state for this start of the app (LaunchScreenPlugin).
     private static volatile boolean webReady;
@@ -82,17 +85,28 @@ public class MainActivity extends BridgeActivity {
         getWindow().getDecorView().postDelayed(MainActivity::markSplashGone, fallback);
     }
 
-    /** The launch screen and its logo fade out together, showing the app underneath. */
+    /** The logo fades out first, then the red screen fades away into the app. */
     private void playFade(SplashScreenViewProvider provider) {
         View screen = provider.getView();
-        screen.animate()
+        View icon = provider.getIconView();
+        Runnable fadeScreen = () -> screen.animate()
             .alpha(0f)
-            .setDuration(EXIT_MS)
+            .setDuration(SCREEN_FADE_MS)
             .setInterpolator(new DecelerateInterpolator())
             .withEndAction(() -> {
                 provider.remove();
                 markSplashGone();
             })
+            .start();
+
+        if (icon == null) {
+            fadeScreen.run();
+            return;
+        }
+        icon.animate()
+            .alpha(0f)
+            .setDuration(LOGO_FADE_MS)
+            .withEndAction(fadeScreen)
             .start();
     }
 }

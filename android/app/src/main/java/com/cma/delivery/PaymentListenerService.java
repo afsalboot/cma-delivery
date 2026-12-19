@@ -27,8 +27,8 @@ import java.util.regex.Pattern;
 
 /**
  * Watches the notifications of GPay, GPay for Business, PhonePe, Paytm and the
- * SMS apps (bank SMS) for money coming in. Only notifications that mention an
- * amount are kept; nothing else is read or stored.
+ * SMS apps (bank SMS) for money coming in. Only notifications that say money
+ * came in are kept; OTPs, debits, bills and offers are dropped before saving.
  *
  * It does not decide anything: it saves the text in a small queue on the phone
  * and hands it to the web app (PaymentListenerPlugin), which reads it and asks
@@ -69,8 +69,18 @@ public class PaymentListenerService extends NotificationListenerService {
     ));
 
     static final Pattern AMOUNT = Pattern.compile("(?:₹|\\bRs\\.?|\\bINR)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE);
-    static final Pattern INCOMING = Pattern.compile("\\b(received|credited|paid you|sent you|has sent|deposited)\\b", Pattern.CASE_INSENSITIVE);
-    static final Pattern OUTGOING = Pattern.compile("\\b(debited|you paid|paid to|sent to|you sent|requested|otp|failed|declined|cashback|reward|refund)\\b", Pattern.CASE_INSENSITIVE);
+    // Same words as INCOMING / NOT_INCOMING in src/lib/paymentNotice.js: keep the two in step.
+    static final Pattern INCOMING = Pattern.compile(
+        "\\b(received|credited|credit(?:ed)? (?:of|with)|paid you|sent you|has sent|deposited|added to your|money in)\\b",
+        Pattern.CASE_INSENSITIVE);
+    // Money out, OTPs, or not a payment at all: these are never stored.
+    static final Pattern OUTGOING = Pattern.compile(
+        "\\b(debited|debit(?:ed)? (?:of|with)|you paid|paid to|sent to|you sent|spent|withdrawn|withdrawal|requested|requesting|request(?:ed)? (?:money|₹|rs)|collect request|otp|one time password|failed|declined|unsuccessful|reversed|refund(?:ed)?|cashback|reward|offer|due on|bill (?:of|for)|recharge|emi|autopay|mandate|balance is|bal:?\\s|avl bal)\\b",
+        Pattern.CASE_INSENSITIVE);
+    // A bank code on its own ("123456 is your code", "verification code 4821").
+    static final Pattern SECRET = Pattern.compile(
+        "\\b(otp|one[ -]time|passcode|password|verification code|security code|auth(?:entication)? code)\\b",
+        Pattern.CASE_INSENSITIVE);
     static final Pattern FROM_NAME = Pattern.compile("\\bfrom\\s+(?:(?:mr|mrs|ms|dr)\\.?\\s+)?([A-Za-z][A-Za-z .]{1,40}?)(?=\\s+(?:on|via|to|upi|ref|at)\\b|[.,(]|$)", Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
     // GPay: "MR Afsal Rahman C A paid you ₹1.00" (the body "Payment from slice" is only the app they used).
     static final Pattern PAID_YOU = Pattern.compile("^\\s*(?:(?:mr|mrs|ms|dr)\\.?\\s+)?([A-Za-z][A-Za-z .]{1,40}?)\\s+(?:paid you|sent you|has sent you|has paid you)\\b", Pattern.CASE_INSENSITIVE);
@@ -104,6 +114,9 @@ public class PaymentListenerService extends NotificationListenerService {
 
         String all = title + "\n" + body;
         if (!AMOUNT.matcher(all).find()) return;
+        // Only money coming in is kept. OTPs, debits, bills and offers are dropped
+        // here, before anything is saved, so they never sit on the phone.
+        if (!looksIncoming(all)) return;
 
         // The same notification is often posted again (updated, re-shown).
         String id = Integer.toHexString((pkg + "|" + title + "|" + body).hashCode());
@@ -131,13 +144,42 @@ public class PaymentListenerService extends NotificationListenerService {
         }
 
         boolean delivered = PaymentListenerPlugin.deliver(item);
-        if (!delivered && looksIncoming(all)) {
+        if (!delivered) {
             notifyPayment(context, all);
         }
     }
 
     static boolean looksIncoming(String all) {
-        return INCOMING.matcher(all).find() && !OUTGOING.matcher(all).find();
+        return INCOMING.matcher(all).find()
+            && !OUTGOING.matcher(all).find()
+            && !SECRET.matcher(all).find();
+    }
+
+    /** Clears messages that older versions saved (OTPs, debits) from the phone. */
+    @Override
+    public void onListenerConnected() {
+        try {
+            SharedPreferences prefs = getApplicationContext().getSharedPreferences(PREFS, MODE_PRIVATE);
+            synchronized (PaymentListenerService.class) {
+                prefs.edit()
+                    .putString(KEY_QUEUE, onlyIncoming(array(prefs, KEY_QUEUE)).toString())
+                    .putString(KEY_RECENT, onlyIncoming(array(prefs, KEY_RECENT)).toString())
+                    .apply();
+            }
+        } catch (Exception ignored) {
+            // Never stop the listener over a cleanup.
+        }
+    }
+
+    static JSONArray onlyIncoming(JSONArray items) {
+        JSONArray kept = new JSONArray();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            String all = item.optString("title") + "\n" + item.optString("text");
+            if (looksIncoming(all)) kept.put(item);
+        }
+        return kept;
     }
 
     /** "₹480 received from SHAFEEQ P · Tap to choose who paid". */
