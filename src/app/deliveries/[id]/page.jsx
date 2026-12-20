@@ -14,6 +14,7 @@ import {
   FiPackage,
   FiPhone,
   FiShoppingBag,
+  FiUser,
 } from "react-icons/fi";
 import { SiWhatsapp } from "react-icons/si";
 
@@ -78,6 +79,7 @@ export default function DeliveryDetailPage() {
   const dueAmount = delivery.paymentStatus === "PAID" ? 0 : getDueAmount(delivery);
   const customerCredit = Number(delivery.customerCredit || 0);
   const changeGiven = Number(delivery.changeGiven || 0);
+  const oldDueAmount = Number(delivery.oldDueAmount || 0);
   const canCollectPayment = delivery.paymentStatus !== "PAID";
   const canGiveChange = customerCredit > 0;
   const paidPercent = totalAmount > 0 ? Math.min(100, Math.round((paidAmount / totalAmount) * 100)) : 0;
@@ -154,6 +156,24 @@ export default function DeliveryDetailPage() {
           Paid <span className="tabular font-semibold text-success">{formatCurrency(paidAmount)}</span> of{" "}
           <span className="tabular font-semibold text-ink">{formatCurrency(totalAmount)}</span>
         </p>
+
+        {oldDueAmount > 0 && (
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-info-soft px-3 py-2.5 text-sm text-info">
+            <FiUser className="mt-0.5 shrink-0" size={16} />
+            <span className="flex-1">
+              Also collected old pending{delivery.oldDueFor ? ` for ${delivery.oldDueFor}` : ""}
+              {delivery.oldDueAt ? ` · ${formatDateTime(delivery.oldDueAt)}` : ""}
+            </span>
+            <span className="tabular font-bold">{formatCurrency(oldDueAmount)}</span>
+          </div>
+        )}
+        {customerCredit > 0 && (
+          <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
+            <FiCornerUpLeft className="shrink-0" size={16} />
+            <span className="flex-1">Change still to give back</span>
+            <span className="tabular font-bold">{formatCurrency(customerCredit)}</span>
+          </div>
+        )}
 
         <div className="mt-4 grid gap-2">
           {canCollectPayment && (
@@ -250,6 +270,13 @@ export default function DeliveryDetailPage() {
           <Row label="Still due" value={formatCurrency(dueAmount)} tone={dueAmount > 0 ? "warning" : undefined} />
           {customerCredit > 0 && <Row label="Change to give back" value={formatCurrency(customerCredit)} tone="accent" />}
           {changeGiven > 0 && <Row label="Change given" value={formatCurrency(changeGiven)} />}
+          {oldDueAmount > 0 && (
+            <Row
+              label={`Old pending${delivery.oldDueFor ? ` for ${delivery.oldDueFor}` : ""}`}
+              value={formatCurrency(oldDueAmount)}
+              tone="info"
+            />
+          )}
         </div>
       </Card>
 

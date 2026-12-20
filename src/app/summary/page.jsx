@@ -15,6 +15,7 @@ import {
   FiSend,
   FiSmartphone,
   FiTrash2,
+  FiUser,
 } from "react-icons/fi";
 
 import { addHandover, getCashSummary, removeHandover } from "@/service/cashApi";
@@ -56,7 +57,7 @@ const dayLabel = (offset, from) =>
 const DUES_SHOWN = 6;
 
 /** Plain-text summary for the shop owner on WhatsApp. */
-const buildShopMessage = ({ label, date, orders, money, cashInHand, dues }) => {
+const buildShopMessage = ({ label, date, orders, money, cashInHand, dues, oldDue }) => {
   const total = dues.reduce((sum, row) => sum + row.due, 0);
   const lines = [
     `*${SHOP.name} – ${label === "Today" ? `Today, ${formatDate(date)}` : formatDate(date)}*`,
@@ -76,6 +77,13 @@ const buildShopMessage = ({ label, date, orders, money, cashInHand, dues }) => {
 
   if (cashInHand !== null) {
     lines.push(`Cash in hand now: ${formatCurrency(cashInHand)}`);
+  }
+
+  if (oldDue?.total > 0) {
+    lines.push("", `*Old pending collected: ${formatCurrency(oldDue.total)}*`);
+    oldDue.rows.forEach((row) => {
+      lines.push(`• ${row.customer || row.invoiceNumber} – ${formatCurrency(row.amount)}${row.for ? ` (for ${row.for})` : ""}`);
+    });
   }
 
   lines.push("");
@@ -124,6 +132,7 @@ export default function SummaryPage() {
   const duesTotal = cash?.dues?.total || 0;
   const money = cash?.day;
   const cashInHand = cash ? cash.cashInHand.amount : null;
+  const oldDue = cash?.oldDue;
 
   const sendToShop = () => {
     if (!settings.shopWhatsapp) {
@@ -134,7 +143,7 @@ export default function SummaryPage() {
 
     openWhatsappText(
       settings.shopWhatsapp,
-      buildShopMessage({ label, date: from, orders, money, cashInHand: offset === 0 ? cashInHand : null, dues }),
+      buildShopMessage({ label, date: from, orders, money, cashInHand: offset === 0 ? cashInHand : null, dues, oldDue }),
     );
   };
 
@@ -244,6 +253,37 @@ export default function SummaryPage() {
               </span>
             </div>
           ))}
+        </Card>
+      )}
+
+      {/* Old pending collected for someone else: to pass on */}
+      {oldDue?.total > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeader
+            title="Old pending collected"
+            subtitle={`${formatCurrency(oldDue.total)} to pass on · not in cash in hand`}
+            icon={FiUser}
+          />
+          <div className="px-4 pb-1">
+            {oldDue.byPerson.map((person) => (
+              <Row key={person.name} label={`For ${person.name}`} value={formatCurrency(person.amount)} tone="info" strong />
+            ))}
+          </div>
+          <ul className="divide-y divide-line border-t border-line">
+            {oldDue.rows.map((row) => (
+              <li key={row.id}>
+                <Link href={`/deliveries/${row.id}`} className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-surface-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-ink">{row.customer || row.invoiceNumber}</span>
+                    <span className="block truncate text-sm text-muted">
+                      {[row.invoiceNumber, row.for && `for ${row.for}`, row.at && formatTime(row.at)].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="tabular shrink-0 font-semibold text-info">{formatCurrency(row.amount)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 

@@ -68,6 +68,36 @@ const ordersOfDay = (from, to) =>
       ),
   });
 
+// Old pending collected that day for someone else (shop, father, another
+// boy), grouped by who it is for. Not in cash in hand: it is passed on.
+const oldDueOfDay = async (from, to) => {
+  const rows = await deliveries.find({
+    columns: "id, invoice_number, old_due_amount, old_due_for, old_due_at, customer:customers(id, name)",
+    filter: (query) => query.gt("old_due_amount", 0).gte("old_due_at", from).lt("old_due_at", to),
+    orderBy: "old_due_at",
+    ascending: true,
+  });
+  const byPerson = new Map();
+
+  for (const order of rows) {
+    const key = String(order.oldDueFor || "").trim() || "Not said";
+    byPerson.set(key, round2((byPerson.get(key) || 0) + Number(order.oldDueAmount || 0)));
+  }
+
+  return {
+    total: round2(sumBy(rows, "oldDueAmount")),
+    byPerson: [...byPerson].map(([name, amount]) => ({ name, amount })),
+    rows: rows.map((order) => ({
+      id: order._id,
+      invoiceNumber: order.invoiceNumber,
+      customer: order.customer?.name || "",
+      amount: Number(order.oldDueAmount || 0),
+      for: order.oldDueFor || "",
+      at: order.oldDueAt,
+    })),
+  };
+};
+
 const sumAmounts = (list) => list.reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
 export const getCashInHand = async (tzOffset = 0) => {
@@ -88,12 +118,13 @@ export const getCashSummaryService = async ({ from, to, tzOffset = 0 }) => {
     throw new Error("Choose a start date and an end date.");
   }
 
-  const [rows, dayHandovers, cashInHand, dayOrders, dues] = await Promise.all([
+  const [rows, dayHandovers, cashInHand, dayOrders, dues, oldDue] = await Promise.all([
     moneyRows(from, to),
     handovers.find({ from, to }),
     getCashInHand(tzOffset),
     ordersOfDay(from, to),
     getDuesService({ since: from }),
+    oldDueOfDay(from, to),
   ]);
 
   return {
@@ -106,6 +137,7 @@ export const getCashSummaryService = async ({ from, to, tzOffset = 0 }) => {
       unpaid: round2(dayOrders.reduce((sum, order) => sum + orderDue(order), 0)),
     },
     dues,
+    oldDue,
   };
 };
 

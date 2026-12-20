@@ -61,6 +61,11 @@ export default function OrderCard({
             {formatSmartDateTime(order.deliveryDate || order.createdAt)} ·{" "}
             {getOrderItemsLabel(order)}
           </p>
+          {Number(order.oldDueAmount || 0) > 0 && (
+            <p className="mt-1 truncate text-sm font-semibold text-info">
+              + {formatCurrency(order.oldDueAmount)} old pending{order.oldDueFor ? ` for ${order.oldDueFor}` : ""}
+            </p>
+          )}
         </div>
 
         {/* Right: fixed-width money column, identical in every card. */}

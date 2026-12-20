@@ -13,7 +13,12 @@ export const POST = async (
       deliveryId,
       paidAmount,
       method,
+      cashAmount,
+      gpayAmount,
+      changeGiven,
       roundedTotalAmount,
+      oldDueAmount,
+      oldDueFor,
       requestId,
     } = await request.json();
 
@@ -40,7 +45,12 @@ export const POST = async (
           deliveryId,
           paidAmount,
           method,
+          cashAmount,
+          gpayAmount,
+          changeGiven,
           roundedTotalAmount,
+          oldDueAmount,
+          oldDueFor,
         }),
       );
 

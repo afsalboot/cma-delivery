@@ -33,6 +33,16 @@ const ordersIn = (response) => {
   return [];
 };
 
+// The old pending note, shown on the order at once when saved offline.
+const oldDuePatch = (order, payload) =>
+  Number(payload.oldDueAmount || 0) > 0
+    ? {
+        oldDueAmount: Number(order.oldDueAmount || 0) + Number(payload.oldDueAmount),
+        oldDueFor: payload.oldDueFor || order.oldDueFor || "",
+        oldDueAt: new Date().toISOString(),
+      }
+    : {};
+
 export const PaymentProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   // Never awaited by buttons: the screen is patched from the server's reply
@@ -94,6 +104,7 @@ export const PaymentProvider = ({ children }) => {
         return {
           paidAmount,
           changeGiven: Number(payload.changeGiven || 0),
+          ...oldDuePatch(order, payload),
           paymentMethod: payload.method,
           paymentStatus: paidAmount >= total ? "PAID" : "PARTIAL",
         };
@@ -134,12 +145,19 @@ export const PaymentProvider = ({ children }) => {
       body: payload,
       call: createCustomerCredit,
       label: `Payment ₹${Number(payload.paidAmount || 0)}`,
-      patch: (order) => ({
-        paidAmount: Number(order.totalAmount || 0),
-        customerCredit: Math.max(0, Number(payload.paidAmount || 0) - Number(order.totalAmount || 0)),
-        paymentMethod: payload.method,
-        paymentStatus: "PAID",
-      }),
+      patch: (order) => {
+        const alreadyPaid = Number(order.paidAmount || 0);
+        const due = Math.max(0, Number(payload.roundedTotalAmount || order.totalAmount || 0) - alreadyPaid);
+        const extra = Math.max(0, Number(payload.paidAmount || 0) - due);
+        return {
+          paidAmount: alreadyPaid + Number(payload.paidAmount || 0),
+          customerCredit: Number(order.customerCredit || 0) + extra,
+          changeGiven: Number(payload.changeGiven || 0),
+          paymentMethod: payload.method,
+          paymentStatus: "PAID",
+          ...oldDuePatch(order, payload),
+        };
+      },
     });
   const handleUseCustomerCredit = (payload) => run(() => applyCustomerCredit(payload));
   const handleSettleCustomerCredit = (payload) => run(() => settleCustomerCredit(payload));
@@ -169,7 +187,8 @@ export const PaymentProvider = ({ children }) => {
       return { data: { deliveries: settled } };
     });
 
-  // Turns the PaymentModal result into the right API call.
+  // Turns the PaymentModal result into the right API call. `receivedAmount`
+  // is money for this order only (old pending for others is taken off first).
   const submitPayment = async ({
     deliveryId,
     customerId,
@@ -177,12 +196,17 @@ export const PaymentProvider = ({ children }) => {
     receivedAmount,
     totalAmount,
     extraAction,
+    changeGivenNow = 0,
     creditAmount,
     cashAmount,
     gpayAmount,
     roundedTotalAmount,
     phone,
+    oldDueAmount = 0,
+    oldDueFor = "",
   }) => {
+    const oldDue = Number(oldDueAmount || 0) > 0 ? { oldDueAmount: Number(oldDueAmount), oldDueFor } : {};
+
     if (method === "SHOP_CREDIT") {
       return handleMarkCredit(deliveryId, { roundedTotalAmount });
     }
@@ -208,28 +232,37 @@ export const PaymentProvider = ({ children }) => {
         cashAmount,
         gpayAmount,
         roundedTotalAmount,
+        ...oldDue,
       });
     }
 
-    if (extraAction === "CHANGE") {
+    const extra = receivedAmount - totalAmount;
+    const givenNow = extraAction === "PART" ? Math.min(Math.max(0, Number(changeGivenNow || 0)), extra) : 0;
+
+    // All the change went back (or "gave part" with the whole extra given).
+    if (extraAction === "CHANGE" || (extraAction === "PART" && givenNow >= extra)) {
       return handleReceivePayment({
         deliveryId,
         amount: totalAmount,
         method,
         cashAmount,
         gpayAmount,
-        changeGiven: receivedAmount - totalAmount,
+        changeGiven: extra,
         roundedTotalAmount,
+        ...oldDue,
       });
     }
 
+    // Kept as advance, or part of the change is still to give back.
     return handleCreateCustomerCredit({
       deliveryId,
-      paidAmount: receivedAmount,
+      paidAmount: receivedAmount - givenNow,
+      changeGiven: givenNow,
       method,
       cashAmount,
       gpayAmount,
       roundedTotalAmount,
+      ...oldDue,
     });
   };
 

@@ -11,8 +11,11 @@ import {
   FiCreditCard,
   FiDollarSign,
   FiGift,
+  FiPlus,
   FiShuffle,
   FiSmartphone,
+  FiUser,
+  FiX,
 } from "react-icons/fi";
 import { FcGoogle } from "react-icons/fc";
 
@@ -35,6 +38,38 @@ const payLaterKinds = [
   { value: "SHOP_CREDIT", label: "Shop pay later", icon: FiClock, helper: "Add to their due" },
   { value: "GPAY_LATER", label: "GPay later", icon: FcGoogle, helper: "They'll send it by GPay" },
 ];
+
+// Old pending for someone else: who it is for. The last names used come first.
+const OLD_DUE_KEY = "oldDueFor:recent";
+const OLD_DUE_DEFAULTS = ["Shop", "Father"];
+
+const readRecentOldDueFor = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OLD_DUE_KEY) || "[]");
+    return [...new Set([...(Array.isArray(saved) ? saved : []), ...OLD_DUE_DEFAULTS])].slice(0, 6);
+  } catch {
+    return OLD_DUE_DEFAULTS;
+  }
+};
+
+const rememberOldDueFor = (name) => {
+  const clean = String(name || "").trim();
+  if (!clean) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(OLD_DUE_KEY) || "[]");
+    const list = [clean, ...(Array.isArray(saved) ? saved : []).filter((item) => item !== clean)].slice(0, 6);
+    localStorage.setItem(OLD_DUE_KEY, JSON.stringify(list));
+  } catch {
+    // Not saved; the list just won't remember it.
+  }
+};
+
+// Change given back now, rounded down to ₹10 (205 → 200), when the extra
+// isn't already a round amount.
+const roundedChange = (extra) => {
+  const down = Math.floor(extra / 10) * 10;
+  return down > 0 && down < extra ? String(down) : "";
+};
 
 const MethodButton = ({ item, active, onClick }) => {
   const Icon = item.icon;
@@ -106,6 +141,13 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
   const [cashAmount, setCashAmount] = useState("");
   const [gpayAmount, setGpayAmount] = useState(String(basePayableAmount || ""));
   const [extraAction, setExtraAction] = useState("CHANGE");
+  // "Gave less change": the change handed back now; the rest stays to give.
+  const [changeGivenNow, setChangeGivenNow] = useState("");
+  // Old pending for someone else, paid along with this order.
+  const [oldDueOpen, setOldDueOpen] = useState(false);
+  const [oldDueAmount, setOldDueAmount] = useState("");
+  const [oldDueFor, setOldDueFor] = useState("");
+  const [oldDueNames, setOldDueNames] = useState(OLD_DUE_DEFAULTS);
   // GPay later: their number, asked only when the customer has none saved.
   // It is saved as the customer's phone number.
   const savedPhone = String(order?.customer?.phone || "").trim();
@@ -137,6 +179,10 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
     setCashAmount("");
     setGpayAmount(String(basePayableAmount || ""));
     setGpayPhone("");
+    setChangeGivenNow("");
+    setOldDueOpen(false);
+    setOldDueAmount("");
+    setOldDueFor("");
   }
 
   const paymentMethods = useMemo(
@@ -172,16 +218,66 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
           ? Number(cashAmount || 0) + Number(gpayAmount || 0)
           : Number(receivedAmount || 0);
 
-  const remainingDue = Math.max(payableAmount - displayReceivedAmount, 0);
-  const extraAmount = Math.max(displayReceivedAmount - payableAmount, 0);
+  // Old pending is only taken with money in hand (cash / GPay).
+  const takesMoney = ["CASH", "GPAY", "MIXED"].includes(method);
+  const oldDue = takesMoney && oldDueOpen ? Math.max(0, Number(oldDueAmount || 0)) : 0;
+  // What is left for this order once the old pending is taken off.
+  const billReceivedAmount = Math.max(0, displayReceivedAmount - oldDue);
+
+  const remainingDue = Math.max(payableAmount - billReceivedAmount, 0);
+  const extraAmount = Math.max(billReceivedAmount - payableAmount, 0);
+  const givenNow = Math.min(Number(changeGivenNow || 0), extraAmount);
+  const changeStillToGive = extraAction === "PART" ? Math.max(0, extraAmount - givenNow) : 0;
   const isPartialCashPayment =
     method !== "CUSTOMER_CREDIT" &&
     !noMoneyNow &&
-    displayReceivedAmount > 0 &&
-    displayReceivedAmount < payableAmount;
+    billReceivedAmount > 0 &&
+    billReceivedAmount < payableAmount;
   const canSubmit =
-    (noMoneyNow || method === "CUSTOMER_CREDIT" || displayReceivedAmount > 0) &&
-    !(method === "GPAY_LATER" && gpayPhoneInvalid);
+    (noMoneyNow || method === "CUSTOMER_CREDIT" || billReceivedAmount > 0) &&
+    !(method === "GPAY_LATER" && gpayPhoneInvalid) &&
+    !(oldDue > 0 && displayReceivedAmount <= oldDue);
+
+  // Adding old pending raises "amount received" by the same amount, unless
+  // it was already typed in by hand.
+  const shiftReceived = (fromOldDue, toOldDue) => {
+    const delta = toOldDue - fromOldDue;
+    if (!delta) return;
+
+    if (method === "MIXED") {
+      if (Number(cashAmount || 0) + Number(gpayAmount || 0) === payableAmount + fromOldDue) {
+        setCashAmount(String(Math.max(0, Number(cashAmount || 0) + delta) || ""));
+      }
+    } else if (Number(receivedAmount || 0) === payableAmount + fromOldDue) {
+      setReceivedAmount(String(payableAmount + toOldDue || ""));
+    }
+  };
+
+  const openOldDue = () => {
+    setOldDueNames(readRecentOldDueFor());
+    setOldDueOpen(true);
+  };
+
+  const closeOldDue = () => {
+    shiftReceived(oldDue, 0);
+    setOldDueOpen(false);
+    setOldDueAmount("");
+    setOldDueFor("");
+  };
+
+  const handleOldDueAmount = (event) => {
+    const nextValue = event.target.value;
+    if (!/^\d*\.?\d*$/.test(nextValue)) return;
+    shiftReceived(oldDue, Math.max(0, Number(nextValue || 0)));
+    setOldDueAmount(nextValue);
+  };
+
+  const handleExtraAction = (nextAction) => {
+    setExtraAction(nextAction);
+    if (nextAction === "PART" && changeGivenNow === "") {
+      setChangeGivenNow(roundedChange(extraAmount));
+    }
+  };
 
   const handleMethodChange = (nextMethod) => {
     setMethod(nextMethod);
@@ -196,14 +292,17 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
       return;
     }
 
+    // Old pending already entered stays part of what they hand over.
+    const withOldDue = payableAmount + (oldDueOpen ? Math.max(0, Number(oldDueAmount || 0)) : 0);
+
     if (nextMethod === "MIXED") {
       setCashAmount("");
-      setGpayAmount(String(payableAmount || ""));
-      setReceivedAmount(String(payableAmount || ""));
+      setGpayAmount(String(withOldDue || ""));
+      setReceivedAmount(String(withOldDue || ""));
       return;
     }
 
-    setReceivedAmount(String(payableAmount || ""));
+    setReceivedAmount(String(withOldDue || ""));
   };
 
   const updateMoneyValue = (setter) => (event) => {
@@ -236,10 +335,16 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
   };
 
   const getAppliedSplitAmounts = () => {
-    const rawCashAmount = Number(cashAmount || 0);
-    const rawGpayAmount = Number(gpayAmount || 0);
+    // Old pending comes out of the cash first, then GPay.
+    const rawCash = Number(cashAmount || 0);
+    const rawCashAmount = Math.max(0, rawCash - oldDue);
+    const rawGpayAmount = Math.max(0, Number(gpayAmount || 0) - Math.max(0, oldDue - rawCash));
     const appliedAmount =
-      extraAmount > 0 && extraAction === "CHANGE" ? payableAmount : displayReceivedAmount;
+      extraAmount > 0 && extraAction === "CHANGE"
+        ? payableAmount
+        : extraAmount > 0 && extraAction === "PART"
+          ? billReceivedAmount - givenNow
+          : billReceivedAmount;
     const appliedCashAmount = Math.min(rawCashAmount, appliedAmount);
     const appliedGpayAmount = Math.min(rawGpayAmount, Math.max(appliedAmount - appliedCashAmount, 0));
 
@@ -254,11 +359,17 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
     const splitAmounts =
       method === "MIXED" ? getAppliedSplitAmounts() : { cashAmount: 0, gpayAmount: 0 };
 
+    if (oldDue > 0) {
+      rememberOldDueFor(oldDueFor);
+    }
+
     onSubmit({
       method,
-      receivedAmount: displayReceivedAmount,
+      receivedAmount: billReceivedAmount,
       ...splitAmounts,
       extraAction,
+      changeGivenNow: extraAction === "PART" ? givenNow : 0,
+      ...(oldDue > 0 ? { oldDueAmount: oldDue, oldDueFor: oldDueFor.trim() } : {}),
       totalAmount: payableAmount,
       roundedTotalAmount,
       deliveryId: order._id,
@@ -302,9 +413,15 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             {extraAmount > 0 && method !== "CUSTOMER_CREDIT" ? (
               <>
                 <span className="text-muted">
-                  {extraAction === "CHANGE" ? "Give back change" : "Keep as their advance"}
+                  {extraAction === "CHANGE"
+                    ? "Give back change"
+                    : extraAction === "PART"
+                      ? "Change still to give"
+                      : "Keep as their advance"}
                 </span>
-                <span className="tabular font-bold text-accent">{formatCurrency(extraAmount)}</span>
+                <span className="tabular font-bold text-accent">
+                  {formatCurrency(extraAction === "PART" ? changeStillToGive : extraAmount)}
+                </span>
               </>
             ) : (
               <>
@@ -322,6 +439,12 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
               </>
             )}
           </div>
+          {oldDue > 0 && (
+            <div className="-mt-1 flex items-center justify-between text-sm">
+              <span className="text-muted">Old pending{oldDueFor.trim() ? ` for ${oldDueFor.trim()}` : ""}</span>
+              <span className="tabular font-semibold text-info">{formatCurrency(oldDue)}</span>
+            </div>
+          )}
           <div className="grid grid-cols-[auto_1fr] gap-3">
             <Button variant="secondary" size="lg" onClick={onClose} disabled={loading}>
               Cancel
@@ -502,17 +625,83 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
               value={receivedAmount}
               onChange={updateMoneyValue(setReceivedAmount)}
             />
-            {Number(receivedAmount || 0) !== payableAmount && (
+            {Number(receivedAmount || 0) !== payableAmount + oldDue && (
               <button
                 type="button"
-                onClick={() => setReceivedAmount(String(payableAmount))}
+                onClick={() => setReceivedAmount(String(payableAmount + oldDue))}
                 className="mt-2 text-sm font-semibold text-brand-text"
               >
-                Use full amount {formatCurrency(payableAmount)}
+                Use full amount {formatCurrency(payableAmount + oldDue)}
               </button>
             )}
           </div>
         )}
+
+        {/* Old pending for someone else (shop, father, another boy) */}
+        {takesMoney &&
+          (oldDueOpen ? (
+            <div className="space-y-3 rounded-2xl border-2 border-info bg-surface p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-info">Old pending paid with this</p>
+                <button
+                  type="button"
+                  aria-label="Remove old pending"
+                  onClick={closeOldDue}
+                  className="grid size-8 place-items-center rounded-full text-subtle hover:bg-surface-2 hover:text-ink"
+                >
+                  <FiX size={16} />
+                </button>
+              </div>
+              <MoneyInput label="Old pending amount" value={oldDueAmount} onChange={handleOldDueAmount} autoFocus />
+              <div>
+                <p className="mb-1.5 text-sm font-semibold text-ink">For whom?</p>
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {oldDueNames.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={oldDueFor.trim() === name}
+                      onClick={() => setOldDueFor(name)}
+                      className={cn(
+                        "rounded-full border px-3 py-1.5 text-sm font-semibold transition",
+                        oldDueFor.trim() === name ? "border-info bg-info text-white" : "border-line bg-surface text-ink",
+                      )}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <span className="relative block">
+                  <FiUser className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={16} />
+                  <input
+                    type="text"
+                    value={oldDueFor}
+                    onChange={(event) => setOldDueFor(event.target.value.slice(0, 60))}
+                    placeholder="Or type a name (e.g. Rafi)"
+                    className={cn(inputClass, "pl-10")}
+                  />
+                </span>
+              </div>
+              <p className="text-xs text-muted">
+                {oldDue > 0
+                  ? `${formatCurrency(oldDue)} is kept aside as a note on this order, to pass on. It is not added to this bill.`
+                  : "Money they paid for an old due that is not in this app."}
+              </p>
+              {oldDue > 0 && displayReceivedAmount <= oldDue && (
+                <p className="text-sm text-danger">Amount received must be more than the old pending.</p>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={openOldDue}
+              className="flex w-full items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2.5 text-left text-sm font-semibold text-info hover:bg-surface-2"
+            >
+              <FiPlus size={16} className="shrink-0" />
+              <span className="flex-1">They also paid old pending</span>
+              <span className="text-xs font-normal text-subtle">shop, father…</span>
+            </button>
+          ))}
 
         {/* Scan-to-pay QR for the GPay part */}
         {method === "GPAY" && (
@@ -544,21 +733,40 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
         {extraAmount > 0 && method !== "CUSTOMER_CREDIT" && (
           <div>
             <p className="mb-2 text-sm font-semibold text-ink">
-              They gave {formatCurrency(extraAmount)} extra. What should happen?
+              They gave {formatCurrency(extraAmount)} extra. What did you do?
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {[
-                { value: "CHANGE", icon: FiCornerUpLeft, label: "Give change", helper: "Return it now" },
-                { value: "CUSTOMER_CREDIT", icon: FiGift, label: "Keep as advance", helper: "Use on next order" },
+                { value: "CHANGE", icon: FiCornerUpLeft, label: "Gave all", helper: `Returned ${formatCurrency(extraAmount)}` },
+                { value: "PART", icon: FiAlertCircle, label: "Gave less", helper: "Rest to give later" },
+                { value: "CUSTOMER_CREDIT", icon: FiGift, label: "Advance", helper: "Use next order" },
               ].map((option) => (
                 <MethodButton
                   key={option.value}
-                  item={{ ...option, value: option.value === "CHANGE" ? "CASH" : "CUSTOMER_CREDIT" }}
+                  item={{ ...option, value: option.value === "CHANGE" ? "CASH" : option.value === "PART" ? "MIXED" : "CUSTOMER_CREDIT" }}
                   active={extraAction === option.value}
-                  onClick={() => setExtraAction(option.value)}
+                  onClick={() => handleExtraAction(option.value)}
                 />
               ))}
             </div>
+            {extraAction === "PART" && (
+              <div className="mt-3 space-y-2">
+                <MoneyInput
+                  label="Change you gave now"
+                  value={changeGivenNow}
+                  onChange={updateMoneyValue(setChangeGivenNow)}
+                />
+                {Number(changeGivenNow || 0) >= extraAmount ? (
+                  <p className="text-sm text-muted">That is all the change: saved as fully given back.</p>
+                ) : (
+                  <p className="rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
+                    <FiCornerUpLeft className="mr-1.5 inline" />
+                    <span className="tabular font-bold">{formatCurrency(changeStillToGive)}</span> still to give back to{" "}
+                    {order.customer?.name || "the customer"}. It shows on Home under &quot;Give back&quot; until you give it.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

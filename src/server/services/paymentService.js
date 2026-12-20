@@ -13,6 +13,23 @@ const applyRoundedTotal = (delivery, roundedTotalAmount) => {
   }
 };
 
+// Old pending collected for someone else (shop, father, another delivery
+// boy), paid along with this order. Only a note on the order: it is not part
+// of the bill, the customer's balance or the payment rows.
+const OLD_DUE_FOR_MAX = 60;
+
+const applyOldDue = (delivery, oldDueAmount, oldDueFor) => {
+  const amount = Math.round(Number(oldDueAmount || 0) * 100) / 100;
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return;
+  }
+
+  delivery.oldDueAmount = Math.round((Number(delivery.oldDueAmount || 0) + amount) * 100) / 100;
+  delivery.oldDueFor = String(oldDueFor || "").trim().slice(0, OLD_DUE_FOR_MAX) || delivery.oldDueFor || "";
+  delivery.oldDueAt = new Date().toISOString();
+};
+
 const syncDeliveryPaymentState = (delivery) => {
   const paidAmount = Number(delivery.paidAmount || 0);
   const totalAmount = Number(delivery.totalAmount || 0);
@@ -71,12 +88,15 @@ export const receivePaymentService = async ({
   gpayAmount = 0,
   changeGiven = 0,
   roundedTotalAmount = null,
+  oldDueAmount = 0,
+  oldDueFor = "",
   // Batch callers (pay all / mass pay) recalculate once at the end instead.
   recalc = true,
 }) => {
   const { delivery, customer } = await loadDeliveryAndCustomer(deliveryId);
 
   applyRoundedTotal(delivery, roundedTotalAmount);
+  applyOldDue(delivery, oldDueAmount, oldDueFor);
 
   delivery.paidAmount = Number(delivery.paidAmount || 0) + Number(amount || 0);
   delivery.paymentMethod = method;
@@ -140,45 +160,79 @@ export const receivePaymentService = async ({
   return savedDelivery;
 };
 
+// They paid more than was due and not all of it went back now. The rest stays
+// on the order as change still to give back (or as their advance), and is
+// shown on Home until it is given back or used. `changeGiven` is the part of
+// the change returned now (e.g. due 295, got 500, gave back 200: 5 is left).
 export const addCustomerCreditService = async ({
   deliveryId,
   paidAmount,
   method,
+  cashAmount = 0,
+  gpayAmount = 0,
+  changeGiven = 0,
   roundedTotalAmount = null,
+  oldDueAmount = 0,
+  oldDueFor = "",
 }) => {
   const { delivery, customer } = await loadDeliveryAndCustomer(deliveryId);
 
   applyRoundedTotal(delivery, roundedTotalAmount);
+  applyOldDue(delivery, oldDueAmount, oldDueFor);
 
-  const extra = Number(paidAmount || 0) - Number(delivery.totalAmount || 0);
+  const received = Number(paidAmount || 0);
+  const alreadyPaid = Number(delivery.paidAmount || 0);
+  const due = Math.max(0, Number(delivery.totalAmount || 0) - alreadyPaid);
+  const extra = Math.round((received - due) * 100) / 100;
+  const given = Math.max(0, Math.round(Number(changeGiven || 0) * 100) / 100);
 
   if (extra <= 0) {
-    throw new Error("Nothing extra was paid, so there is no advance to keep.");
+    throw new Error(
+      given > 0
+        ? "The change you gave is the whole extra. Choose \"Give change\" instead."
+        : "Nothing extra was paid, so there is no advance to keep.",
+    );
   }
 
-  delivery.paidAmount = Number(paidAmount || 0);
-  delivery.customerCredit = extra;
+  delivery.paidAmount = alreadyPaid + received;
+  delivery.customerCredit = Math.round((Number(delivery.customerCredit || 0) + extra) * 100) / 100;
   delivery.creditAmount = 0;
   delivery.paymentStatus = "PAID";
   delivery.paymentMethod = method;
+  delivery.changeGiven = given;
+
+  const notes =
+    given > 0
+      ? `Got INR ${received + given}, gave back INR ${given}. INR ${extra} change still to give.`
+      : `Received INR ${received}. Created INR ${extra} customer credit.`;
+  const splitCash = Math.min(Number(cashAmount || 0), received);
+  const splitGpay = Math.min(Number(gpayAmount || 0), Math.max(0, received - splitCash));
+  // Cash + GPay is saved as two rows, so each counts in the day's cash/GPay.
+  const paymentRows =
+    method === "MIXED" && splitCash + splitGpay > 0
+      ? [
+          splitCash > 0 && { amount: splitCash, method: "CASH" },
+          splitGpay > 0 && { amount: splitGpay, method: "GPAY" },
+        ].filter(Boolean)
+      : [{ amount: received, method }];
 
   const [, , savedDelivery] = await Promise.all([
     transactions.create([
-      {
+      ...paymentRows.map((row) => ({
         delivery: delivery._id,
         customer: customer._id,
-        amount: Number(paidAmount || 0),
-        method,
+        amount: row.amount,
+        method: row.method,
         type: "PAYMENT",
-        notes: `Received INR ${paidAmount}. Created INR ${extra} customer credit.`,
-      },
+        notes,
+      })),
       {
         delivery: delivery._id,
         customer: customer._id,
         amount: extra,
         method: "CREDIT",
         type: "CUSTOMER_CREDIT",
-        notes: "Customer advance balance created",
+        notes: given > 0 ? "Change still to give back" : "Customer advance balance created",
       },
     ]),
     syncShopCreditTransaction({ delivery, customer, amount: 0 }),
