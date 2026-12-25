@@ -1,123 +1,105 @@
-// Home quick-link icons, drawn in parts. The moves live in globals.css under
-// ".qa-anim" (added by the tile while it plays).
+// Home module icons: solid shapes in the logo's two colours. The body is ink,
+// the one part that tells what the module is about is brand red (.mod-part)
+// and is the only part that moves (globals.css, "Home modules").
+// `--from` is where that part comes from, in icon units.
+// The bottom bar (TabIcons.jsx) draws its icons with the same pieces.
 
-function Svg({ size = 22, children }) {
+// Details cut out of the solid shapes: the colour of the tile behind.
+export const CUT = "var(--cut, var(--surface))";
+
+export function Svg({ size = 32, children }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      overflow="visible"
-      aria-hidden="true"
-    >
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="currentColor" overflow="visible" aria-hidden="true">
       {children}
     </svg>
   );
 }
 
-// Orders: the lid flies open, a parcel pops out and drops back in.
-export function QaBox(props) {
+export const Part = ({ from, children }) => (
+  <g className="mod-part" style={{ "--from": from }}>
+    {children}
+  </g>
+);
+
+// Parcel box with a red lid.
+export function OrdersIcon(props) {
   return (
     <Svg {...props}>
-      <rect className="qa-parcel" x="9.5" y="9.5" width="5" height="5" rx="1" fill="currentColor" stroke="none" />
-      <rect className="qa-lid" x="2.5" y="4" width="19" height="4.5" rx="1" />
-      <g className="qa-body">
-        <path d="M4.5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V8.5" />
-        <path d="M10 12.5h4" />
+      <path d="M6 14h20v10a3.5 3.5 0 0 1-3.5 3.5h-13A3.5 3.5 0 0 1 6 24z" />
+      <rect x="12" y="17.5" width="8" height="2.6" rx="1.3" fill={CUT} />
+      <Part from="0, -3px">
+        <rect x="3.5" y="5" width="25" height="7.2" rx="2.4" />
+      </Part>
+    </Svg>
+  );
+}
+
+// Serving dome over a red plate.
+export function HotelsIcon(props) {
+  return (
+    <Svg {...props}>
+      <circle cx="16" cy="6.4" r="2.3" />
+      <path d="M4.8 21.2a11.2 11.2 0 0 1 22.4 0z" />
+      <path d="M9.4 18a7.2 7.2 0 0 1 4.4-4.4" fill="none" stroke={CUT} strokeWidth="2" strokeLinecap="round" />
+      <Part from="0, 3px">
+        <rect x="2.8" y="23.4" width="26.4" height="4" rx="2" />
+      </Part>
+    </Svg>
+  );
+}
+
+// Wallet with a red note.
+export function AccountsIcon(props) {
+  return (
+    <Svg {...props}>
+      <Part from="0, 4px">
+        <rect x="7" y="4" width="17" height="12" rx="2.4" />
+      </Part>
+      <rect x="3.5" y="9.6" width="25" height="18" rx="4.2" stroke={CUT} strokeWidth="1.6" paintOrder="stroke" />
+      <path d="M29.5 15.4h-6.6a3.2 3.2 0 0 0 0 6.4h6.6z" fill={CUT} />
+      <circle cx="23.3" cy="18.6" r="1.5" />
+    </Svg>
+  );
+}
+
+// The shop front under its red awning.
+export function ShopIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M6 17.4h20v7a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" />
+      <path d="M17.6 27.4v-4.8a1.4 1.4 0 0 1 1.4-1.4h2a1.4 1.4 0 0 1 1.4 1.4v4.8z" fill={CUT} />
+      <Part from="0, -3px">
+        <path d="M8 4.5h16a2 2 0 0 1 1.9 1.3L29 12.4a3.25 3.25 0 0 1-6.5 0 3.25 3.25 0 0 1-6.5 0 3.25 3.25 0 0 1-6.5 0 3.25 3.25 0 0 1-6.5 0l3.1-6.6A2 2 0 0 1 8 4.5z" />
+      </Part>
+    </Svg>
+  );
+}
+
+// Map pin holding a red rupee coin.
+export function DuesIcon(props) {
+  return (
+    <Svg {...props}>
+      <g transform="translate(-2 0)">
+        <path d="M16 2.6A11 11 0 0 0 5 13.6c0 7 7.3 12.9 9.9 14.9a1.8 1.8 0 0 0 2.2 0c2.6-2 9.9-7.9 9.9-14.9A11 11 0 0 0 16 2.6z" />
+        <circle cx="16" cy="13.5" r="8" fill={CUT} />
+        <Part from="0, -3px">
+          <circle cx="16" cy="13.5" r="6.6" />
+          <path d="M13.4 10.2h5.2M13.4 12.7h5.2M14 10.2h1.2a2.4 2.4 0 0 1 0 4.9H13.7l3.4 2.7" fill="none" stroke="var(--on-brand)" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        </Part>
       </g>
     </Svg>
   );
 }
 
-// Hotels: the serving dome lifts, a chicken leg pops up with sparkles, the
-// lid drops back and the plate bounces.
-export function QaCloche(props) {
+// Folded map, middle panel red.
+export function PlacesIcon(props) {
   return (
     <Svg {...props}>
-      <g className="qa-food">
-        <path d="M7.6 14.6c-1.8-1.9-1-5 1.4-5.8s4.9.9 4.9 3.3c0 1.3-.8 2.2-1.9 2.6l-1.5.6c-1 .4-2 .3-2.9-.7z" fill="currentColor" stroke="none" />
-        <path d="M12.6 13.6 15 15.6" />
-        <circle cx="15.7" cy="15.4" r="0.95" fill="currentColor" stroke="none" />
-        <circle cx="15.1" cy="16.3" r="0.95" fill="currentColor" stroke="none" />
-      </g>
-      <g className="qa-sparks">
-        <path d="M4.5 7.5 3 6" />
-        <path d="M12 4.5V2.5" />
-        <path d="M19.5 7.5 21 6" />
-      </g>
-      <g className="qa-dome">
-        <path d="M4 16a8 8 0 0 1 16 0" />
-        <path d="M12 6.5V8" />
-        <circle cx="12" cy="5.5" r="1" />
-      </g>
-      <path className="qa-plate" d="M2.5 16.5h19M4.5 19.5h15" />
-    </Svg>
-  );
-}
-
-// Accounts: two coins spin down into the wallet; it squashes as each lands
-// and the clasp snaps.
-export function QaWallet(props) {
-  return (
-    <Svg {...props}>
-      <g className="qa-coin qa-coin-1">
-        <circle cx="8.5" cy="3" r="3.2" fill="currentColor" stroke="none" />
-        <circle cx="8.5" cy="3" r="1.6" stroke="var(--surface)" strokeWidth="1.2" />
-      </g>
-      <g className="qa-coin qa-coin-2">
-        <circle cx="15" cy="3" r="3.2" fill="currentColor" stroke="none" />
-        <circle cx="15" cy="3" r="1.6" stroke="var(--surface)" strokeWidth="1.2" />
-      </g>
-      <g className="qa-wallet">
-        <path d="M20 11.5V9a2 2 0 0 0-2-2H4.5A2.5 2.5 0 0 0 2 9.5v8A2.5 2.5 0 0 0 4.5 20H18a2 2 0 0 0 2-2v-1.5" />
-        <path className="qa-flap" d="M4.5 7 15.5 3.5 17 7" />
-        <g className="qa-clasp">
-          <path d="M22 11.5h-4a2.5 2.5 0 0 0 0 5h4z" />
-          <circle cx="18" cy="14" r="0.6" fill="currentColor" />
-        </g>
-      </g>
-    </Svg>
-  );
-}
-
-// Tell the shop: the plane takes off leaving a dashed trail, loops back in.
-export function QaPlane(props) {
-  return (
-    <Svg {...props}>
-      <path className="qa-trail" d="M1 23 9 15" strokeDasharray="2 3" />
-      <g className="qa-plane">
-        <path d="M22 2 11 13" />
-        <path d="M22 2 15 22l-4-9-9-4z" />
-      </g>
-    </Svg>
-  );
-}
-
-// Dues by area: the pin drops from high up, bounces, and the ground ripples.
-export function QaPin(props) {
-  return (
-    <Svg {...props}>
-      <ellipse className="qa-ripple" cx="12" cy="22" rx="4" ry="1.2" />
-      <g className="qa-pin">
-        <path d="M19 10c0 5.5-7 11.5-7 11.5S5 15.5 5 10a7 7 0 0 1 14 0z" />
-        <circle cx="12" cy="10" r="2.5" />
-      </g>
-    </Svg>
-  );
-}
-
-// Places: the three panels of the map fold open one by one.
-export function QaMap(props) {
-  return (
-    <Svg {...props}>
-      <path className="qa-panel qa-panel-1" d="M2 6v16l6.5-3.5V2z" />
-      <path className="qa-panel qa-panel-2" d="M8.5 2v16.5l7 3.5V5.5z" />
-      <path className="qa-panel qa-panel-3" d="M15.5 5.5V22l6.5-3.5V2z" />
+      <path d="M10.3 5.2v18.3l-5.2 3A1.4 1.4 0 0 1 3 25.3V10a2 2 0 0 1 1-1.7z" />
+      <path d="M21.7 8.5v18.3l5.3-3.1a2 2 0 0 0 1-1.7V6.7a1.4 1.4 0 0 0-2.1-1.2z" />
+      <Part from="0, 3px">
+        <path d="M12.2 5.2 19.8 8.5v18.3l-7.6-3.3z" />
+      </Part>
     </Svg>
   );
 }

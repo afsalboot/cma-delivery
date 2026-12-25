@@ -53,8 +53,8 @@ const layouts = {
       <SummaryCard />
       <Bar className="h-12 w-full rounded-2xl" />
       <div className="grid grid-cols-3 gap-3">
-        {[0, 1, 2].map((key) => (
-          <span key={key} className="skeleton block h-20 rounded-2xl" />
+        {[0, 1, 2, 3, 4, 5].map((key) => (
+          <span key={key} className="skeleton block h-24 rounded-2xl" />
         ))}
       </div>
       <ListRows count={2} />

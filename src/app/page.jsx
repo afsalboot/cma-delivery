@@ -5,15 +5,11 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import {
   FiArrowRight,
-  FiCalendar,
   FiClock,
-  FiCoffee,
   FiCreditCard,
   FiNavigation,
-  FiPackage,
   FiPlus,
   FiRefreshCw,
-  FiShoppingBag,
   FiSmartphone,
 } from "react-icons/fi";
 
@@ -39,59 +35,47 @@ import {
   StatTile,
 } from "./components/ui/kit";
 import { AnimatedNumber, GrowBar, riseDelay } from "./components/ui/motion";
-import { QaBox, QaCloche, QaMap, QaPin, QaPlane, QaWallet } from "./components/dashboard/QuickIcons";
+import { AccountsIcon, DuesIcon, HotelsIcon, OrdersIcon, PlacesIcon, ShopIcon } from "./components/dashboard/QuickIcons";
 
 const sum = (orders, getAmount) =>
   (orders || []).reduce((total, order) => total + Number(getAmount(order) || 0), 0);
 
 const QUICK_LINKS = [
-  { href: "/deliveries", icon: QaBox, label: "Orders" },
-  { href: "/hotels", icon: QaCloche, label: "Hotels" },
-  { href: "/accounts", icon: QaWallet, label: "Accounts" },
-  { href: "/summary", icon: QaPlane, label: "Tell the shop" },
-  { href: "/dues", icon: QaPin, label: "Dues by area" },
-  { href: "/places", icon: QaMap, label: "Places" },
+  { href: "/deliveries", icon: OrdersIcon, label: "Orders" },
+  { href: "/hotels", icon: HotelsIcon, label: "Hotels" },
+  { href: "/accounts", icon: AccountsIcon, label: "Accounts" },
+  { href: "/summary", icon: ShopIcon, label: "Tell the shop" },
+  { href: "/dues", icon: DuesIcon, label: "Dues by area" },
+  { href: "/places", icon: PlacesIcon, label: "Places" },
 ];
 
-// Quick-link tiles. Each icon plays its move (globals.css, .qa-anim) when Home
-// loads, one after another; then a random tile replays every few seconds, and
-// a tile replays when pressed. `plays[i]` counts plays; a new count re-mounts
-// the icon so the animation starts again.
-const QuickLinks = () => {
-  const [plays, setPlays] = useState(() => QUICK_LINKS.map(() => 0));
+// The icons settle into place once per app start, not on every visit to Home.
+let introPlayed = false;
 
-  const replay = (index) =>
-    setPlays((current) => current.map((count, i) => (i === index ? count + 1 : count)));
+// Module tiles. Motion is in globals.css ("Home modules"): the red part of each
+// icon settles in once, then moves only when its tile is touched or hovered.
+const QuickLinks = () => {
+  const [intro] = useState(() => !introPlayed);
 
   useEffect(() => {
-    const timers = QUICK_LINKS.map((_, index) => setTimeout(() => replay(index), 250 + index * 180));
-    const idle = setInterval(() => replay(Math.floor(Math.random() * QUICK_LINKS.length)), 4500);
-
-    return () => {
-      timers.forEach(clearTimeout);
-      clearInterval(idle);
-    };
+    introPlayed = true;
   }, []);
 
   return (
-    <div className="grid grid-cols-3 gap-3">
+    <nav aria-label="Modules" className={cn("grid grid-cols-3 gap-2.5", intro && "mod-intro")}>
       {QUICK_LINKS.map(({ href, icon: Icon, label }, index) => (
         <Link
           key={href}
           href={href}
-          onPointerDown={() => replay(index)}
-          className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface p-3 text-center shadow-card transition hover:bg-surface-2 active:scale-[0.98]"
+          style={{ "--i": index }}
+          className="mod flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-ink shadow-card transition hover:border-line-strong active:scale-[0.97] active:bg-surface-2 max-[359px]:p-2.5"
         >
-          <span
-            key={plays[index]}
-            className={cn("grid size-12 place-items-center rounded-2xl bg-surface-2 text-ink", plays[index] > 0 && "qa-anim")}
-          >
-            <Icon size={26} />
-          </span>
-          <span className="whitespace-nowrap text-[13px] font-medium leading-tight text-ink">{label}</span>
+          {/* The drawings sit about 3 units inside their box: pull them level with the label. */}
+          <span className="-ml-[3px] block"><Icon size={36} /></span>
+          <span className="whitespace-nowrap text-sm font-semibold leading-tight tracking-tight max-[359px]:text-xs">{label}</span>
         </Link>
       ))}
-    </div>
+    </nav>
   );
 };
 
@@ -140,8 +124,8 @@ function HotelsCard() {
   if (count === 0) {
     return (
       <Card className="animate-rise flex items-center gap-3 p-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-          <FiCoffee size={19} />
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink">
+          <HotelsIcon size={22} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-ink">Hotels</span>
@@ -159,7 +143,7 @@ function HotelsCard() {
   return (
     <Card className="animate-rise overflow-hidden">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-        <FiCoffee className="shrink-0 text-accent" size={16} />
+        <span className="shrink-0 text-ink"><HotelsIcon size={18} /></span>
         <span className="flex-1 text-sm font-semibold text-ink">Hotels</span>
         {count > 1 && (
           <span className="tabular text-xs font-medium text-subtle">
@@ -188,7 +172,7 @@ function HotelsCard() {
             </span>
           </span>
         </div>
-        <div className="grid grid-cols-3 divide-x divide-line">
+        <div className="mt-3 grid grid-cols-3 divide-x divide-line border-t border-line">
           <HotelKpi label="Owes" value={money(Math.max(0, owes))} tone={owes > 0 ? "text-danger" : "text-success"} />
           <HotelKpi label="Chicken given" value={money(hotel.supplied)} />
           <HotelKpi label="Received" value={money(hotel.received)} tone="text-success" />
@@ -229,33 +213,27 @@ function TodaySalesCard({ sales }) {
   return (
     <Card className="animate-rise order-1 overflow-hidden">
       <div className="grid grid-cols-3 divide-x divide-line">
-        <div className="p-3">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-subtle">
-            <FiShoppingBag size={13} /> Orders today
-          </p>
-          <p className="tabular mt-0.5 text-xl font-bold text-ink">
+        <div className="min-w-0 p-3 max-[359px]:px-2">
+          <p className="truncate text-xs font-medium text-subtle max-[359px]:text-[11px] max-[359px]:tracking-tight">Orders today</p>
+          <p className="tabular mt-0.5 whitespace-nowrap text-xl font-bold max-[359px]:text-lg text-ink">
             <AnimatedNumber value={today.orders} format={Math.round} />
           </p>
           <p className="truncate text-[11px] text-subtle">
             {today.hotelBills > 0 ? `+ ${plural(today.hotelBills, "hotel bill")}` : "Customer orders"}
           </p>
         </div>
-        <div className="p-3">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-subtle">
-            <FiPackage size={13} /> Chicken today
-          </p>
-          <p className="tabular mt-0.5 text-xl font-bold text-brand-text">
+        <div className="min-w-0 p-3 max-[359px]:px-2">
+          <p className="truncate text-xs font-medium text-subtle max-[359px]:text-[11px] max-[359px]:tracking-tight">Chicken today</p>
+          <p className="tabular mt-0.5 whitespace-nowrap text-xl font-bold max-[359px]:text-lg text-brand-text">
             <AnimatedNumber value={today.kg} format={formatKg} />
           </p>
           <p className="truncate text-[11px] text-subtle" title={kgSplit.join(" · ")}>
-            {kgSplit.length > 0 ? kgSplit.join(" · ") : "Nothing sold yet"}
+            {today.hotelKg > 0 ? `Hotels ${formatKg(today.hotelKg)}` : today.kg > 0 ? "All to customers" : "Nothing sold yet"}
           </p>
         </div>
-        <div className="p-3">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-subtle">
-            <FiCalendar size={13} /> This month
-          </p>
-          <p className="tabular mt-0.5 text-xl font-bold text-ink">
+        <div className="min-w-0 p-3 max-[359px]:px-2">
+          <p className="truncate text-xs font-medium text-subtle max-[359px]:text-[11px] max-[359px]:tracking-tight">This month</p>
+          <p className="tabular mt-0.5 whitespace-nowrap text-xl font-bold max-[359px]:text-lg text-ink">
             <AnimatedNumber value={month.kg} format={formatKg} />
           </p>
           <p className="truncate text-[11px] text-subtle">{plural(month.orders, "order")}</p>
@@ -371,7 +349,7 @@ export default function Home() {
 
       <TodaySalesCard sales={sales} />
 
-      <div className="order-2 grid grid-cols-[2fr_1fr] gap-3">
+      <div className="order-2 grid grid-cols-[2fr_1fr] gap-3 max-[359px]:grid-cols-[1.7fr_1fr] max-[359px]:gap-2 max-[359px]:[&>a]:px-2">
         <Button href="/deliveries/new" size="lg" block icon={FiPlus}>
           New delivery
         </Button>

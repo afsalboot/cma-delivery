@@ -8,7 +8,7 @@ import { FiPlus } from "react-icons/fi";
 import useKeyboardOpen from "@/hooks/useKeyboardOpen";
 
 import { cn } from "../ui/kit";
-import { BoxIcon, ChartIcon, HomeIcon, PeopleIcon } from "./TabIcons";
+import { CustomersIcon, HomeIcon, OrdersIcon, ReportsIcon } from "./TabIcons";
 
 const menus = [
   // `also`: pages without their own tab light up their parent tab.
@@ -18,10 +18,10 @@ const menus = [
     icon: HomeIcon,
     also: ["/dues", "/summary", "/hotels", "/places", "/today", "/settings"],
   },
-  { label: "Orders", href: "/deliveries", icon: BoxIcon },
+  { label: "Orders", href: "/deliveries", icon: OrdersIcon },
   { label: "New delivery", href: "/deliveries/new", icon: FiPlus, featured: true },
-  { label: "Customers", href: "/customers", icon: PeopleIcon },
-  { label: "Reports", href: "/reports", icon: ChartIcon, also: ["/accounts"] },
+  { label: "Customers", href: "/customers", icon: CustomersIcon },
+  { label: "Reports", href: "/reports", icon: ReportsIcon, also: ["/accounts"] },
 ];
 
 const isActive = (pathname, menu) => {
@@ -245,7 +245,7 @@ export default function BottomBar() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative z-10 flex h-full flex-col items-center justify-center transition-colors duration-300 active:scale-95",
-                  active ? "text-brand-text" : "text-subtle hover:text-ink",
+                  active ? "text-ink" : "text-muted hover:text-ink",
                 )}
               >
                 {/* Re-mounted when the tab opens so its icon animation (tab-anim) plays again. */}
@@ -256,14 +256,11 @@ export default function BottomBar() {
                     active && "tab-anim",
                   )}
                 >
-                  <Icon
-                    size={active ? 20 : 22}
-                    strokeWidth={active ? 2.5 : 2}
-                  />
+                  <Icon size={active ? 24 : 27} />
                 </span>
                 <span
                   className={cn(
-                    "overflow-hidden text-[11px] font-bold leading-tight transition-all duration-300",
+                    "overflow-hidden text-[11px] font-bold leading-tight tracking-tight text-brand-text max-[359px]:text-[10px] transition-all duration-300",
                     active ? "mt-0.5 max-h-4 opacity-100" : "max-h-0 opacity-0",
                   )}
                 >

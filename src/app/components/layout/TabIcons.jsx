@@ -1,71 +1,47 @@
-// Bottom bar icons drawn in parts so each part can move on its own.
-// The moves live in globals.css under ".tab-anim" and play when a tab opens.
+// Bottom bar icons: the same solid charcoal-and-red drawings as the Home
+// modules (QuickIcons.jsx). The red part moves when its tab opens
+// (globals.css, "Bottom bar icons").
 
-function Svg({ size = 22, strokeWidth = 2, children }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      overflow="visible"
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  );
-}
+import { CUT, OrdersIcon, Part, Svg } from "../dashboard/QuickIcons";
 
-// Home: the roof lifts and the door swings open and shut.
+export { OrdersIcon };
+
+// House under a red roof.
 export function HomeIcon(props) {
   return (
     <Svg {...props}>
-      <path className="ti-roof" d="M3 11 12 3.5 21 11" />
-      <path d="M5 9.5V20h14V9.5" />
-      <path className="ti-door" d="M10 20v-5.5h4V20" />
+      <path d="M6 17.2h20v7.3a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" />
+      <path d="M13.2 27.5v-4.9a1.4 1.4 0 0 1 1.4-1.4h2.8a1.4 1.4 0 0 1 1.4 1.4v4.9z" fill={CUT} />
+      <Part from="0, -3px">
+        <path d="M14.2 4.2a2.9 2.9 0 0 1 3.6 0l10.9 8.9a1.3 1.3 0 0 1-.8 2.3H4.1a1.3 1.3 0 0 1-.8-2.3z" />
+      </Part>
     </Svg>
   );
 }
 
-// Orders: the box lid flips open and closes.
-export function BoxIcon(props) {
+// A customer, with a second one in red beside them.
+export function CustomersIcon(props) {
   return (
     <Svg {...props}>
-      <rect className="ti-lid" x="2.5" y="4" width="19" height="4.5" rx="1" />
-      <g className="ti-box">
-        <path d="M4.5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V8.5" />
-        <path d="M10 12.5h4" />
-      </g>
+      <circle cx="12" cy="9.8" r="5.3" />
+      <path d="M4.7 27.5a2 2 0 0 1-2-2.2 9.35 8.4 0 0 1 18.6 0 2 2 0 0 1-2 2.2z" />
+      <Part from="-3px, 0">
+        <circle cx="22.9" cy="11.4" r="3.9" />
+        <path d="M23.3 27.5h4.1a2 2 0 0 0 2-2.2c-.4-4.3-3.3-7.4-7.3-7.6a1 1 0 0 0-.7 1.7c1.4 1.5 2.3 3.5 2.5 5.7a5 5 0 0 1-.6 2.4z" />
+      </Part>
     </Svg>
   );
 }
 
-// Customers: the second person slides out from behind, the first one nods hello.
-export function PeopleIcon(props) {
+// Bar chart, tallest bar red.
+export function ReportsIcon(props) {
   return (
     <Svg {...props}>
-      <g className="ti-back">
-        <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8" />
-        <path d="M21.5 20v-1.5a5 5 0 0 0-3.5-4.8" />
-      </g>
-      <circle className="ti-head" cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20" />
+      <rect x="3.8" y="16" width="6.6" height="11.5" rx="2" />
+      <rect x="21.6" y="11" width="6.6" height="16.5" rx="2" />
+      <Part from="0, -3px">
+        <rect x="12.7" y="4.5" width="6.6" height="23" rx="2" />
+      </Part>
     </Svg>
   );
 }
-
-// Reports: all three bars grow together, then settle back.
-export function ChartIcon(props) {
-  return (
-    <Svg {...props}>
-      <path className="ti-bar ti-bar-1" d="M6 20v-7" />
-      <path className="ti-bar ti-bar-2" d="M12 20V5" />
-      <path className="ti-bar ti-bar-3" d="M18 20v-10" />
-    </Svg>
-  );
-}
-
