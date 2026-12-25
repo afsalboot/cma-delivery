@@ -3,7 +3,8 @@
      logo's red screen (styles.xml), which stays still. An egg pops in, rocks
      and cracks; the chick peeks out of the shell, blinks, then jumps and lands
      as the logo (public/logo.svg), with a ring at the pin's point like a place
-     on a map. About 2.2 seconds. If the app is still loading after that, the
+     on a map. Then the logo moves up a little and the name CMA Delivery appears
+     under it. About 2.5 seconds. If the app is still loading after that, the
      chick blinks and the ring comes back until MainActivity fades it out.
 
      The splash icon canvas is 288dp; Android shows only the middle circle of
@@ -20,6 +21,8 @@
             android:height="288dp"
             android:viewportWidth="288"
             android:viewportHeight="288">
+
+            <!-- Everything but the name. At the end it moves up a little, to make room for the name -->
             <group
                 android:name="map"
                 android:translateX="33.2"
@@ -160,8 +163,124 @@
                         android:strokeAlpha="0" />
                 </group>
             </group>
+
+            <!-- The name, CMA Delivery, letter by letter: Geist Bold 20, as on the login page -->
+            <group
+                android:name="letter1"
+                android:translateY="10">
+                <path
+                    android:name="letter1Path"
+                    android:pathData="M86.2 204.32Q84.25 204.32 82.74 203.44Q81.24 202.55 80.38 200.9Q79.53 199.24 79.53 196.92Q79.53 194.66 80.35 192.99Q81.18 191.32 82.69 190.4Q84.2 189.48 86.25 189.48Q89.03 189.48 90.58 190.85Q92.12 192.22 92.57 194.75L89.41 194.88Q89.17 193.54 88.37 192.79Q87.57 192.04 86.25 192.04Q85.11 192.04 84.31 192.64Q83.51 193.25 83.09 194.35Q82.66 195.44 82.66 196.92Q82.66 198.42 83.1 199.51Q83.53 200.6 84.34 201.18Q85.14 201.76 86.22 201.76Q87.66 201.76 88.45 200.95Q89.25 200.14 89.46 198.69L92.63 198.82Q92.35 200.56 91.53 201.78Q90.71 203.01 89.38 203.66Q88.04 204.32 86.2 204.32Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter2"
+                android:translateY="10">
+                <path
+                    android:name="letter2Path"
+                    android:pathData="M94.45 204V189.8H98.51L102.12 200.14L105.73 189.8H109.79V204H106.75V194.8L103.41 203.96H100.82L97.49 194.8V204Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter3"
+                android:translateY="10">
+                <path
+                    android:name="letter3Path"
+                    android:pathData="M111.25 204 116.37 189.8H119.97L125.09 204H121.94L120.89 200.98H115.43L114.39 204ZM116.29 198.48H120.05L118.17 192.99Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter4"
+                android:translateY="10">
+                <path
+                    android:name="letter4Path"
+                    android:pathData="M130.71 204V189.8H135.6Q139.06 189.8 140.92 191.65Q142.78 193.5 142.78 196.92Q142.78 200.32 140.95 202.16Q139.12 204 135.72 204ZM133.75 201.44H135.6Q137.67 201.44 138.66 200.33Q139.65 199.21 139.65 196.91Q139.65 194.59 138.66 193.47Q137.67 192.36 135.6 192.36H133.75Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter5"
+                android:translateY="10">
+                <path
+                    android:name="letter5Path"
+                    android:pathData="M149.38 204.24Q147.73 204.24 146.52 203.55Q145.3 202.86 144.63 201.59Q143.97 200.33 143.97 198.64Q143.97 196.95 144.63 195.7Q145.3 194.44 146.51 193.74Q147.72 193.04 149.35 193.04Q150.94 193.04 152.13 193.74Q153.31 194.44 153.96 195.74Q154.6 197.04 154.6 198.84V199.45H147.07Q147.13 200.72 147.76 201.34Q148.39 201.97 149.43 201.97Q150.19 201.97 150.7 201.64Q151.22 201.31 151.43 200.66L154.45 200.83Q154.02 202.44 152.67 203.34Q151.31 204.24 149.38 204.24ZM147.07 197.61H151.54Q151.48 196.43 150.88 195.85Q150.29 195.26 149.35 195.26Q148.41 195.26 147.8 195.88Q147.19 196.49 147.07 197.61Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter6"
+                android:translateY="10">
+                <path
+                    android:name="letter6Path"
+                    android:pathData="M159.04 204Q157.74 204 156.99 203.34Q156.24 202.68 156.24 201.21V189.8H159.24V200.89Q159.24 201.35 159.47 201.56Q159.69 201.76 160.11 201.76H160.82V204Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter7"
+                android:translateY="10">
+                <path
+                    android:name="letter7Path"
+                    android:pathData="M162.1 204V193.28H165.1V204ZM162.05 191.97V189.55H165.15V191.97Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter8"
+                android:translateY="10">
+                <path
+                    android:name="letter8Path"
+                    android:pathData="M170.35 204 166.43 193.28H169.56L172.1 200.98L174.63 193.28H177.77L173.83 204Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter9"
+                android:translateY="10">
+                <path
+                    android:name="letter9Path"
+                    android:pathData="M183.94 204.24Q182.29 204.24 181.08 203.55Q179.86 202.86 179.19 201.59Q178.53 200.33 178.53 198.64Q178.53 196.95 179.19 195.7Q179.86 194.44 181.07 193.74Q182.28 193.04 183.91 193.04Q185.5 193.04 186.69 193.74Q187.87 194.44 188.52 195.74Q189.16 197.04 189.16 198.84V199.45H181.63Q181.69 200.72 182.32 201.34Q182.95 201.97 183.99 201.97Q184.75 201.97 185.26 201.64Q185.78 201.31 185.99 200.66L189.01 200.83Q188.58 202.44 187.23 203.34Q185.87 204.24 183.94 204.24ZM181.63 197.61H186.1Q186.04 196.43 185.44 195.85Q184.85 195.26 183.91 195.26Q182.97 195.26 182.36 195.88Q181.75 196.49 181.63 197.61Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter10"
+                android:translateY="10">
+                <path
+                    android:name="letter10Path"
+                    android:pathData="M190.8 204V193.28H193.65L193.75 196.39L193.52 196.34Q193.78 194.72 194.45 194Q195.11 193.28 196.28 193.28H197.25V195.77H196.26Q195.43 195.77 194.88 195.99Q194.34 196.2 194.07 196.68Q193.8 197.16 193.8 197.97V204Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
+            <group
+                android:name="letter11"
+                android:translateY="10">
+                <path
+                    android:name="letter11Path"
+                    android:pathData="M199.79 207V204.76H201.22Q201.73 204.76 201.98 204.61Q202.22 204.46 202.36 204.08L202.6 203.46H201.78L198.01 193.28H201.07L203.52 200.66L205.83 193.28H208.9L204.78 205.02Q204.41 206.08 203.73 206.54Q203.05 207 201.83 207Z"
+                    android:fillColor="#FFFFFF"
+                    android:fillAlpha="0" />
+            </group>
         </vector>
     </aapt:attr>
+
+    <target android:name="map">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:valueFrom="33.2" android:valueTo="58.1" android:valueType="floatType"
+                    android:startOffset="1900" android:duration="360" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="44.4" android:valueTo="38.1" android:valueType="floatType"
+                    android:startOffset="1900" android:duration="360" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0.4" android:valueTo="0.31" android:valueType="floatType"
+                    android:startOffset="1900" android:duration="360" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.4" android:valueTo="0.31" android:valueType="floatType"
+                    android:startOffset="1900" android:duration="360" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
 
     <target android:name="ring">
         <aapt:attr name="android:animation">
@@ -405,6 +524,204 @@
                     android:startOffset="720" android:duration="150" android:interpolator="@android:interpolator/decelerate_quad" />
                 <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
                     android:startOffset="960" android:duration="30" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter1">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2030" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter1Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2030" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter2">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2054" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter2Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2054" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter3">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2078" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter3Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2078" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter4">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2102" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter4Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2102" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter5">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2126" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter5Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2126" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter6">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2150" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter6Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2150" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter7">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2174" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter7Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2174" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter8">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2198" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter8Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2198" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter9">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2222" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter9Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2222" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter10">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2246" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter10Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2246" android:duration="180" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter11">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="2270" android:duration="260" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="letter11Path">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="2270" android:duration="180" />
             </set>
         </aapt:attr>
     </target>
