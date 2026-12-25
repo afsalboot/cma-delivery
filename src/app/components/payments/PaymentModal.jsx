@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import {
   AlertCircleIcon,
   BookOpenIcon,
-  CheckIcon,
+  CheckCircleIcon,
   ClockIcon,
   CornerUpLeftIcon,
   CreditCardIcon,
@@ -91,7 +91,8 @@ const MethodButton = ({ item, active, onClick }) => {
       <span className={cn("mt-0.5 text-xs", active ? "opacity-80" : "text-subtle")}>
         {item.helper}
       </span>
-      {active && <CheckIcon className="absolute right-2.5 top-2.5" size={16} />}
+      {/* On the corner, so it never covers a long label. */}
+      {active && <CheckCircleIcon className="absolute -right-1.5 -top-1.5 rounded-full bg-surface" size={20} />}
     </button>
   );
 };

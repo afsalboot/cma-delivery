@@ -13,7 +13,6 @@ import {
   MapPinIcon,
   PackageIcon,
   PhoneIcon,
-  ShoppingBagIcon,
   UserIcon,
 } from "@/app/components/ui/icons";
 import { SiWhatsapp } from "react-icons/si";
@@ -230,7 +229,7 @@ export default function DeliveryDetailPage() {
 
       {/* Items */}
       <Card>
-        <CardHeader title="What was delivered" icon={ShoppingBagIcon} />
+        <CardHeader title="What was delivered" icon={PackageIcon} />
         {delivery.items?.length > 0 ? (
           <ul className="divide-y divide-line">
             {delivery.items.map((item, index) => (

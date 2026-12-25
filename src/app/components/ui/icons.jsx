@@ -394,13 +394,6 @@ export const Share2Icon = (props) => (
   </LineSvg>
 );
 
-export const ShoppingBagIcon = (props) => (
-  <Svg {...props}>
-    <path d="M6 12.5h20l1.3 12.7a3.5 3.5 0 0 1-3.5 3.8H8.2a3.5 3.5 0 0 1-3.5-3.8z" />
-    <PartLine d="M11 9V8a5 5 0 0 1 10 0v1" />
-  </Svg>
-);
-
 export const ShuffleIcon = (props) => (
   <LineSvg {...props}>
     <path d="M20.5 5H27v6.5M26.5 5.5 5 27" />
