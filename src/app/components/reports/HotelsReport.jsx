@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FiArrowRight, FiCoffee } from "react-icons/fi";
+import { ArrowRightIcon, CoffeeIcon } from "@/app/components/ui/icons";
 
 import { formatCurrency, plural } from "@/utils/format";
 import { useHotelsReport } from "@/utils/hotelQueries";
@@ -30,10 +30,10 @@ export default function HotelsReport({ range, periodLabel }) {
     <CardHeader
       title="Hotels"
       subtitle={periodLabel}
-      icon={FiCoffee}
+      icon={CoffeeIcon}
       action={
         <Link href="/hotels" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text">
-          Open <FiArrowRight size={14} />
+          Open <ArrowRightIcon size={14} />
         </Link>
       }
     />

@@ -4,15 +4,15 @@ import { useMemo, useState } from "react";
 
 import { useRemembered } from "@/utils/pageMemory";
 import {
-  FiChevronDown,
-  FiCornerUpLeft,
-  FiEye,
-  FiFileText,
-  FiMapPin,
-  FiMoreVertical,
-  FiTrash2,
-  FiUser,
-} from "react-icons/fi";
+  ChevronDownIcon,
+  CornerUpLeftIcon,
+  EyeIcon,
+  FileTextIcon,
+  MapPinIcon,
+  MoreVerticalIcon,
+  Trash2Icon,
+  UserIcon,
+} from "@/app/components/ui/icons";
 import { SiWhatsapp } from "react-icons/si";
 
 import { formatCurrency, formatDate, formatTime, isToday, plural } from "@/utils/format";
@@ -174,7 +174,7 @@ export default function CustomerCard({
           )}
         </div>
 
-        <FiChevronDown
+        <ChevronDownIcon
           size={20}
           className={cn("shrink-0 text-subtle transition-transform", expanded && "rotate-180")}
         />
@@ -237,12 +237,12 @@ export default function CustomerCard({
                       </Button>
                     )}
                     {!open && change <= 0 && (
-                      <Button size="sm" variant="secondary" icon={FiEye} onClick={() => onView?.(order)} className="flex-1">
+                      <Button size="sm" variant="secondary" icon={EyeIcon} onClick={() => onView?.(order)} className="flex-1">
                         View order
                       </Button>
                     )}
                     <IconButton
-                      icon={FiMoreVertical}
+                      icon={MoreVerticalIcon}
                       label={`More actions for ${order.invoiceNumber || "order"}`}
                       size="sm"
                       onClick={() => setMenu({ type: "order", order })}
@@ -317,7 +317,7 @@ export default function CustomerCard({
                 <Button
                   block
                   variant="accent-soft"
-                  icon={FiCornerUpLeft}
+                  icon={CornerUpLeftIcon}
                   onClick={() => onGiveBackAll?.(customer, allChange)}
                 >
                   Give back all {formatCurrency(allChangeAmount)}
@@ -327,11 +327,11 @@ export default function CustomerCard({
           )}
 
           <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-2 px-4 py-2.5">
-            <Button size="sm" variant="ghost" icon={FiUser} onClick={() => onViewCustomer?.(customer, sortedOrders)}>
+            <Button size="sm" variant="ghost" icon={UserIcon} onClick={() => onViewCustomer?.(customer, sortedOrders)}>
               All orders of this customer
             </Button>
             <IconButton
-              icon={FiMoreVertical}
+              icon={MoreVerticalIcon}
               label={`More actions for ${customer?.name || "customer"}`}
               size="sm"
               variant="ghost"
@@ -347,15 +347,15 @@ export default function CustomerCard({
         title={menu?.order?.invoiceNumber}
         subtitle={`${customer?.name || "Unknown customer"} · ${formatCurrency(menu?.order?.totalAmount)}`}
         items={[
-          { label: "View order details", icon: FiEye, onClick: () => onView?.(menu.order) },
+          { label: "View order details", icon: EyeIcon, onClick: () => onView?.(menu.order) },
           {
             label: "Send bill on WhatsApp",
             icon: SiWhatsapp,
             hint: hasPhone ? undefined : "No phone number saved",
             onClick: () => onWhatsapp?.(menu.order),
           },
-          { label: "Share bill as PDF", icon: FiFileText, onClick: () => onSharePdf?.(menu.order) },
-          { label: "Delete this order", icon: FiTrash2, tone: "danger", onClick: () => onDelete?.(menu.order) },
+          { label: "Share bill as PDF", icon: FileTextIcon, onClick: () => onSharePdf?.(menu.order) },
+          { label: "Delete this order", icon: Trash2Icon, tone: "danger", onClick: () => onDelete?.(menu.order) },
         ]}
       />
 
@@ -365,13 +365,13 @@ export default function CustomerCard({
         title={customer?.name || "Unknown customer"}
         subtitle={customer?.phone || customer?.place}
         items={[
-          { label: "View all orders", icon: FiUser, onClick: () => onViewCustomer?.(customer, sortedOrders) },
+          { label: "View all orders", icon: UserIcon, onClick: () => onViewCustomer?.(customer, sortedOrders) },
           ...(onChangePlace
-            ? [{ label: customer?.place ? `Change place (now ${customer.place})` : "Set place", icon: FiMapPin, onClick: () => onChangePlace(customer) }]
+            ? [{ label: customer?.place ? `Change place (now ${customer.place})` : "Set place", icon: MapPinIcon, onClick: () => onChangePlace(customer) }]
             : []),
           {
             label: "Delete customer and all their orders",
-            icon: FiTrash2,
+            icon: Trash2Icon,
             tone: "danger",
             onClick: () => onDeleteCustomer?.(customer, sortedOrders),
           },

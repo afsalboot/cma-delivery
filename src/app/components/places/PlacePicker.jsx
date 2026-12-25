@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FiCheck, FiChevronDown, FiMapPin, FiPlus, FiSearch } from "react-icons/fi";
+import { CheckIcon, ChevronDownIcon, MapPinIcon, PlusIcon, SearchIcon } from "@/app/components/ui/icons";
 
 import { createPlace, getPlaces } from "@/service/placeApi";
 import { findPlace, placeKey, searchPlaces, tidyPlaceName } from "@/lib/places";
@@ -89,9 +89,9 @@ export default function PlacePicker({ value, onChange, label = "Place", hint, op
         onClick={() => setOpen(true)}
         className={cn(inputClass, "flex items-center gap-2 text-left")}
       >
-        <FiMapPin size={16} className="shrink-0 text-subtle" />
+        <MapPinIcon size={16} className="shrink-0 text-subtle" />
         <span className={cn("min-w-0 flex-1 truncate", !value && "text-subtle")}>{value || "Choose place"}</span>
-        <FiChevronDown size={16} className="shrink-0 text-subtle" />
+        <ChevronDownIcon size={16} className="shrink-0 text-subtle" />
       </button>
       {unlisted ? (
         <p className="mt-1.5 text-sm text-warning">
@@ -107,7 +107,7 @@ export default function PlacePicker({ value, onChange, label = "Place", hint, op
       <Sheet open={open} onClose={close} title="Choose place" subtitle="Search by name or short form (mkm, ppm…)">
         <div className="space-y-3">
           <span className="relative block">
-            <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+            <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
             <Input
               ref={searchRef}
               type="search"
@@ -128,7 +128,7 @@ export default function PlacePicker({ value, onChange, label = "Place", hint, op
           </span>
 
           {newName && !exact && (
-            <Button block variant="soft" icon={FiPlus} loading={adding} loadingText="Adding place" onClick={addPlace}>
+            <Button block variant="soft" icon={PlusIcon} loading={adding} loadingText="Adding place" onClick={addPlace}>
               Add “{newName}” as a new place
             </Button>
           )}
@@ -153,7 +153,7 @@ export default function PlacePicker({ value, onChange, label = "Place", hint, op
                         <span className="block truncate text-sm text-subtle">{place.shortNames.join(", ")}</span>
                       )}
                     </span>
-                    {selected && <FiCheck className="shrink-0 text-brand-text" size={18} />}
+                    {selected && <CheckIcon className="shrink-0 text-brand-text" size={18} />}
                   </button>
                 </li>
               );
@@ -163,7 +163,7 @@ export default function PlacePicker({ value, onChange, label = "Place", hint, op
           {matches.length === 0 && !newName && <p className="py-6 text-center text-sm text-muted">No places yet.</p>}
 
           {!search && (
-            <Button block variant="secondary" icon={FiPlus} onClick={() => searchRef.current?.focus()}>
+            <Button block variant="secondary" icon={PlusIcon} onClick={() => searchRef.current?.focus()}>
               Add a new place
             </Button>
           )}

@@ -5,17 +5,17 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
 import {
-  FiChevronRight,
-  FiCornerUpLeft,
-  FiCreditCard,
-  FiEdit3,
-  FiFileText,
-  FiMapPin,
-  FiPackage,
-  FiPhone,
-  FiShoppingBag,
-  FiUser,
-} from "react-icons/fi";
+  ChevronRightIcon,
+  CornerUpLeftIcon,
+  CreditCardIcon,
+  Edit3Icon,
+  FileTextIcon,
+  MapPinIcon,
+  PackageIcon,
+  PhoneIcon,
+  ShoppingBagIcon,
+  UserIcon,
+} from "@/app/components/ui/icons";
 import { SiWhatsapp } from "react-icons/si";
 
 import { useDelivery } from "@/context/DeliveryContext";
@@ -63,7 +63,7 @@ export default function DeliveryDetailPage() {
         <PageHeader title="Order" back />
         <Card>
           <EmptyState
-            icon={FiPackage}
+            icon={PackageIcon}
             title="Order not found"
             text="This order was deleted, or the link is wrong."
             action={<Button href="/deliveries" variant="secondary">Go to orders</Button>}
@@ -131,7 +131,7 @@ export default function DeliveryDetailPage() {
         subtitle={formatDateTime(delivery.deliveryDate || delivery.createdAt)}
         back
         actions={
-          <IconButton icon={FiEdit3} label="Edit order" href={`/deliveries/edit/${delivery._id}`} />
+          <IconButton icon={Edit3Icon} label="Edit order" href={`/deliveries/edit/${delivery._id}`} />
         }
       />
 
@@ -159,7 +159,7 @@ export default function DeliveryDetailPage() {
 
         {oldDueAmount > 0 && (
           <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-info-soft px-3 py-2.5 text-sm text-info">
-            <FiUser className="mt-0.5 shrink-0" size={16} />
+            <UserIcon className="mt-0.5 shrink-0" size={16} />
             <span className="flex-1">
               Also collected old pending{delivery.oldDueFor ? ` for ${delivery.oldDueFor}` : ""}
               {delivery.oldDueAt ? ` · ${formatDateTime(delivery.oldDueAt)}` : ""}
@@ -169,7 +169,7 @@ export default function DeliveryDetailPage() {
         )}
         {customerCredit > 0 && (
           <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
-            <FiCornerUpLeft className="shrink-0" size={16} />
+            <CornerUpLeftIcon className="shrink-0" size={16} />
             <span className="flex-1">Change still to give back</span>
             <span className="tabular font-bold">{formatCurrency(customerCredit)}</span>
           </div>
@@ -177,12 +177,12 @@ export default function DeliveryDetailPage() {
 
         <div className="mt-4 grid gap-2">
           {canCollectPayment && (
-            <Button size="lg" block icon={FiCreditCard} onClick={() => setPaymentModalOpen(true)}>
+            <Button size="lg" block icon={CreditCardIcon} onClick={() => setPaymentModalOpen(true)}>
               Collect {formatCurrency(dueAmount || totalAmount)}
             </Button>
           )}
           {canGiveChange && (
-            <Button size="lg" block variant="accent-soft" icon={FiCornerUpLeft} onClick={() => setSettleDialogOpen(true)}>
+            <Button size="lg" block variant="accent-soft" icon={CornerUpLeftIcon} onClick={() => setSettleDialogOpen(true)}>
               Give back {formatCurrency(customerCredit)}
             </Button>
           )}
@@ -195,7 +195,7 @@ export default function DeliveryDetailPage() {
           >
             {phone ? "Send bill on WhatsApp" : "No phone number for WhatsApp"}
           </Button>
-          <Button variant="secondary" block icon={FiFileText} onClick={() => setPdfOpen(true)}>
+          <Button variant="secondary" block icon={FileTextIcon} onClick={() => setPdfOpen(true)}>
             Share bill as PDF
           </Button>
         </div>
@@ -212,25 +212,25 @@ export default function DeliveryDetailPage() {
             <p className="truncate font-semibold text-ink">{delivery.customer?.name || "Unknown customer"}</p>
             {delivery.place && (
               <p className="flex items-center gap-1 truncate text-sm text-muted">
-                <FiMapPin size={13} className="shrink-0" /> {delivery.place}
+                <MapPinIcon size={13} className="shrink-0" /> {delivery.place}
               </p>
             )}
           </div>
-          <FiChevronRight className="shrink-0 text-subtle" />
+          <ChevronRightIcon className="shrink-0 text-subtle" />
         </Link>
         {phone && (
           <a
             href={`tel:${delivery.customer.phone}`}
             className="flex items-center gap-3 border-t border-line px-4 py-3 text-[15px] font-medium text-brand-text transition hover:bg-surface-2"
           >
-            <FiPhone size={17} /> Call {delivery.customer.phone}
+            <PhoneIcon size={17} /> Call {delivery.customer.phone}
           </a>
         )}
       </Card>
 
       {/* Items */}
       <Card>
-        <CardHeader title="What was delivered" icon={FiShoppingBag} />
+        <CardHeader title="What was delivered" icon={ShoppingBagIcon} />
         {delivery.items?.length > 0 ? (
           <ul className="divide-y divide-line">
             {delivery.items.map((item, index) => (
@@ -262,7 +262,7 @@ export default function DeliveryDetailPage() {
 
       {/* Payment details */}
       <Card>
-        <CardHeader title="Payment details" icon={FiCreditCard} />
+        <CardHeader title="Payment details" icon={CreditCardIcon} />
         <div className="divide-y divide-line px-4 py-1 text-[15px]">
           <Row label="Paid by" value={formatPaymentMethod(delivery.paymentMethod)} />
           <Row label="Bill amount" value={formatCurrency(totalAmount)} />

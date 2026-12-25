@@ -6,7 +6,7 @@ import { useRemembered } from "@/utils/pageMemory";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiAlertCircle, FiArrowDownLeft, FiBarChart2, FiClock, FiCoffee, FiFilePlus, FiMessageCircle, FiPhone, FiPlus, FiSearch, FiType } from "react-icons/fi";
+import { AlertCircleIcon, ArrowDownLeftIcon, BarChart2Icon, ClockIcon, CoffeeIcon, FilePlusIcon, MessageCircleIcon, PhoneIcon, PlusIcon, SearchIcon, TypeIcon } from "@/app/components/ui/icons";
 
 import { invalidateHotels, useHotelsList } from "@/utils/hotelQueries";
 import { sendDueReminder } from "@/utils/dueReminder";
@@ -22,9 +22,9 @@ import { ActionSheet, Button, Card, ChipGroup, EmptyState, IconButton, Input, Li
 
 const FILTER_VALUES = ["all", "owing", "late"];
 const SORTS = {
-  due: { label: "Highest due first", icon: FiBarChart2 },
-  oldest: { label: "Oldest unpaid first", icon: FiClock },
-  name: { label: "Name (A–Z)", icon: FiType },
+  due: { label: "Highest due first", icon: BarChart2Icon },
+  oldest: { label: "Oldest unpaid first", icon: ClockIcon },
+  name: { label: "Name (A–Z)", icon: TypeIcon },
 };
 
 const unpaidAge = (hotel) => (hotel.pending > 0 ? hotel.oldestDueDays ?? 0 : -1);
@@ -87,19 +87,19 @@ function HotelCard({ hotel, onAddBill, onReceived }) {
       <div className="flex gap-2 border-t border-line p-2.5">
         {hotel.phone && (
           <a href={`tel:${hotel.phone}`} aria-label={`Call ${hotel.name}`} title="Call" className={cn(quickButton, iconButton)}>
-            <FiPhone size={17} />
+            <PhoneIcon size={17} />
           </a>
         )}
         {hotel.phone && owing && (
           <button type="button" onClick={remind} aria-label={`Remind ${hotel.name} on WhatsApp`} title="Remind" className={cn(quickButton, iconButton)}>
-            <FiMessageCircle size={17} />
+            <MessageCircleIcon size={17} />
           </button>
         )}
         <button type="button" onClick={() => onAddBill(hotel)} className={cn(quickButton, "flex-1 bg-brand text-on-brand shadow-card hover:bg-brand-hover")}>
-          <FiFilePlus size={16} className="shrink-0" /> <span className="truncate">Bill</span>
+          <FilePlusIcon size={16} className="shrink-0" /> <span className="truncate">Bill</span>
         </button>
         <button type="button" onClick={() => onReceived(hotel)} className={cn(quickButton, "flex-1 bg-success text-surface shadow-card hover:brightness-110")}>
-          <FiArrowDownLeft size={17} className="shrink-0" /> <span className="truncate">Received</span>
+          <ArrowDownLeftIcon size={17} className="shrink-0" /> <span className="truncate">Received</span>
         </button>
       </div>
     </div>
@@ -156,7 +156,7 @@ export default function HotelsPage() {
         subtitle={data ? `${plural(hotels.length, "hotel")} · Pay-later accounts` : "Hotels you supply chicken to"}
         back
         actions={
-          <Button icon={FiPlus} onClick={() => setFormOpen(true)}>
+          <Button icon={PlusIcon} onClick={() => setFormOpen(true)}>
             Hotel
           </Button>
         }
@@ -182,7 +182,7 @@ export default function HotelsPage() {
       {totals?.advance > 0 && <p className="-mt-2 px-1 text-sm text-subtle">Advance paid by hotels: {formatCurrency(totals.advance)}</p>}
 
       <span className="relative block">
-        <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+        <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
         <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search hotel or area" aria-label="Search hotel or area" className="pl-10" />
       </span>
 
@@ -205,14 +205,14 @@ export default function HotelsPage() {
 
       {error && !data ? (
         <Card>
-          <EmptyState icon={FiAlertCircle} title="Couldn't load hotels" text={error} />
+          <EmptyState icon={AlertCircleIcon} title="Couldn't load hotels" text={error} />
         </Card>
       ) : !data ? (
         <ListSkeleton />
       ) : groups.length === 0 ? (
         <Card>
           <EmptyState
-            icon={FiCoffee}
+            icon={CoffeeIcon}
             title={hotels.length === 0 ? "No hotels yet" : filter === "late" ? "No late hotels" : "Nothing here"}
             text={
               hotels.length === 0
@@ -223,7 +223,7 @@ export default function HotelsPage() {
             }
             action={
               hotels.length === 0 && (
-                <Button icon={FiPlus} onClick={() => setFormOpen(true)}>
+                <Button icon={PlusIcon} onClick={() => setFormOpen(true)}>
                   Add hotel
                 </Button>
               )
@@ -251,7 +251,7 @@ export default function HotelsPage() {
           onClick={() => setFormOpen(true)}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line-strong text-sm font-semibold text-muted transition hover:bg-surface-2 hover:text-ink"
         >
-          <FiPlus size={16} /> Add another hotel
+          <PlusIcon size={16} /> Add another hotel
         </button>
       )}
 

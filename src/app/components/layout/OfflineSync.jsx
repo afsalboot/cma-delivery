@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiAlertTriangle, FiRefreshCw, FiTrash2, FiUploadCloud, FiWifiOff } from "react-icons/fi";
+import { AlertTriangleIcon, RefreshCwIcon, Trash2Icon, UploadCloudIcon, WifiOffIcon } from "@/app/components/ui/icons";
 
 import { loadDeliveries, markOrderTotalsStale } from "@/context/DeliveryContext";
 import { discardJob, flushOutbox, onOutboxSynced, useOutbox } from "@/utils/outbox";
@@ -69,7 +69,7 @@ export default function OfflineSync() {
       ? `${count === 1 ? "1 change" : `${count} changes`} saved on phone${syncing ? ", uploading…" : online ? "" : " · no internet"}`
       : "No internet. New orders and payments will be saved on the phone.";
 
-  const Icon = failed ? FiAlertTriangle : count > 0 ? (syncing ? FiRefreshCw : FiUploadCloud) : FiWifiOff;
+  const Icon = failed ? AlertTriangleIcon : count > 0 ? (syncing ? RefreshCwIcon : UploadCloudIcon) : WifiOffIcon;
 
   return (
     <>
@@ -95,7 +95,7 @@ export default function OfflineSync() {
           <Button
             block
             size="lg"
-            icon={FiRefreshCw}
+            icon={RefreshCwIcon}
             loading={syncing}
             loadingText="Uploading"
             onClick={() => flushOutbox({ retryFailed: true })}
@@ -124,7 +124,7 @@ export default function OfflineSync() {
                   aria-label="Discard this change"
                   className="grid size-10 shrink-0 place-items-center rounded-xl text-danger hover:bg-danger-soft"
                 >
-                  <FiTrash2 size={17} />
+                  <Trash2Icon size={17} />
                 </button>
               )}
             </li>

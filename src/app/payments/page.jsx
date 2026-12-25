@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import toast from "react-hot-toast";
-import { FiBell, FiCheck, FiCheckCircle, FiChevronDown, FiCopy, FiSearch, FiSmartphone, FiTrash2, FiUserX } from "react-icons/fi";
+import { BellIcon, CheckIcon, CheckCircleIcon, ChevronDownIcon, CopyIcon, SearchIcon, SmartphoneIcon, Trash2Icon, UserXIcon } from "@/app/components/ui/icons";
 
 import { payerLabel, SOURCE_LABELS, sourceOf } from "@/lib/paymentNotice";
 import { isKnownGpayName, isSureMatch, planPayment, rankPayers } from "@/lib/paymentMatch";
@@ -64,7 +64,7 @@ function AccessCard() {
     <Card className="space-y-3 p-4">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-info-soft text-info">
-          <FiBell size={18} />
+          <BellIcon size={18} />
         </span>
         <div className="min-w-0">
           <p className="font-semibold text-ink">Let the app see payment notifications</p>
@@ -90,7 +90,7 @@ function PaymentCard({ payment, payers, loading, onPick, onSomeoneElse }) {
     <Card className="overflow-hidden p-0">
       <div className="flex items-start gap-3 p-4 pb-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-info-soft text-info">
-          <FiSmartphone size={18} />
+          <SmartphoneIcon size={18} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="tabular text-2xl font-bold text-ink">{formatCurrency(payment.amount)}</p>
@@ -132,12 +132,12 @@ function PaymentCard({ payment, payers, loading, onPick, onSomeoneElse }) {
           </ul>
         )}
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <Button variant="secondary" icon={FiSearch} onClick={() => onSomeoneElse(payment)}>
+          <Button variant="secondary" icon={SearchIcon} onClick={() => onSomeoneElse(payment)}>
             Someone else
           </Button>
           <Button
             variant="secondary"
-            icon={FiUserX}
+            icon={UserXIcon}
             onClick={() => {
               ignorePayment(payment.id);
               toast(
@@ -289,7 +289,7 @@ function ConfirmSheet({ choice, onClose, onDone }) {
         )}
         {known && (
           <p className="flex items-center gap-2 px-1 text-sm text-success">
-            <FiCheckCircle /> &quot;{senderName}&quot; is {payer.name}&apos;s saved GPay name.
+            <CheckCircleIcon /> &quot;{senderName}&quot; is {payer.name}&apos;s saved GPay name.
           </p>
         )}
       </div>
@@ -346,7 +346,7 @@ function RecentNotices() {
           <span className="block font-semibold text-ink">Notifications the app saw</span>
           <span className="block text-sm text-muted">If a payment didn&apos;t show up, copy these and send them</span>
         </span>
-        <FiChevronDown className={cn("shrink-0 text-subtle transition", open && "rotate-180")} />
+        <ChevronDownIcon className={cn("shrink-0 text-subtle transition", open && "rotate-180")} />
       </button>
       {open && (
         <div className="space-y-2 border-t border-line px-4 py-3">
@@ -354,7 +354,7 @@ function RecentNotices() {
             phase === "cleared" ? (
               <p className="animate-rise flex items-center gap-2 text-sm text-success">
                 <span className="notice-cleared-tick grid size-6 place-items-center rounded-full bg-success/15">
-                  <FiCheck />
+                  <CheckIcon />
                 </span>
                 Cleared. New GPay and bank notifications will show here.
               </p>
@@ -383,10 +383,10 @@ function RecentNotices() {
                 ))}
               </ul>
               <div className={cn("grid grid-cols-2 gap-2 transition-opacity", phase === "clearing" && "pointer-events-none opacity-40")}>
-                <Button variant="secondary" icon={FiCopy} block onClick={copy}>
+                <Button variant="secondary" icon={CopyIcon} block onClick={copy}>
                   Copy all
                 </Button>
-                <Button variant="secondary" icon={FiTrash2} block onClick={clear} className="text-danger">
+                <Button variant="secondary" icon={Trash2Icon} block onClick={clear} className="text-danger">
                   Clear
                 </Button>
               </div>
@@ -421,7 +421,7 @@ export default function PaymentsPage() {
       <Page>
         <PageHeader title="Payments to check" back />
         <EmptyState
-          icon={FiSmartphone}
+          icon={SmartphoneIcon}
           title="Works in the Android app"
           text="GPay payments are read from the phone's notifications. Open this page in the CMA Delivery app (version 1.0.14 or newer)."
         />
@@ -437,7 +437,7 @@ export default function PaymentsPage() {
 
       {pending.length === 0 ? (
         <EmptyState
-          icon={FiCheckCircle}
+          icon={CheckCircleIcon}
           title="Nothing to check"
           text={access.enabled ? "When GPay money comes in, it shows up here to mark who paid." : "Allow notifications above to start."}
         />

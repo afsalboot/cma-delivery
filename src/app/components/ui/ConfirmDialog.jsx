@@ -1,13 +1,13 @@
 "use client";
 
-import { FiAlertTriangle, FiCheckCircle, FiInfo } from "react-icons/fi";
+import { AlertTriangleIcon, CheckCircleIcon, InfoIcon } from "@/app/components/ui/icons";
 
 import { Button, Sheet, cn } from "./kit";
 
 const toneStyles = {
-  danger: { icon: FiAlertTriangle, badge: "bg-danger-soft text-danger", button: "danger" },
-  warning: { icon: FiInfo, badge: "bg-warning-soft text-warning", button: "primary" },
-  success: { icon: FiCheckCircle, badge: "bg-brand-soft text-brand-text", button: "primary" },
+  danger: { icon: AlertTriangleIcon, badge: "bg-danger-soft text-danger", button: "danger" },
+  warning: { icon: InfoIcon, badge: "bg-warning-soft text-warning", button: "primary" },
+  success: { icon: CheckCircleIcon, badge: "bg-brand-soft text-brand-text", button: "primary" },
 };
 
 export default function ConfirmDialog({

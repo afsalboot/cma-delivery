@@ -4,18 +4,18 @@ import { useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
-  FiAlertCircle,
-  FiCheck,
-  FiCreditCard,
-  FiDollarSign,
-  FiEdit3,
-  FiLock,
-  FiMapPin,
-  FiPlus,
-  FiScissors,
-  FiSmartphone,
-  FiTrash2,
-} from "react-icons/fi";
+  AlertCircleIcon,
+  CheckIcon,
+  CreditCardIcon,
+  RupeeIcon,
+  Edit3Icon,
+  LockIcon,
+  MapPinIcon,
+  PlusIcon,
+  ScissorsIcon,
+  SmartphoneIcon,
+  Trash2Icon,
+} from "@/app/components/ui/icons";
 
 import { useDelivery, useDeliveryActions } from "@/context/DeliveryContext";
 import { DELIVERY_CHARGE, getCuttingCharge, getLineSubtotal, getMultiBill } from "@/utils/chickenBill";
@@ -118,7 +118,7 @@ function PurchaseLine({ line, index, count, onChange, onRemove }) {
           <p className="font-semibold text-ink">Chicken {index + 1}</p>
           <div className="flex items-center gap-1">
             <span className="tabular font-bold text-ink">{formatCurrency(getLineSubtotal(line))}</span>
-            <IconButton icon={FiTrash2} label={`Remove chicken ${index + 1}`} variant="ghost" size="sm" onClick={onRemove} />
+            <IconButton icon={Trash2Icon} label={`Remove chicken ${index + 1}`} variant="ghost" size="sm" onClick={onRemove} />
           </div>
         </div>
       )}
@@ -137,8 +137,8 @@ function PurchaseLine({ line, index, count, onChange, onRemove }) {
         }
         size={count > 1 ? "sm" : "md"}
         options={[
-          { value: "manual", label: "Enter amount", icon: FiEdit3 },
-          { value: "chicken", label: "Chicken by kg", icon: FiScissors },
+          { value: "manual", label: "Enter amount", icon: Edit3Icon },
+          { value: "chicken", label: "Chicken by kg", icon: ScissorsIcon },
         ]}
       />
 
@@ -288,7 +288,7 @@ function EditOrderForm({ delivery }) {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Card>
-          <CardHeader title="Delivery" icon={FiMapPin} />
+          <CardHeader title="Delivery" icon={MapPinIcon} />
           <div className="p-4">
             <Field label="Place">
               <Input value={place} onChange={(e) => setPlace(e.target.value)} required />
@@ -300,9 +300,9 @@ function EditOrderForm({ delivery }) {
           <CardHeader
             title="Bill"
             subtitle={lines.length > 1 ? `${lines.length} purchases` : undefined}
-            icon={FiEdit3}
+            icon={Edit3Icon}
             action={
-              <Button variant="soft" size="sm" icon={FiPlus} onClick={addLine} aria-label="Add another purchase">
+              <Button variant="soft" size="sm" icon={PlusIcon} onClick={addLine} aria-label="Add another purchase">
                 Add
               </Button>
             }
@@ -343,7 +343,7 @@ function EditOrderForm({ delivery }) {
             )}
             {tooLow && (
               <p className="flex items-start gap-2.5 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">
-                <FiAlertCircle size={16} className="mt-0.5 shrink-0" />
+                <AlertCircleIcon size={16} className="mt-0.5 shrink-0" />
                 <span>
                   The customer already paid <b className="tabular">{formatCurrency(paid)}</b>. The bill can&apos;t be lower than that.
                 </span>
@@ -355,7 +355,7 @@ function EditOrderForm({ delivery }) {
         <Card>
           <CardHeader
             title="Payment"
-            icon={FiCreditCard}
+            icon={CreditCardIcon}
             action={<StatusBadge status={status} />}
           />
           <div className="space-y-4 p-4">
@@ -373,15 +373,15 @@ function EditOrderForm({ delivery }) {
                   value={paymentMethod}
                   onChange={setPaymentMethod}
                   options={[
-                    { value: "CASH", label: "Cash", icon: FiDollarSign },
-                    { value: "GPAY", label: "GPay", icon: FiSmartphone },
+                    { value: "CASH", label: "Cash", icon: RupeeIcon },
+                    { value: "GPAY", label: "GPay", icon: SmartphoneIcon },
                   ]}
                 />
               </Field>
             )}
 
             <p className="flex items-start gap-2.5 text-sm text-subtle">
-              <FiLock size={15} className="mt-0.5 shrink-0" />
+              <LockIcon size={15} className="mt-0.5 shrink-0" />
               Take payments and give back change with the Pay and Give back buttons on the order, so every rupee is recorded.
             </p>
           </div>
@@ -391,7 +391,7 @@ function EditOrderForm({ delivery }) {
           <Button variant="secondary" size="lg" onClick={() => router.back()} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" size="lg" icon={FiCheck} loading={saving} loadingText="Saving changes" busyAnimation="save" disabled={tooLow || total <= 0}>
+          <Button type="submit" size="lg" icon={CheckIcon} loading={saving} loadingText="Saving changes" busyAnimation="save" disabled={tooLow || total <= 0}>
             Save changes
           </Button>
         </div>

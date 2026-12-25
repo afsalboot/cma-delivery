@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiCheckCircle, FiMaximize2 } from "react-icons/fi";
+import { CheckCircleIcon, Maximize2Icon } from "@/app/components/ui/icons";
 
 import { payerLabel } from "@/lib/paymentNotice";
 import { useShop } from "@/hooks/useShop";
@@ -148,7 +148,7 @@ export default function UpiQr({ amount, note, label, onPaid, paidBy }) {
   if (match) {
     return (
       <div className="flex items-center gap-3 rounded-xl border-2 border-success bg-success-soft p-4 text-success">
-        <FiCheckCircle size={28} className="shrink-0" />
+        <CheckCircleIcon size={28} className="shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="tabular text-xl font-bold">{formatCurrency(match.amount)} received</p>
           <p className="truncate text-sm">from {payerLabel(match)}</p>
@@ -208,7 +208,7 @@ export default function UpiQr({ amount, note, label, onPaid, paidBy }) {
           )}
         </span>
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-text">
-          <FiMaximize2 size={12} /> Tap to enlarge
+          <Maximize2Icon size={12} /> Tap to enlarge
         </span>
       </button>
       <div className="min-w-0">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FiChevronRight, FiMapPin } from "react-icons/fi";
+import { ChevronRightIcon, MapPinIcon } from "@/app/components/ui/icons";
 
 import { formatCurrency, formatSmartDateTime } from "@/utils/format";
 import {
@@ -52,7 +52,7 @@ export default function OrderCard({
             {showCustomer && order.place && <span aria-hidden="true">·</span>}
             {order.place && (
               <span className="inline-flex min-w-0 items-center gap-1">
-                {!showCustomer && <FiMapPin size={13} className="shrink-0" />}
+                {!showCustomer && <MapPinIcon size={13} className="shrink-0" />}
                 <span className="truncate">{order.place}</span>
               </span>
             )}
@@ -88,7 +88,7 @@ export default function OrderCard({
         </div>
 
         {!showPayButton && (
-          <FiChevronRight className="mt-3 shrink-0 text-subtle" size={18} />
+          <ChevronRightIcon className="mt-3 shrink-0 text-subtle" size={18} />
         )}
       </Link>
 

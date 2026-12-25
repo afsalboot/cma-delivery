@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRemembered } from "@/utils/pageMemory";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiCheckSquare, FiPackage, FiPlus, FiSearch, FiSliders, FiX } from "react-icons/fi";
+import { CheckSquareIcon, PackageIcon, PlusIcon, SearchIcon, SlidersIcon, XIcon } from "@/app/components/ui/icons";
 
 import { forgetHidden, hideFromLists, markOrderTotalsStale, useDeliveries } from "@/context/DeliveryContext";
 import { deleteWithUndo } from "@/utils/undoDelete";
@@ -461,12 +461,12 @@ export default function DeliveriesPage() {
         <PageHeader
           title="Orders"
           subtitle={`${plural(deliveries.length, "order")} in total`}
-          actions={<Button href="/deliveries/new" icon={FiPlus} size="md">New</Button>}
+          actions={<Button href="/deliveries/new" icon={PlusIcon} size="md">New</Button>}
         />
 
         <div className="flex gap-2">
           <label className="relative min-w-0 flex-1">
-            <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+            <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
             <input
               type="search"
               value={filters.search}
@@ -486,7 +486,7 @@ export default function DeliveriesPage() {
                 : "border-line bg-surface text-muted hover:bg-surface-2",
             )}
           >
-            <FiSliders size={19} />
+            <SlidersIcon size={19} />
             {extraFilterCount > 0 && (
               <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-brand text-[11px] font-bold text-on-brand">
                 {extraFilterCount}
@@ -505,7 +505,7 @@ export default function DeliveriesPage() {
                 : "border-line bg-surface text-muted hover:bg-surface-2",
             )}
           >
-            <FiCheckSquare size={19} />
+            <CheckSquareIcon size={19} />
           </button>
         </div>
 
@@ -521,7 +521,7 @@ export default function DeliveriesPage() {
               {filteredDeliveries.length} of {plural(deliveries.length, "order")}
             </span>
             <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 font-semibold text-brand-text">
-              <FiX size={15} /> Clear filters
+              <XIcon size={15} /> Clear filters
             </button>
           </div>
         )}
@@ -529,7 +529,7 @@ export default function DeliveriesPage() {
         {loadError && (
           <Card>
             <EmptyState
-              icon={FiPackage}
+              icon={PackageIcon}
               title="Couldn't load orders"
               text="No internet. New orders and payments are still saved on the phone."
               action={<Button variant="secondary" onClick={() => loadDeliveries()}>Try again</Button>}
@@ -540,14 +540,14 @@ export default function DeliveriesPage() {
         {loadError && dateCustomerGroups.length === 0 ? null : dateCustomerGroups.length === 0 ? (
           <Card>
             <EmptyState
-              icon={FiPackage}
+              icon={PackageIcon}
               title={hasActiveFilters ? "No matching orders" : "No orders yet"}
               text={hasActiveFilters ? "Try a different search or clear the filters." : "Orders you create will show up here."}
               action={
                 hasActiveFilters ? (
                   <Button variant="secondary" onClick={resetFilters}>Clear filters</Button>
                 ) : (
-                  <Button href="/deliveries/new" icon={FiPlus}>New delivery</Button>
+                  <Button href="/deliveries/new" icon={PlusIcon}>New delivery</Button>
                 )
               }
             />
@@ -632,7 +632,7 @@ export default function DeliveriesPage() {
               aria-label="Cancel selection"
               className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2"
             >
-              <FiX size={18} />
+              <XIcon size={18} />
             </button>
           </div>
         </div>

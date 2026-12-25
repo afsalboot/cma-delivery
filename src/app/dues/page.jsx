@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { FiCheck, FiChevronDown, FiMapPin, FiPhone, FiSearch, FiSend } from "react-icons/fi";
+import { CheckIcon, ChevronDownIcon, MapPinIcon, PhoneIcon, SearchIcon, SendIcon } from "@/app/components/ui/icons";
 import { SiWhatsapp } from "react-icons/si";
 
 import { getDues } from "@/service/cashApi";
@@ -82,7 +82,7 @@ function DueRow({ row, reminded, showPlace = false }) {
           )}
         >
           <SiWhatsapp size={18} />
-          {done && <FiCheck size={11} strokeWidth={3} className="absolute bottom-1 right-1 rounded-full bg-success text-white" />}
+          {done && <CheckIcon size={11} strokeWidth={3} className="absolute bottom-1 right-1 rounded-full bg-success text-white" />}
         </button>
       )}
       {row.phone ? (
@@ -91,7 +91,7 @@ function DueRow({ row, reminded, showPlace = false }) {
           aria-label={`Call ${row.name}`}
           className="grid size-10 shrink-0 place-items-center rounded-xl text-success transition hover:bg-success-soft active:scale-95"
         >
-          <FiPhone size={18} />
+          <PhoneIcon size={18} />
         </a>
       ) : (
         <span className="size-10 shrink-0" />
@@ -140,7 +140,7 @@ function RemindAllSheet({ open, onClose, rows, reminded }) {
       }
     >
       {done ? (
-        <EmptyState icon={FiCheck} title="Everyone is done" text={`${plural(rows.length, "customer")} went through.`} />
+        <EmptyState icon={CheckIcon} title="Everyone is done" text={`${plural(rows.length, "customer")} went through.`} />
       ) : (
         <div className="space-y-3">
           <div className="rounded-xl bg-surface-2 p-4">
@@ -154,7 +154,7 @@ function RemindAllSheet({ open, onClose, rows, reminded }) {
             </p>
             {remindedToday(reminded, row.id) && (
               <p className="mt-2 flex items-center gap-1 text-sm font-medium text-success">
-                <FiCheck size={14} /> Already reminded today
+                <CheckIcon size={14} /> Already reminded today
               </p>
             )}
           </div>
@@ -240,7 +240,7 @@ export default function DuesByAreaPage() {
         back
         actions={
           withPhone.length > 0 && (
-            <Button size="sm" variant="soft" icon={FiSend} onClick={() => setRemindAll(true)}>
+            <Button size="sm" variant="soft" icon={SendIcon} onClick={() => setRemindAll(true)}>
               Remind all
             </Button>
           )
@@ -249,7 +249,7 @@ export default function DuesByAreaPage() {
 
       {dues.length > 0 && (
         <span className="relative block">
-          <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
           <Input
             type="search"
             value={search}
@@ -300,7 +300,7 @@ export default function DuesByAreaPage() {
       ) : areas.length === 0 ? (
         <Card>
           <EmptyState
-            icon={FiMapPin}
+            icon={MapPinIcon}
             title={dues.length === 0 ? "No pending dues" : "No match"}
             text={dues.length === 0 ? "Everyone has paid." : "Try another name or place."}
           />
@@ -318,7 +318,7 @@ export default function DuesByAreaPage() {
                 className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-surface-2"
               >
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-text">
-                  <FiMapPin size={17} />
+                  <MapPinIcon size={17} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={cn("block truncate font-semibold", area.key ? "text-ink" : "text-muted")}>{area.name}</span>
@@ -327,7 +327,7 @@ export default function DuesByAreaPage() {
                   </span>
                 </span>
                 <span className="tabular shrink-0 font-bold text-danger">{formatCurrency(area.total)}</span>
-                <FiChevronDown className={cn("shrink-0 text-subtle transition", open && "rotate-180")} />
+                <ChevronDownIcon className={cn("shrink-0 text-subtle transition", open && "rotate-180")} />
               </button>
 
               {open && (

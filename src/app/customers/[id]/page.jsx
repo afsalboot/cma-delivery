@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiEdit2, FiFileText, FiMapPin, FiPackage, FiPhone } from "react-icons/fi";
+import { Edit2Icon, FileTextIcon, MapPinIcon, PackageIcon, PhoneIcon } from "@/app/components/ui/icons";
 
 import { getAccounts } from "@/service/accountApi";
 import { getCustomer } from "@/service/customerApi";
@@ -98,9 +98,9 @@ export default function CustomerDetailPage() {
               className="flex max-w-full items-center gap-1 truncate text-sm text-muted hover:text-ink"
               title="Change place"
             >
-              <FiMapPin size={13} className="shrink-0" />
+              <MapPinIcon size={13} className="shrink-0" />
               <span className="truncate">{customer?.place || "Add place"}</span>
-              <FiEdit2 size={12} className="shrink-0 text-subtle" />
+              <Edit2Icon size={12} className="shrink-0 text-subtle" />
             </button>
             {customer?.gpayNames?.length > 0 && (
               <p className="truncate text-xs text-subtle" title="Names their GPay money comes under">
@@ -128,15 +128,15 @@ export default function CustomerDetailPage() {
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button href={`/deliveries/customer/${customerId}`} variant="secondary" icon={FiPackage}>
+          <Button href={`/deliveries/customer/${customerId}`} variant="secondary" icon={PackageIcon}>
             Orders
           </Button>
           {customer?.phone ? (
-            <Button href={`tel:${customer.phone}`} variant="soft" icon={FiPhone}>
+            <Button href={`tel:${customer.phone}`} variant="soft" icon={PhoneIcon}>
               Call
             </Button>
           ) : (
-            <Button variant="secondary" icon={FiPhone} disabled>
+            <Button variant="secondary" icon={PhoneIcon} disabled>
               No phone
             </Button>
           )}
@@ -144,7 +144,7 @@ export default function CustomerDetailPage() {
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="Payment history" subtitle={plural(transactions.length, "entry", "entries")} icon={FiFileText} />
+        <CardHeader title="Payment history" subtitle={plural(transactions.length, "entry", "entries")} icon={FileTextIcon} />
         {transactions.length === 0 ? (
           <EmptyState title="No payments yet" text="Payments, pay later orders and advance for this customer will show here." />
         ) : (

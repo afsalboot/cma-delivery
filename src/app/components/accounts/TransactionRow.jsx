@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import {
-  FiAlertCircle,
-  FiArrowDownLeft,
-  FiCornerUpLeft,
-  FiGift,
-  FiTrash2,
-} from "react-icons/fi";
+  AlertCircleIcon,
+  ArrowDownLeftIcon,
+  CornerUpLeftIcon,
+  GiftIcon,
+  Trash2Icon,
+} from "@/app/components/ui/icons";
 
 import { formatPaymentMethod } from "@/utils/paymentLabels";
 import { formatCurrency, formatTime } from "@/utils/format";
@@ -15,11 +15,11 @@ import { transactionTypeMeta } from "@/utils/orderStatus";
 import { IconButton, cn } from "../ui/kit";
 
 const typeIcons = {
-  PAYMENT: FiArrowDownLeft,
-  PAYMENT_RECEIVED: FiArrowDownLeft,
-  CREDIT: FiAlertCircle,
-  CUSTOMER_CREDIT: FiGift,
-  CHANGE_GIVEN: FiCornerUpLeft,
+  PAYMENT: ArrowDownLeftIcon,
+  PAYMENT_RECEIVED: ArrowDownLeftIcon,
+  CREDIT: AlertCircleIcon,
+  CUSTOMER_CREDIT: GiftIcon,
+  CHANGE_GIVEN: CornerUpLeftIcon,
 };
 
 const toneIcon = {
@@ -43,7 +43,7 @@ const toneText = {
 // by mistake, e.g. the same money twice).
 export default function TransactionRow({ transaction, showCustomer = false, onDelete }) {
   const meta = transactionTypeMeta[transaction.type] || { label: transaction.type, tone: "neutral" };
-  const Icon = typeIcons[transaction.type] || FiArrowDownLeft;
+  const Icon = typeIcons[transaction.type] || ArrowDownLeftIcon;
   const deliveryId = transaction.delivery?._id || transaction.delivery;
   const createdCredit = Number(transaction.customerCreditCreated || 0);
   const isDueEntry = String(transaction._id || "").startsWith("due-");
@@ -98,7 +98,7 @@ export default function TransactionRow({ transaction, showCustomer = false, onDe
     <div className="flex items-center">
       {row}
       <IconButton
-        icon={FiTrash2}
+        icon={Trash2Icon}
         size="sm"
         variant="ghost-danger"
         label="Delete this payment"

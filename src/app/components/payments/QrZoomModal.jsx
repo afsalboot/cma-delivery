@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { FiX } from "react-icons/fi";
+import { XIcon } from "@/app/components/ui/icons";
 
 import { formatCurrency } from "@/utils/format";
 import { lockPageScroll } from "../ui/kit";
@@ -105,7 +105,7 @@ export default function QrZoomModal({ open, onClose, qrSrc, getQrSrc, amount, up
         aria-label="Close QR code"
         className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] grid size-11 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
       >
-        <FiX size={22} />
+        <XIcon size={22} />
       </button>
 
       <div

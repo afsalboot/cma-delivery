@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FiBookOpen, FiSearch, FiSliders, FiX } from "react-icons/fi";
+import { BookOpenIcon, SearchIcon, SlidersIcon, XIcon } from "@/app/components/ui/icons";
 
 import { getAccounts } from "@/service/accountApi";
 import { useQuery } from "@/utils/queryCache";
@@ -141,7 +141,7 @@ export default function AccountsPage() {
           {loading || fetching ? (
             <span className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-subtle border-t-transparent" aria-hidden="true" />
           ) : (
-            <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+            <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
           )}
           <input
             type="search"
@@ -162,7 +162,7 @@ export default function AccountsPage() {
               : "border-line bg-surface text-muted hover:bg-surface-2",
           )}
         >
-          <FiSliders size={19} />
+          <SlidersIcon size={19} />
           {extraFilterCount > 0 && (
             <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-brand text-[11px] font-bold text-on-brand">
               {extraFilterCount}
@@ -189,7 +189,7 @@ export default function AccountsPage() {
         </span>
         {hasActiveFilters && (
           <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex items-center gap-1 font-semibold text-brand-text">
-            <FiX size={15} /> Clear
+            <XIcon size={15} /> Clear
           </button>
         )}
       </div>
@@ -200,7 +200,7 @@ export default function AccountsPage() {
         </Card>
       ) : accounts.transactions.length === 0 ? (
         <Card>
-          <EmptyState icon={FiBookOpen} title="Nothing here yet" text={hasActiveFilters ? "Nothing matches these filters. Try other filters." : "Payments, pay later orders and change given will show here."} />
+          <EmptyState icon={BookOpenIcon} title="Nothing here yet" text={hasActiveFilters ? "Nothing matches these filters. Try other filters." : "Payments, pay later orders and change given will show here."} />
         </Card>
       ) : (
         <Card className={cn("overflow-hidden transition-opacity", loading && "opacity-60")}>

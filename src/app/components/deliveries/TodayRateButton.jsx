@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FiTag } from "react-icons/fi";
+import { TagIcon } from "@/app/components/ui/icons";
 
 import { clearTodayRate, saveTodayRate } from "@/utils/chickenRate";
 import { formatCurrency } from "@/utils/format";
@@ -46,7 +46,7 @@ export default function TodayRateButton({ rate, onChange }) {
       <Button
         variant={rate ? "soft" : "secondary"}
         size="sm"
-        icon={FiTag}
+        icon={TagIcon}
         onClick={openSheet}
         aria-label={rate ? `Today's rate ${formatCurrency(rate)} per kg. Change` : "Set today's rate"}
       >

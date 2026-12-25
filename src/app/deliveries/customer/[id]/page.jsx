@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useRemembered } from "@/utils/pageMemory";
 import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiMapPin, FiPackage, FiPhone, FiPlus, FiRepeat } from "react-icons/fi";
+import { MapPinIcon, PackageIcon, PhoneIcon, PlusIcon, RepeatIcon } from "@/app/components/ui/icons";
 import { SiWhatsapp } from "react-icons/si";
 
 import { getDeliveries } from "@/service/deliveryApi";
@@ -114,7 +114,7 @@ export default function CustomerDeliveriesPage() {
 
       {customerOrders.length === 0 ? (
         <Card>
-          <EmptyState icon={FiPackage} title="No orders for this customer" />
+          <EmptyState icon={PackageIcon} title="No orders for this customer" />
         </Card>
       ) : (
         <>
@@ -125,13 +125,13 @@ export default function CustomerDeliveriesPage() {
                 <h2 className="truncate text-xl font-bold text-ink">{customer?.name || "Unknown customer"}</h2>
                 {(customer?.place || customerOrders[0]?.place) && (
                   <p className="flex items-center gap-1 truncate text-sm text-muted">
-                    <FiMapPin size={13} className="shrink-0" />
+                    <MapPinIcon size={13} className="shrink-0" />
                     {customer?.place || customerOrders[0]?.place}
                   </p>
                 )}
               </div>
               {phone && (
-                <Button href={`tel:${customer.phone}`} variant="soft" icon={FiPhone} size="sm">
+                <Button href={`tel:${customer.phone}`} variant="soft" icon={PhoneIcon} size="sm">
                   Call
                 </Button>
               )}
@@ -155,7 +155,7 @@ export default function CustomerDeliveriesPage() {
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button href={`/deliveries/new?customer=${customerId}&repeat=1`} variant="secondary" icon={FiRepeat} size="sm">
+              <Button href={`/deliveries/new?customer=${customerId}&repeat=1`} variant="secondary" icon={RepeatIcon} size="sm">
                 Same again
               </Button>
               {summary.due > 0 && phone ? (
@@ -163,7 +163,7 @@ export default function CustomerDeliveriesPage() {
                   {remindedToday(reminded, customerId) ? "Remind again" : "Remind on WhatsApp"}
                 </Button>
               ) : (
-                <Button href={`/deliveries/new?customer=${customerId}`} variant="secondary" icon={FiPlus} size="sm">
+                <Button href={`/deliveries/new?customer=${customerId}`} variant="secondary" icon={PlusIcon} size="sm">
                   New order
                 </Button>
               )}

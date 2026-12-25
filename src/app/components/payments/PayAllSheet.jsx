@@ -2,7 +2,7 @@
 
 import UpiQr from "./UpiQr";
 import { useState } from "react";
-import { FiAlertCircle, FiCornerUpLeft, FiDollarSign, FiShuffle, FiSmartphone } from "react-icons/fi";
+import { AlertCircleIcon, CornerUpLeftIcon, RupeeIcon, ShuffleIcon, SmartphoneIcon } from "@/app/components/ui/icons";
 
 import { formatCurrency, formatDate, plural } from "@/utils/format";
 import { getDueAmount } from "@/utils/orderStatus";
@@ -86,9 +86,9 @@ export default function PayAllSheet({ open, customer, orders = [], loading, onCl
           value={method}
           onChange={setMethod}
           options={[
-            { value: "CASH", label: "Cash", icon: FiDollarSign },
-            { value: "GPAY", label: "GPay", icon: FiSmartphone },
-            { value: "MIXED", label: "Split", icon: FiShuffle },
+            { value: "CASH", label: "Cash", icon: RupeeIcon },
+            { value: "GPAY", label: "GPay", icon: SmartphoneIcon },
+            { value: "MIXED", label: "Split", icon: ShuffleIcon },
           ]}
         />
 
@@ -121,7 +121,7 @@ export default function PayAllSheet({ open, customer, orders = [], loading, onCl
 
         {short > 0 && received > 0 && (
           <p className="flex items-start gap-2.5 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-warning">
-            <FiAlertCircle size={16} className="mt-0.5 shrink-0" />
+            <AlertCircleIcon size={16} className="mt-0.5 shrink-0" />
             <span>
               Oldest orders are paid first. <b className="tabular">{formatCurrency(short)}</b> will stay due.
             </span>
@@ -129,7 +129,7 @@ export default function PayAllSheet({ open, customer, orders = [], loading, onCl
         )}
         {change > 0 && (
           <p className="flex items-start gap-2.5 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
-            <FiCornerUpLeft size={16} className="mt-0.5 shrink-0" />
+            <CornerUpLeftIcon size={16} className="mt-0.5 shrink-0" />
             <span>
               Give <b className="tabular">{formatCurrency(change)}</b> change back to the customer.
             </span>

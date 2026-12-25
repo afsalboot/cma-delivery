@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FiShare2 } from "react-icons/fi";
+import { Share2Icon } from "@/app/components/ui/icons";
 
 import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency } from "@/utils/format";
@@ -45,7 +45,7 @@ export default function StatementSheet({ open, hotel, passbook, range, onClose }
       title="Share statement"
       subtitle={range.from ? `${formatDay(range.from)} – ${formatDay(range.to)}` : "All entries"}
       footer={
-        <Button block size="lg" icon={FiShare2} onClick={share} loading={busy} loadingText="Making PDF">
+        <Button block size="lg" icon={Share2Icon} onClick={share} loading={busy} loadingText="Making PDF">
           {hotel.phone ? "Send on WhatsApp" : "Share PDF"}
         </Button>
       }

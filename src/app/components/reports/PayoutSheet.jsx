@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FiMinus, FiPlus } from "react-icons/fi";
+import { MinusIcon, PlusIcon } from "@/app/components/ui/icons";
 
 import { formatCurrency, plural } from "@/utils/format";
 
@@ -76,7 +76,7 @@ export default function PayoutSheet({ open, pendingAmounts = [], perOrder = 10, 
             aria-label="Pay for one order less"
             className="grid size-14 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink transition active:scale-95 disabled:opacity-40"
           >
-            <FiMinus size={20} />
+            <MinusIcon size={20} />
           </button>
           <span className="relative block flex-1">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-semibold text-subtle">₹</span>
@@ -97,7 +97,7 @@ export default function PayoutSheet({ open, pendingAmounts = [], perOrder = 10, 
             aria-label="Pay for one order more"
             className="grid size-14 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink transition active:scale-95 disabled:opacity-40"
           >
-            <FiPlus size={20} />
+            <PlusIcon size={20} />
           </button>
         </div>
 

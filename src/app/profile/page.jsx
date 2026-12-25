@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FiEdit2, FiEye, FiEyeOff, FiLock, FiMail, FiMoreVertical, FiUser } from "react-icons/fi";
+import { Edit2Icon, EyeIcon, EyeOffIcon, LockIcon, MailIcon, MoreVerticalIcon, UserIcon } from "@/app/components/ui/icons";
 
 import { useAuth } from "@/context/AuthContext";
 import { changePassword, displayName, PROFILE_KEY, updateProfileName, useProfile } from "@/service/profileApi";
@@ -18,7 +18,7 @@ import { ActionSheet, Button, Card, Field, IconButton, Input, Page, PageHeader, 
 function InfoRow({ icon: Icon, label, value }) {
   return (
     <div className="flex items-center gap-3 px-4 py-3.5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
+      <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
         <Icon size={18} />
       </span>
       <div className="min-w-0 flex-1">
@@ -164,7 +164,7 @@ function PasswordSheet({ open, onClose }) {
           <PasswordInput value={form.confirm} onChange={set("confirm")} show={show} autoComplete="new-password" placeholder="Type it again" />
         </Field>
         <button type="button" onClick={() => setShow((value) => !value)} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-text">
-          {show ? <FiEyeOff size={15} /> : <FiEye size={15} />} {show ? "Hide passwords" : "Show passwords"}
+          {show ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />} {show ? "Hide passwords" : "Show passwords"}
         </button>
         <button type="submit" hidden />
       </form>
@@ -185,7 +185,7 @@ export default function ProfilePage() {
       <PageHeader
         title="Profile"
         back
-        actions={<IconButton icon={FiMoreVertical} label="Profile options" variant="secondary" onClick={() => setMenu(true)} />}
+        actions={<IconButton icon={MoreVerticalIcon} label="Profile options" variant="secondary" onClick={() => setMenu(true)} />}
       />
 
       <Card className="flex flex-col items-center px-4 py-6 text-center">
@@ -208,9 +208,9 @@ export default function ProfilePage() {
       {error && !profile && <Card className="p-4 text-sm text-danger">{getErrorMessage(error, "Couldn't load your profile.")}</Card>}
 
       <Card className="divide-y divide-line">
-        <InfoRow icon={FiUser} label="Name" value={profile?.name || "Not added"} />
-        <InfoRow icon={FiMail} label="Email (for login)" value={email || "—"} />
-        <InfoRow icon={FiLock} label="Password" value="••••••••" />
+        <InfoRow icon={UserIcon} label="Name" value={profile?.name || "Not added"} />
+        <InfoRow icon={MailIcon} label="Email (for login)" value={email || "—"} />
+        <InfoRow icon={LockIcon} label="Password" value="••••••••" />
       </Card>
 
       {profile && (
@@ -225,8 +225,8 @@ export default function ProfilePage() {
         onClose={() => setMenu(false)}
         title="Profile"
         items={[
-          { label: "Edit name", icon: FiEdit2, onClick: () => setEditing("name") },
-          { label: "Change password", icon: FiLock, onClick: () => setEditing("password") },
+          { label: "Edit name", icon: Edit2Icon, onClick: () => setEditing("name") },
+          { label: "Change password", icon: LockIcon, onClick: () => setEditing("password") },
         ]}
       />
       <NameSheet open={editing === "name"} current={profile?.name || ""} onClose={() => setEditing(null)} />

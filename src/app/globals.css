@@ -822,8 +822,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* Home modules (QuickIcons.jsx) ------------------------------------------
    Only the red part of an icon moves: it settles into place once, tile after
    tile (.mod-intro), and lifts a little while its tile is touched. */
+/* Red in the menus and in neutral places (.icon-duo); elsewhere the icon's own colour. */
+.icon-duo { --icon-accent: var(--brand); }
+.mod-part { fill: var(--icon-accent, var(--icon-default, var(--brand))); }
+.mod-line { fill: none; stroke: var(--icon-accent, var(--icon-default, currentColor)); }
 .mod-part {
-  fill: var(--brand);
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 @keyframes mod-settle {
@@ -832,20 +835,17 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .mod-intro .mod-part {
   animation: mod-settle 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) calc(0.12s + var(--i) * 0.06s) backwards;
 }
-.mod:active { --cut: var(--surface-2); }
 .mod:active .mod-part { transform: translate(var(--from)); }
 @media (hover: hover) {
   .mod:hover .mod-part { transform: translate(var(--from)); }
 }
 
 /* Bottom bar icons (TabIcons.jsx): the red part lifts and settles once when a
-   tab opens. Cut-outs take the colour of the highlight behind the open tab. */
+   tab opens. */
 @keyframes tab-settle {
   0%, 100% { transform: none; }
   40% { transform: translate(var(--from)); }
 }
-.tab-anim { --cut: color-mix(in srgb, var(--brand) 9%, var(--surface)); }
-[data-theme="dark"] .tab-anim { --cut: color-mix(in srgb, var(--brand) 16%, var(--surface)); }
 .tab-anim .mod-part { animation: tab-settle 0.45s cubic-bezier(0.2, 0.8, 0.3, 1); }
 
 /* + tapped: the icon spins, dots burst out, then the form grows out of it. */

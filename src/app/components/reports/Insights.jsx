@@ -3,19 +3,19 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
-  FiArrowDownRight,
-  FiArrowUpRight,
-  FiAlertCircle,
-  FiCalendar,
-  FiChevronLeft,
-  FiChevronRight,
-  FiClock,
-  FiMapPin,
-  FiMinus,
-  FiPieChart,
-  FiTrendingUp,
-  FiUsers,
-} from "react-icons/fi";
+  ArrowDownRightIcon,
+  ArrowUpRightIcon,
+  AlertCircleIcon,
+  CalendarIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  MapPinIcon,
+  MinusIcon,
+  PieChartIcon,
+  TrendingUpIcon,
+  UsersIcon,
+} from "@/app/components/ui/icons";
 
 import { useTheme } from "@/context/ThemeContext";
 import { addMonthsToKey, insightPeriod } from "@/lib/insights";
@@ -111,7 +111,7 @@ function NumbersTable({ columns, rows }) {
 function CompareTile({ label, current, previous, previousName, format }) {
   const change = previous > 0 ? Math.round(((current - previous) / previous) * 100) : null;
   const tone = change === null ? (current > 0 ? "up" : "flat") : change > 0 ? "up" : change < 0 ? "down" : "flat";
-  const Icon = tone === "up" ? FiArrowUpRight : tone === "down" ? FiArrowDownRight : FiMinus;
+  const Icon = tone === "up" ? ArrowUpRightIcon : tone === "down" ? ArrowDownRightIcon : MinusIcon;
   const text = change === null ? (current > 0 ? "New" : "No change") : `${change > 0 ? "+" : ""}${change}%`;
 
   return (
@@ -204,9 +204,9 @@ function PeriodPicker({ pick, onChange, today, label, firstMonth }) {
         </div>
       ) : (
         <div className="flex items-center justify-between gap-3">
-          <IconButton icon={FiChevronLeft} label={byYear ? "Previous year" : "Previous month"} onClick={() => step(-1)} disabled={shown <= first} />
+          <IconButton icon={ChevronLeftIcon} label={byYear ? "Previous year" : "Previous month"} onClick={() => step(-1)} disabled={shown <= first} />
           <p className="tabular text-base font-semibold text-ink" aria-live="polite">{label}</p>
-          <IconButton icon={FiChevronRight} label={byYear ? "Next year" : "Next month"} onClick={() => step(1)} disabled={shown >= current} />
+          <IconButton icon={ChevronRightIcon} label={byYear ? "Next year" : "Next month"} onClick={() => step(1)} disabled={shown >= current} />
         </div>
       )}
     </div>
@@ -254,14 +254,14 @@ export default function Insights() {
       <PeriodPicker pick={pick} onChange={setPick} today={today} label={period?.label} firstMonth={firstMonth} />
       {periodError ? (
         <Card>
-          <EmptyState icon={FiCalendar} title="Check the dates" text={periodError} />
+          <EmptyState icon={CalendarIcon} title="Check the dates" text={periodError} />
         </Card>
       ) : data ? (
         // A failed background refresh keeps showing the data we have.
         <InsightCards data={data} />
       ) : error ? (
         <Card>
-          <EmptyState icon={FiAlertCircle} title="Couldn't load insights" text={getErrorMessage(error, "Pull to refresh or try again in a moment.")} />
+          <EmptyState icon={AlertCircleIcon} title="Couldn't load insights" text={getErrorMessage(error, "Pull to refresh or try again in a moment.")} />
         </Card>
       ) : (
         <InsightsSkeleton />
@@ -309,7 +309,7 @@ function InsightCards({ data }) {
         <CardHeader
           title={period.title}
           subtitle={period.subtitle}
-          icon={FiTrendingUp}
+          icon={TrendingUpIcon}
         />
         <div className="grid grid-cols-2 divide-x divide-y divide-line">
           <CompareTile label="Orders" current={comparison.current.orders} previous={comparison.previous.orders} previousName={previousName} format={count} />
@@ -327,7 +327,7 @@ function InsightCards({ data }) {
 
       {/* Orders per day (per month for long periods) */}
       <Card className="overflow-hidden">
-        <CardHeader title={trend.monthly ? "Orders per month" : "Orders per day"} subtitle={`${period.label} · ${plural(derived.trendTotal, "order")}`} icon={FiCalendar} />
+        <CardHeader title={trend.monthly ? "Orders per month" : "Orders per day"} subtitle={`${period.label} · ${plural(derived.trendTotal, "order")}`} icon={CalendarIcon} />
         {derived.trendTotal === 0 ? (
           <EmptyState title="No orders in this period" />
         ) : (
@@ -371,7 +371,7 @@ function InsightCards({ data }) {
         <CardHeader
           title="Busiest days"
           subtitle={derived.busiestDay ? `${patternLabel} · most orders on ${FULL_DAYS[derived.busiestDay.day]}` : patternLabel}
-          icon={FiPieChart}
+          icon={PieChartIcon}
         />
         {derived.weekdayTotal === 0 ? (
           <EmptyState title="No orders in this period" />
@@ -417,7 +417,7 @@ function InsightCards({ data }) {
         <CardHeader
           title="Busiest hours"
           subtitle={derived.busiestHour ? `${patternLabel} · peak ${hourRange(derived.busiestHour.hour)}` : patternLabel}
-          icon={FiClock}
+          icon={ClockIcon}
         />
         {derived.hours.length === 0 ? (
           <EmptyState title="No orders in this period" />
@@ -454,7 +454,7 @@ function InsightCards({ data }) {
 
       {/* Cash vs GPay by month */}
       <Card className="overflow-hidden">
-        <CardHeader title="Cash vs GPay received" subtitle={`${patternLabel} · ${formatCurrencyShort(derived.paymentsTotal)}`} icon={FiTrendingUp} />
+        <CardHeader title="Cash vs GPay received" subtitle={`${patternLabel} · ${formatCurrencyShort(derived.paymentsTotal)}`} icon={TrendingUpIcon} />
         {derived.paymentsTotal === 0 ? (
           <EmptyState title="No payments in this period" />
         ) : (
@@ -509,7 +509,7 @@ function InsightCards({ data }) {
                 : `Now · ${formatCurrency(derived.ageingTotal)} owed · all recent`
               : "Nobody owes money"
           }
-          icon={FiAlertCircle}
+          icon={AlertCircleIcon}
         />
         {derived.ageingTotal > 0 ? (
           <RankList
@@ -526,7 +526,7 @@ function InsightCards({ data }) {
 
       {/* Top customers and places in the period */}
       <Card className="overflow-hidden">
-        <CardHeader title="Top customers" subtitle={`${period.label} · by amount billed`} icon={FiUsers} />
+        <CardHeader title="Top customers" subtitle={`${period.label} · by amount billed`} icon={UsersIcon} />
         {data.top.customers.length > 0 ? (
           <RankList
             rows={data.top.customers}
@@ -541,7 +541,7 @@ function InsightCards({ data }) {
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="Top places" subtitle={`${period.label} · by amount billed`} icon={FiMapPin} />
+        <CardHeader title="Top places" subtitle={`${period.label} · by amount billed`} icon={MapPinIcon} />
         {data.top.places.length > 0 ? (
           <RankList
             rows={data.top.places}

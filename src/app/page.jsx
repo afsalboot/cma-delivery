@@ -4,14 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
-  FiArrowRight,
-  FiClock,
-  FiCreditCard,
-  FiNavigation,
-  FiPlus,
-  FiRefreshCw,
-  FiSmartphone,
-} from "react-icons/fi";
+  ArrowRightIcon,
+  ClockIcon,
+  CreditCardIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SmartphoneIcon,
+} from "@/app/components/ui/icons";
 
 import { useDashboard } from "@/context/DashboardContext";
 import { useHotelsList } from "@/utils/hotelQueries";
@@ -21,6 +20,7 @@ import { getErrorMessage } from "@/utils/errorMessage";
 import { formatCurrency, formatCurrencyShort, getGreeting, plural } from "@/utils/format";
 
 import OrderCard from "./components/dashboard/OrderCard";
+import { RouteIcon } from "./components/layout/TabIcons";
 import PaymentModal from "./components/payments/PaymentModal";
 import PendingPaymentsBanner from "./components/payments/PendingPaymentsBanner";
 import PageLoader from "./components/ui/Loader";
@@ -48,6 +48,13 @@ const QUICK_LINKS = [
   { href: "/dues", icon: DuesIcon, label: "Dues by area" },
   { href: "/places", icon: PlacesIcon, label: "Places" },
 ];
+
+// The solid icons need a little more room than the button's usual 18px.
+const RouteButtonIcon = () => (
+  <span className="shrink-0">
+    <RouteIcon size={23} />
+  </span>
+);
 
 // The icons settle into place once per app start, not on every visit to Home.
 let introPlayed = false;
@@ -304,7 +311,7 @@ export default function Home() {
           </h1>
         </div>
         <IconButton
-          icon={FiRefreshCw}
+          icon={RefreshCwIcon}
           label="Refresh"
           onClick={refresh}
           disabled={refreshing}
@@ -349,11 +356,11 @@ export default function Home() {
 
       <TodaySalesCard sales={sales} />
 
-      <div className="order-2 grid grid-cols-[2fr_1fr] gap-3 max-[359px]:grid-cols-[1.7fr_1fr] max-[359px]:gap-2 max-[359px]:[&>a]:px-2">
-        <Button href="/deliveries/new" size="lg" block icon={FiPlus}>
+      <div className="order-2 grid grid-cols-[2fr_1fr] gap-3 max-[359px]:grid-cols-[1.7fr_1fr] [&>a]:px-3 max-[359px]:gap-2 max-[359px]:[&>a]:px-2">
+        <Button href="/deliveries/new" size="lg" block icon={PlusIcon}>
           New delivery
         </Button>
-        <Button href="/today" size="lg" block variant="secondary" icon={FiNavigation}>
+        <Button href="/today" size="lg" block variant="secondary" icon={RouteButtonIcon} className="mod">
           Route
         </Button>
       </div>
@@ -369,7 +376,7 @@ export default function Home() {
             href="/reports"
             className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text"
           >
-            Reports <FiArrowRight size={14} />
+            Reports <ArrowRightIcon size={14} />
           </Link>
         }
       >
@@ -399,8 +406,8 @@ export default function Home() {
         )}
       </Card>
       <div className="grid grid-cols-2 gap-3">
-        <StatTile label="Cash" value={<span title={formatCurrency(stats?.cashCollection)}>{formatCurrencyShort(stats?.cashCollection)}</span>} icon={FiCreditCard} tone="success" className="animate-rise" />
-        <StatTile label="GPay" value={<span title={formatCurrency(stats?.gpayCollection)}>{formatCurrencyShort(stats?.gpayCollection)}</span>} icon={FiSmartphone} tone="info" className="animate-rise" style={riseDelay(1)} />
+        <StatTile label="Cash" value={<span title={formatCurrency(stats?.cashCollection)}>{formatCurrencyShort(stats?.cashCollection)}</span>} icon={CreditCardIcon} tone="success" className="animate-rise" />
+        <StatTile label="GPay" value={<span title={formatCurrency(stats?.gpayCollection)}>{formatCurrencyShort(stats?.gpayCollection)}</span>} icon={SmartphoneIcon} tone="info" className="animate-rise" style={riseDelay(1)} />
       </div>
       </div>
       </div>
@@ -435,7 +442,7 @@ export default function Home() {
       ) : (
         <Card>
           <EmptyState
-            icon={FiClock}
+            icon={ClockIcon}
             title="All caught up"
             text="No unpaid orders from today."
           />

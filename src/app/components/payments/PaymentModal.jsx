@@ -3,20 +3,20 @@
 import UpiQr from "./UpiQr";
 import { useMemo, useState } from "react";
 import {
-  FiAlertCircle,
-  FiBookOpen,
-  FiCheck,
-  FiClock,
-  FiCornerUpLeft,
-  FiCreditCard,
-  FiDollarSign,
-  FiGift,
-  FiPlus,
-  FiShuffle,
-  FiSmartphone,
-  FiUser,
-  FiX,
-} from "react-icons/fi";
+  AlertCircleIcon,
+  BookOpenIcon,
+  CheckIcon,
+  ClockIcon,
+  CornerUpLeftIcon,
+  CreditCardIcon,
+  RupeeIcon,
+  GiftIcon,
+  PlusIcon,
+  ShuffleIcon,
+  SmartphoneIcon,
+  UserIcon,
+  XIcon,
+} from "@/app/components/ui/icons";
 import { FcGoogle } from "react-icons/fc";
 
 import { canPickContact, pickContactPhone, tidyPhone } from "@/utils/contactPicker";
@@ -35,7 +35,7 @@ const methodStyles = {
 
 // The two kinds of "pay later", picked after tapping Pay later.
 const payLaterKinds = [
-  { value: "SHOP_CREDIT", label: "Shop pay later", icon: FiClock, helper: "Add to their due" },
+  { value: "SHOP_CREDIT", label: "Shop pay later", icon: ClockIcon, helper: "Add to their due" },
   { value: "GPAY_LATER", label: "GPay later", icon: FcGoogle, helper: "They'll send it by GPay" },
 ];
 
@@ -91,7 +91,7 @@ const MethodButton = ({ item, active, onClick }) => {
       <span className={cn("mt-0.5 text-xs", active ? "opacity-80" : "text-subtle")}>
         {item.helper}
       </span>
-      {active && <FiCheck className="absolute right-2.5 top-2.5" size={16} />}
+      {active && <CheckIcon className="absolute right-2.5 top-2.5" size={16} />}
     </button>
   );
 };
@@ -187,17 +187,17 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
 
   const paymentMethods = useMemo(
     () => [
-      { value: "CASH", label: "Cash", icon: FiDollarSign, helper: "Paid in cash" },
-      { value: "GPAY", label: "GPay", icon: FiSmartphone, helper: "Paid online" },
-      { value: "MIXED", label: "Cash + GPay", icon: FiShuffle, helper: "Split payment" },
+      { value: "CASH", label: "Cash", icon: RupeeIcon, helper: "Paid in cash" },
+      { value: "GPAY", label: "GPay", icon: SmartphoneIcon, helper: "Paid online" },
+      { value: "MIXED", label: "Cash + GPay", icon: ShuffleIcon, helper: "Split payment" },
       // GPay later is chosen inside Pay later (see payLaterKinds).
-      { value: "SHOP_CREDIT", label: "Pay later", icon: FiClock, helper: "No money now" },
+      { value: "SHOP_CREDIT", label: "Pay later", icon: ClockIcon, helper: "No money now" },
       ...(canUseCustomerCredit
         ? [
             {
               value: "CUSTOMER_CREDIT",
               label: "Use advance",
-              icon: FiGift,
+              icon: GiftIcon,
               helper: `${formatCurrency(usableCustomerCredit)} available`,
             },
           ]
@@ -496,21 +496,21 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
           <div className="space-y-2">
             {previousShopCredit > 0 && (
               <div className="flex items-center gap-2.5 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-warning">
-                <FiAlertCircle className="shrink-0" size={16} />
+                <AlertCircleIcon className="shrink-0" size={16} />
                 <span className="flex-1">Customer already owes</span>
                 <span className="tabular font-bold">{formatCurrency(previousShopCredit)}</span>
               </div>
             )}
             {customerCreditBalance > 0 && (
               <div className="flex items-center gap-2.5 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
-                <FiGift className="shrink-0" size={16} />
+                <GiftIcon className="shrink-0" size={16} />
                 <span className="flex-1">Customer paid in advance</span>
                 <span className="tabular font-bold">{formatCurrency(customerCreditBalance)}</span>
               </div>
             )}
             {orderCustomerCredit > 0 && (
               <div className="flex items-center gap-2.5 rounded-xl bg-info-soft px-3 py-2.5 text-sm text-info">
-                <FiCornerUpLeft className="shrink-0" size={16} />
+                <CornerUpLeftIcon className="shrink-0" size={16} />
                 <span className="flex-1">Change still to give on this order</span>
                 <span className="tabular font-bold">{formatCurrency(orderCustomerCredit)}</span>
               </div>
@@ -556,12 +556,12 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
         {/* How much */}
         {method === "CUSTOMER_CREDIT" ? (
           <p className="rounded-xl bg-accent-soft p-3 text-[15px] text-accent">
-            <FiCreditCard className="mr-1.5 inline" />
+            <CreditCardIcon className="mr-1.5 inline" />
             {formatCurrency(usableCustomerCredit)} of their balance will be used for this bill.
           </p>
         ) : method === "SHOP_CREDIT" ? (
           <p className="rounded-xl bg-danger-soft p-3 text-[15px] text-danger">
-            <FiClock className="mr-1.5 inline" />
+            <ClockIcon className="mr-1.5 inline" />
             No money now. {formatCurrency(payableAmount)} will be added to what the customer owes.
           </p>
         ) : method === "GPAY_LATER" ? (
@@ -600,7 +600,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
                       }}
                       className="absolute inset-y-0 right-0 grid w-12 place-items-center text-subtle hover:text-ink"
                     >
-                      <FiBookOpen size={18} />
+                      <BookOpenIcon size={18} />
                     </button>
                   )}
                 </span>
@@ -649,7 +649,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
                   onClick={closeOldDue}
                   className="grid size-8 place-items-center rounded-full text-subtle hover:bg-surface-2 hover:text-ink"
                 >
-                  <FiX size={16} />
+                  <XIcon size={16} />
                 </button>
               </div>
               <MoneyInput label="Old pending amount" value={oldDueAmount} onChange={handleOldDueAmount} autoFocus />
@@ -672,7 +672,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
                   ))}
                 </div>
                 <span className="relative block">
-                  <FiUser className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={16} />
+                  <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={16} />
                   <input
                     type="text"
                     value={oldDueFor}
@@ -697,7 +697,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
               onClick={openOldDue}
               className="flex w-full items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2.5 text-left text-sm font-semibold text-info hover:bg-surface-2"
             >
-              <FiPlus size={16} className="shrink-0" />
+              <PlusIcon size={16} className="shrink-0" />
               <span className="flex-1">They also paid old pending</span>
               <span className="text-xs font-normal text-subtle">shop, father…</span>
             </button>
@@ -737,9 +737,9 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
             </p>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { value: "CHANGE", icon: FiCornerUpLeft, label: "Gave all", helper: `Returned ${formatCurrency(extraAmount)}` },
-                { value: "PART", icon: FiAlertCircle, label: "Gave less", helper: "Rest to give later" },
-                { value: "CUSTOMER_CREDIT", icon: FiGift, label: "Advance", helper: "Use next order" },
+                { value: "CHANGE", icon: CornerUpLeftIcon, label: "Gave all", helper: `Returned ${formatCurrency(extraAmount)}` },
+                { value: "PART", icon: AlertCircleIcon, label: "Gave less", helper: "Rest to give later" },
+                { value: "CUSTOMER_CREDIT", icon: GiftIcon, label: "Advance", helper: "Use next order" },
               ].map((option) => (
                 <MethodButton
                   key={option.value}
@@ -760,7 +760,7 @@ export default function PaymentModal({ open, order, onClose, onSubmit, loading =
                   <p className="text-sm text-muted">That is all the change: saved as fully given back.</p>
                 ) : (
                   <p className="rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
-                    <FiCornerUpLeft className="mr-1.5 inline" />
+                    <CornerUpLeftIcon className="mr-1.5 inline" />
                     <span className="tabular font-bold">{formatCurrency(changeStillToGive)}</span> still to give back to{" "}
                     {order.customer?.name || "the customer"}. It shows on Home under &quot;Give back&quot; until you give it.
                   </p>

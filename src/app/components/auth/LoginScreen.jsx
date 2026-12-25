@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import toast from "react-hot-toast";
-import { FiEye, FiEyeOff, FiLock } from "react-icons/fi";
+import { EyeIcon, EyeOffIcon, LockIcon } from "@/app/components/ui/icons";
 import { MdFingerprint } from "react-icons/md";
 
 import { useAuth } from "@/context/AuthContext";
@@ -145,7 +145,7 @@ export default function LoginScreen() {
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 className="absolute inset-y-0 right-0 grid w-12 place-items-center text-subtle hover:text-ink"
               >
-                {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+                {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
               </button>
             </div>
           </Field>
@@ -160,7 +160,7 @@ export default function LoginScreen() {
             type="submit"
             size="lg"
             block
-            icon={FiLock}
+            icon={LockIcon}
             loading={submitting}
             disabled={scanning}
           >

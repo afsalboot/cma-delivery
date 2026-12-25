@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FiDollarSign, FiList, FiPlus, FiSmartphone, FiTrash2, FiType } from "react-icons/fi";
+import { RupeeIcon, ListIcon, PlusIcon, SmartphoneIcon, Trash2Icon, TypeIcon } from "@/app/components/ui/icons";
 
 import { saveHotelBill } from "@/service/hotelApi";
 import { getTodayRate } from "@/utils/chickenRate";
@@ -115,8 +115,8 @@ export default function HotelBillSheet({ open, hotel, bill, billPayment, pending
           value={entry}
           onChange={setEntry}
           options={[
-            { value: "kg", label: "By kg", icon: FiList },
-            { value: "total", label: "Total only", icon: FiType },
+            { value: "kg", label: "By kg", icon: ListIcon },
+            { value: "total", label: "Total only", icon: TypeIcon },
           ]}
         />
 
@@ -132,7 +132,7 @@ export default function HotelBillSheet({ open, hotel, bill, billPayment, pending
                 </Field>
                 <span className="tabular w-20 shrink-0 pb-3 text-right font-semibold text-ink">{formatCurrency(lineAmount(line))}</span>
                 <IconButton
-                  icon={FiTrash2}
+                  icon={Trash2Icon}
                   label={`Remove line ${index + 1}`}
                   variant="ghost"
                   size="sm"
@@ -145,7 +145,7 @@ export default function HotelBillSheet({ open, hotel, bill, billPayment, pending
             <Button
               variant="soft"
               size="sm"
-              icon={FiPlus}
+              icon={PlusIcon}
               onClick={() => setLines((current) => [...current, { id: newId(), kg: "", rate: current.at(-1)?.rate || "" }])}
             >
               Add line
@@ -199,8 +199,8 @@ export default function HotelBillSheet({ open, hotel, bill, billPayment, pending
               onChange={setMode}
               size="sm"
               options={[
-                { value: "cash", label: "Cash", icon: FiDollarSign },
-                { value: "upi", label: "UPI", icon: FiSmartphone },
+                { value: "cash", label: "Cash", icon: RupeeIcon },
+                { value: "upi", label: "UPI", icon: SmartphoneIcon },
               ]}
             />
             {mode === "upi" && paidValue > 0 && <UpiQr amount={paidValue} note={hotel?.name} onPaid={save} paidBy={hotel?.name} />}

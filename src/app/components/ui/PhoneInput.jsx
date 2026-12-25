@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiBookOpen } from "react-icons/fi";
+import { BookOpenIcon } from "@/app/components/ui/icons";
 
 import { canPickContact, pickContactPhone } from "@/utils/contactPicker";
 import { Input, cn } from "./kit";
@@ -53,7 +53,7 @@ export default function PhoneInput({ value, onChange, onPick, className, ...prop
           aria-label="Pick from contacts"
           className="absolute right-1.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-brand-text transition hover:bg-brand-soft active:scale-95 disabled:opacity-50"
         >
-          <FiBookOpen size={18} />
+          <BookOpenIcon size={18} />
         </button>
       )}
     </span>

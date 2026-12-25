@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FiCheck, FiEdit2, FiHome, FiMapPin, FiPhone, FiPlus, FiSmartphone, FiStar, FiTrash2, FiTruck } from "react-icons/fi";
+import { CheckIcon, Edit2Icon, HomeIcon, MapPinIcon, PhoneIcon, PlusIcon, SmartphoneIcon, StarIcon, Trash2Icon, TruckIcon } from "@/app/components/ui/icons";
 
 import { useShop } from "@/hooks/useShop";
 import { saveShop } from "@/service/settingsApi";
@@ -25,7 +25,7 @@ const save = async (patch, success) => {
 function Line({ icon: Icon, label, value }) {
   return (
     <div className="flex items-center gap-3 px-4 py-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
+      <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
         <Icon size={17} />
       </span>
       <div className="min-w-0 flex-1">
@@ -143,7 +143,7 @@ function ShopSheet({ open, shop, onClose }) {
                         isDefault ? "border-brand bg-brand-soft text-brand-text" : "border-line text-subtle",
                       )}
                     >
-                      <FiStar size={17} className={isDefault ? "fill-current" : ""} />
+                      <StarIcon size={17} className={isDefault ? "fill-current" : ""} />
                     </button>
                     <button
                       type="button"
@@ -152,7 +152,7 @@ function ShopSheet({ open, shop, onClose }) {
                       aria-label="Remove this UPI ID"
                       className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-danger transition active:scale-95 disabled:opacity-30"
                     >
-                      <FiTrash2 size={17} />
+                      <Trash2Icon size={17} />
                     </button>
                   </div>
                   <Input
@@ -171,7 +171,7 @@ function ShopSheet({ open, shop, onClose }) {
             })}
           </ul>
           {form.upiIds.length < 6 && (
-            <Button variant="secondary" icon={FiPlus} block className="mt-2" onClick={addUpi}>
+            <Button variant="secondary" icon={PlusIcon} block className="mt-2" onClick={addUpi}>
               Add UPI ID
             </Button>
           )}
@@ -250,20 +250,20 @@ export default function ShopCard() {
         <SectionTitle
           action={
             <button type="button" onClick={() => setEditing("shop")} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text">
-              <FiEdit2 size={14} /> Edit
+              <Edit2Icon size={14} /> Edit
             </button>
           }
         >
           Shop details
         </SectionTitle>
         <Card className="divide-y divide-line">
-          <Line icon={FiHome} label="Shop name" value={shop.name} />
-          <Line icon={FiMapPin} label="Address" value={shop.address} />
-          <Line icon={FiPhone} label="Phone · GPay number" value={[shop.phone, shop.gpay].filter(Boolean).join(" · ")} />
+          <Line icon={HomeIcon} label="Shop name" value={shop.name} />
+          <Line icon={MapPinIcon} label="Address" value={shop.address} />
+          <Line icon={PhoneIcon} label="Phone · GPay number" value={[shop.phone, shop.gpay].filter(Boolean).join(" · ")} />
           <div className="px-4 py-3">
             <div className="flex items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
-                <FiSmartphone size={17} />
+              <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
+                <SmartphoneIcon size={17} />
               </span>
               <p className="text-sm text-subtle">UPI IDs</p>
             </div>
@@ -274,7 +274,7 @@ export default function ShopCard() {
                     <span className="truncate">{entry.label}</span>
                     {entry.id === shop.defaultUpi && shop.upiIds.length > 1 && (
                       <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-text">
-                        <FiCheck size={11} /> Default
+                        <CheckIcon size={11} /> Default
                       </span>
                     )}
                   </p>
@@ -290,15 +290,15 @@ export default function ShopCard() {
         <SectionTitle>Your pay</SectionTitle>
         <Card>
           <button type="button" onClick={() => setEditing("pay")} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
-              <FiTruck size={18} />
+            <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
+              <TruckIcon size={18} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-medium text-ink">Pay per order</span>
               <span className="block text-sm text-subtle">For new orders. Payouts in Reports.</span>
             </span>
             <span className="tabular text-lg font-bold text-ink">{formatCurrency(shop.payPerOrder)}</span>
-            <FiEdit2 size={15} className="shrink-0 text-subtle" />
+            <Edit2Icon size={15} className="shrink-0 text-subtle" />
           </button>
         </Card>
       </section>

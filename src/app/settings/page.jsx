@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { Capacitor } from "@capacitor/core";
-import { FiBell, FiChevronRight, FiGlobe, FiInfo, FiLogOut, FiMonitor, FiMoon, FiSun, FiSmartphone } from "react-icons/fi";
+import { BellIcon, ChevronRightIcon, GlobeIcon, InfoIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon, SmartphoneIcon } from "@/app/components/ui/icons";
 import { MdFingerprint, MdOutlineWhatsapp } from "react-icons/md";
 
 import { useAuth } from "@/context/AuthContext";
@@ -34,7 +34,7 @@ import { Button, Card, Input, Page, PageHeader, SectionTitle, Segmented, Skeleto
 function SettingRow({ icon: Icon, title, hint, children, className }) {
   return (
     <div className={cn("flex items-center gap-3 px-4 py-3.5", className)}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
+      <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
         <Icon size={18} />
       </span>
       <div className="min-w-0 flex-1">
@@ -47,9 +47,9 @@ function SettingRow({ icon: Icon, title, hint, children, className }) {
 }
 
 const themeOptions = [
-  { value: "light", label: "Light", icon: FiSun },
-  { value: "dark", label: "Dark", icon: FiMoon },
-  { value: "system", label: "Phone", icon: FiMonitor },
+  { value: "light", label: "Light", icon: SunIcon },
+  { value: "dark", label: "Dark", icon: MoonIcon },
+  { value: "system", label: "Phone", icon: MonitorIcon },
 ];
 
 export default function SettingsPage() {
@@ -162,7 +162,7 @@ export default function SettingsPage() {
             <p className="truncate text-[17px] font-bold text-ink">{name}</p>
             <p className="text-sm text-subtle">View profile</p>
           </div>
-          <FiChevronRight size={18} className="shrink-0 text-subtle" />
+          <ChevronRightIcon size={18} className="shrink-0 text-subtle" />
         </Card>
       </Link>
 
@@ -202,7 +202,7 @@ export default function SettingsPage() {
         <Card className="divide-y divide-line">
           <div className="space-y-2.5 p-4">
             <div className="flex items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
+              <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
                 <MdOutlineWhatsapp size={18} />
               </span>
               <div className="min-w-0">
@@ -224,8 +224,8 @@ export default function SettingsPage() {
           </div>
           <div className="space-y-2.5 p-4">
             <div className="flex items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
-                <FiGlobe size={18} />
+              <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
+                <GlobeIcon size={18} />
               </span>
               <div className="min-w-0">
                 <p className="text-[15px] font-medium text-ink">Messages to customers</p>
@@ -280,7 +280,7 @@ export default function SettingsPage() {
         <SectionTitle>Reminder</SectionTitle>
         <Card className="divide-y divide-line">
           <SettingRow
-            icon={FiBell}
+            icon={BellIcon}
             title="Evening reminder"
             hint={canRemind ? "A notification to tell the shop about unpaid orders" : "Works in the Android app"}
           >
@@ -326,14 +326,14 @@ export default function SettingsPage() {
       <section className="space-y-2">
         <SectionTitle>App</SectionTitle>
         <Card className="divide-y divide-line">
-          <SettingRow icon={Capacitor.isNativePlatform() ? FiSmartphone : FiInfo} title="CMA Delivery" hint={version ? `Version ${version}` : "Web version"} />
+          <SettingRow icon={Capacitor.isNativePlatform() ? SmartphoneIcon : InfoIcon} title="CMA Delivery" hint={version ? `Version ${version}` : "Web version"} />
           <button
             type="button"
             onClick={() => setConfirmLogout(true)}
             className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-[15px] font-semibold text-danger transition hover:bg-danger-soft"
           >
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-danger-soft">
-              <FiLogOut size={18} />
+              <LogOutIcon size={18} />
             </span>
             Log out
           </button>

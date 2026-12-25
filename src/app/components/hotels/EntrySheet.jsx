@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { FiDollarSign, FiMinus, FiPlus, FiSmartphone } from "react-icons/fi";
+import { RupeeIcon, MinusIcon, PlusIcon, SmartphoneIcon } from "@/app/components/ui/icons";
 
 import { addHotelEntry, updateHotelEntry } from "@/service/hotelApi";
 import { getErrorMessage } from "@/utils/errorMessage";
@@ -106,8 +106,8 @@ export default function EntrySheet({ open, hotel, type, entry, pending = 0, unpa
             value={direction}
             onChange={setDirection}
             options={[
-              { value: "minus", label: "Reduce due", icon: FiMinus },
-              { value: "plus", label: "Add to due", icon: FiPlus },
+              { value: "minus", label: "Reduce due", icon: MinusIcon },
+              { value: "plus", label: "Add to due", icon: PlusIcon },
             ]}
           />
         )}
@@ -139,8 +139,8 @@ export default function EntrySheet({ open, hotel, type, entry, pending = 0, unpa
               value={mode}
               onChange={setMode}
               options={[
-                { value: "cash", label: "Cash", icon: FiDollarSign },
-                { value: "upi", label: "UPI", icon: FiSmartphone },
+                { value: "cash", label: "Cash", icon: RupeeIcon },
+                { value: "upi", label: "UPI", icon: SmartphoneIcon },
               ]}
             />
             {mode === "upi" && !editing && <UpiQr amount={value} note={hotel?.name} onPaid={save} paidBy={hotel?.name} />}

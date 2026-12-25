@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FiChevronRight, FiSmartphone } from "react-icons/fi";
+import { ChevronRightIcon, SmartphoneIcon } from "@/app/components/ui/icons";
 
 import { usePendingPayments } from "@/hooks/usePayments";
 import { formatCurrency, plural } from "@/utils/format";
@@ -20,7 +20,7 @@ export default function PendingPaymentsBanner({ className }) {
       href="/payments"
       className={cn("animate-rise flex items-center gap-3 rounded-2xl border-2 border-info bg-info-soft px-4 py-3 text-info active:scale-[0.99]", className)}
     >
-      <FiSmartphone size={20} className="shrink-0" />
+      <SmartphoneIcon size={20} className="shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block font-bold">
           {plural(pending.length, "GPay payment")} to check
@@ -29,7 +29,7 @@ export default function PendingPaymentsBanner({ className }) {
           <span className="tabular">{formatCurrency(total)}</span> came in · tap to mark who paid
         </span>
       </span>
-      <FiChevronRight size={20} className="shrink-0" />
+      <ChevronRightIcon size={20} className="shrink-0" />
     </Link>
   );
 }

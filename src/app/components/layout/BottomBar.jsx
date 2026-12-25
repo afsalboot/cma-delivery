@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FiPlus } from "react-icons/fi";
+import { PlusIcon } from "@/app/components/ui/icons";
 
 import useKeyboardOpen from "@/hooks/useKeyboardOpen";
 
@@ -19,7 +19,7 @@ const menus = [
     also: ["/dues", "/summary", "/hotels", "/places", "/today", "/settings"],
   },
   { label: "Orders", href: "/deliveries", icon: OrdersIcon },
-  { label: "New delivery", href: "/deliveries/new", icon: FiPlus, featured: true },
+  { label: "New delivery", href: "/deliveries/new", icon: PlusIcon, featured: true },
   { label: "Customers", href: "/customers", icon: CustomersIcon },
   { label: "Reports", href: "/reports", icon: ReportsIcon, also: ["/accounts"] },
 ];

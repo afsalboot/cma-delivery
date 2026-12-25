@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FiChevronRight, FiSmartphone } from "react-icons/fi";
+import { ChevronRightIcon, SmartphoneIcon } from "@/app/components/ui/icons";
 
 import { isPaymentWatchAvailable, isPaymentWatchEnabled, openPaymentWatchSettings } from "@/utils/incomingPayments";
 import { Button, Card, SectionTitle } from "../ui/kit";
@@ -30,8 +30,8 @@ export default function PaymentWatchCard() {
       <Card className="divide-y divide-line">
         <div className="space-y-3 p-4">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
-              <FiSmartphone size={18} />
+            <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
+              <SmartphoneIcon size={18} />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-medium text-ink">Catch GPay payments</p>
@@ -55,7 +55,7 @@ export default function PaymentWatchCard() {
         </div>
         <Link href="/payments" className="flex items-center justify-between gap-3 px-4 py-3.5 text-[15px] font-medium text-ink">
           Payments to check
-          <FiChevronRight className="text-subtle" />
+          <ChevronRightIcon className="text-subtle" />
         </Link>
       </Card>
     </section>

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { FiArrowLeft, FiCalendar, FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiClock, FiInbox, FiMoon, FiSun, FiX } from "react-icons/fi";
+import { ArrowLeftIcon, CalendarIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, InboxIcon, MoonIcon, SunIcon, XIcon } from "@/app/components/ui/icons";
 
 import { istDateKey } from "@/lib/ist";
 
@@ -18,7 +18,7 @@ export const cn = (...classes) => clsx(classes);
 
 const buttonVariants = {
   primary: "bg-brand text-on-brand shadow-card hover:bg-brand-hover",
-  secondary: "border border-line bg-surface text-ink hover:bg-surface-2",
+  secondary: "icon-duo border border-line bg-surface text-ink hover:bg-surface-2",
   soft: "bg-brand-soft text-brand-text hover:brightness-95",
   ghost: "text-muted hover:bg-surface-2 hover:text-ink",
   danger: "bg-danger-solid text-white hover:brightness-110",
@@ -179,7 +179,7 @@ export function CardHeader({ title, subtitle, icon: Icon, action, className }) {
     >
       <div className="flex min-w-0 items-center gap-3">
         {Icon && (
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
+          <span className="grid size-9 shrink-0 icon-duo place-items-center rounded-xl bg-surface-2 text-muted">
             <Icon size={17} />
           </span>
         )}
@@ -321,7 +321,7 @@ export function PageHeader({ title, subtitle, back = false, backHref, actions })
       {(back || backHref) && (
         <div className="hidden lg:block">
           <IconButton
-            icon={FiArrowLeft}
+            icon={ArrowLeftIcon}
             label="Go back"
             variant="secondary"
             onClick={backHref ? undefined : () => router.back()}
@@ -347,10 +347,10 @@ export function SectionTitle({ children, action, className }) {
   );
 }
 
-export function EmptyState({ icon: Icon = FiInbox, title, text, action, className }) {
+export function EmptyState({ icon: Icon = InboxIcon, title, text, action, className }) {
   return (
     <div className={cn("flex flex-col items-center px-6 py-10 text-center", className)}>
-      <span className="grid size-12 place-items-center rounded-full bg-surface-2 text-subtle">
+      <span className="grid size-12 icon-duo place-items-center rounded-full bg-surface-2 text-subtle">
         <Icon size={22} />
       </span>
       <p className="mt-3 font-semibold text-ink">{title}</p>
@@ -472,7 +472,7 @@ export function Select({ className, children, value, onChange, disabled, title, 
         {...fieldProps}
       >
         <span className="min-w-0 flex-1 truncate">{current?.label || ""}</span>
-        <FiChevronDown size={18} className="shrink-0 text-subtle" aria-hidden="true" />
+        <ChevronDownIcon size={18} className="shrink-0 text-subtle" aria-hidden="true" />
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={title || props["aria-label"] || fieldLabel(fieldProps.id) || "Choose one"}>
         <div role="listbox" className="-mx-2 space-y-1">
@@ -492,7 +492,7 @@ export function Select({ className, children, value, onChange, disabled, title, 
                 )}
               >
                 <span className="min-w-0 flex-1">{option.label}</span>
-                {selected && <FiCheck size={18} className="shrink-0" aria-hidden="true" />}
+                {selected && <CheckIcon size={18} className="shrink-0" aria-hidden="true" />}
               </button>
             );
           })}
@@ -538,11 +538,11 @@ function Calendar({ value, min, max, onPick }) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <IconButton icon={FiChevronLeft} label="Previous month" variant="secondary" disabled={!canBack} onClick={() => shift(-1)} />
+        <IconButton icon={ChevronLeftIcon} label="Previous month" variant="secondary" disabled={!canBack} onClick={() => shift(-1)} />
         <p className="text-base font-bold text-ink" aria-live="polite">
           {MONTHS[view.month]} {view.year}
         </p>
-        <IconButton icon={FiChevronRight} label="Next month" variant="secondary" disabled={!canForward} onClick={() => shift(1)} />
+        <IconButton icon={ChevronRightIcon} label="Next month" variant="secondary" disabled={!canForward} onClick={() => shift(1)} />
       </div>
       <div className="grid grid-cols-7 gap-y-1 text-center">
         {WEEKDAYS.map((day, index) => (
@@ -610,7 +610,7 @@ export function DateInput({ className, value, onChange, min, max, disabled, plac
         className={cn(inputClass, pickerTrigger, className)}
         {...fieldProps}
       >
-        <FiCalendar size={17} className="shrink-0 text-subtle" aria-hidden="true" />
+        <CalendarIcon size={17} className="shrink-0 text-subtle" aria-hidden="true" />
         <span className={cn("tabular min-w-0 flex-1 truncate", !isDateKey(value) && "text-subtle")}>
           {isDateKey(value) ? dateLabel(value) : placeholder}
         </span>
@@ -672,7 +672,7 @@ function TimePicker({ value, quickPicks = [], onPick }) {
       {/* Big clock face of the chosen time */}
       <div className="flex items-center justify-center gap-3 rounded-2xl bg-brand-soft py-5">
         <span className="grid size-12 place-items-center rounded-full bg-surface text-brand-text shadow-card">
-          {time.pm ? <FiMoon size={22} /> : <FiSun size={22} />}
+          {time.pm ? <MoonIcon size={22} /> : <SunIcon size={22} />}
         </span>
         <p className="tabular text-5xl font-bold tracking-tight text-ink">
           {time.hour}:{String(time.minute).padStart(2, "0")}
@@ -704,8 +704,8 @@ function TimePicker({ value, quickPicks = [], onPick }) {
         value={time.pm ? "pm" : "am"}
         onChange={(next) => set({ pm: next === "pm" })}
         options={[
-          { value: "am", label: "AM", icon: FiSun },
-          { value: "pm", label: "PM", icon: FiMoon },
+          { value: "am", label: "AM", icon: SunIcon },
+          { value: "pm", label: "PM", icon: MoonIcon },
         ]}
       />
 
@@ -731,7 +731,7 @@ function TimePicker({ value, quickPicks = [], onPick }) {
         </div>
       </div>
 
-      <Button block size="lg" icon={FiCheck} onClick={() => onPick(toTimeValue(time))}>
+      <Button block size="lg" icon={CheckIcon} onClick={() => onPick(toTimeValue(time))}>
         Set {timeLabel(toTimeValue(time))}
       </Button>
     </div>
@@ -763,7 +763,7 @@ export function TimeInput({ className, value, onChange, disabled, placeholder = 
         className={cn(inputClass, pickerTrigger, className)}
         {...fieldProps}
       >
-        <FiClock size={17} className="shrink-0 text-subtle" aria-hidden="true" />
+        <ClockIcon size={17} className="shrink-0 text-subtle" aria-hidden="true" />
         <span className={cn("tabular min-w-0 flex-1 truncate font-semibold", !parseTime(value) && "font-normal text-subtle")}>
           {timeLabel(value) || placeholder}
         </span>
@@ -1025,7 +1025,7 @@ export function Sheet({
               {subtitle && <p className="mt-0.5 truncate text-sm text-muted">{subtitle}</p>}
             </div>
             {onClose && dismissable && (
-              <IconButton icon={FiX} label="Close" variant="ghost" onClick={onClose} className="-mr-2 -mt-1" />
+              <IconButton icon={XIcon} label="Close" variant="ghost" onClick={onClose} className="-mr-2 -mt-1" />
             )}
           </div>
         )}

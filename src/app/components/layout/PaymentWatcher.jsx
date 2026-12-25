@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { FiSmartphone } from "react-icons/fi";
+import { SmartphoneIcon } from "@/app/components/ui/icons";
 
 import { payerLabel } from "@/lib/paymentNotice";
 import { formatCurrency } from "@/utils/format";
@@ -54,7 +54,7 @@ export default function PaymentWatcher() {
       toast(
         (t) => (
           <span className="flex items-center gap-3">
-            <FiSmartphone size={17} className="shrink-0 text-info" />
+            <SmartphoneIcon size={17} className="shrink-0 text-info" />
             <span className="min-w-0 flex-1">
               <b className="tabular">{formatCurrency(payment.amount)}</b> from {payerLabel(payment)}
             </span>

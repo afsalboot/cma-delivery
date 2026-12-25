@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { FiEdit2, FiMapPin, FiSearch, FiUsers } from "react-icons/fi";
+import { Edit2Icon, MapPinIcon, SearchIcon, UsersIcon } from "@/app/components/ui/icons";
 
 import { getCustomers, updateCustomer } from "@/service/customerApi";
 import { getErrorMessage } from "@/utils/errorMessage";
@@ -170,14 +170,14 @@ export default function CustomersPage() {
         title="Customers"
         subtitle={`${plural(customers.length, "customer")} · ${formatCurrency(totalDue)} to collect`}
         actions={
-          <Button href="/places" variant="secondary" size="sm" icon={FiMapPin}>
+          <Button href="/places" variant="secondary" size="sm" icon={MapPinIcon}>
             Places
           </Button>
         }
       />
 
       <label className="relative block">
-        <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+        <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
         <input
           type="search"
           value={search}
@@ -221,7 +221,7 @@ export default function CustomersPage() {
       {filteredCustomers.length === 0 ? (
         <Card>
           <EmptyState
-            icon={FiUsers}
+            icon={UsersIcon}
             title="No customers found"
             text={
               search
@@ -268,7 +268,7 @@ export default function CustomersPage() {
                   </div>
                 </Link>
                 <IconButton
-                  icon={FiEdit2}
+                  icon={Edit2Icon}
                   label={`Edit ${customer.name || "customer"}`}
                   variant="ghost"
                   size="sm"

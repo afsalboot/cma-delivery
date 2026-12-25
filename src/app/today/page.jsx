@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { FiArrowDown, FiArrowUp, FiChevronDown, FiMapPin, FiNavigation, FiPhone, FiPlus } from "react-icons/fi";
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, MapPinIcon, NavigationIcon, PhoneIcon, PlusIcon } from "@/app/components/ui/icons";
 import { SiWhatsapp } from "react-icons/si";
 
 import { useDeliveries } from "@/context/DeliveryContext";
@@ -185,7 +185,7 @@ export default function TodayRoutePage() {
         back
         actions={
           groups.length > 1 && (
-            <Button size="sm" variant={arranging ? "primary" : "secondary"} icon={FiNavigation} onClick={() => setArranging((value) => !value)}>
+            <Button size="sm" variant={arranging ? "primary" : "secondary"} icon={NavigationIcon} onClick={() => setArranging((value) => !value)}>
               {arranging ? "Done" : "Route order"}
             </Button>
           )
@@ -222,12 +222,12 @@ export default function TodayRoutePage() {
       {list.length === 0 ? (
         <Card>
           <EmptyState
-            icon={FiMapPin}
+            icon={MapPinIcon}
             title={filter === "collect" ? "Nothing to collect" : "No deliveries yet today"}
             text={filter === "collect" ? "Nobody owes money." : "Orders you save today show up here, place by place."}
             action={
               filter !== "collect" && (
-                <Button href="/deliveries/new" icon={FiPlus}>
+                <Button href="/deliveries/new" icon={PlusIcon}>
                   New delivery
                 </Button>
               )
@@ -248,7 +248,7 @@ export default function TodayRoutePage() {
                   className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 text-left transition hover:bg-surface-2"
                 >
                   <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-sm font-bold text-brand-text">
-                    {arranging ? groupIndex + 1 : <FiMapPin size={16} />}
+                    {arranging ? groupIndex + 1 : <MapPinIcon size={16} />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate font-semibold", group.key ? "text-ink" : "text-muted")}>{group.name}</span>
@@ -258,7 +258,7 @@ export default function TodayRoutePage() {
                         .join(" · ") || plural(group.people.length, "customer")}
                     </span>
                   </span>
-                  {!arranging && <FiChevronDown className={cn("shrink-0 text-subtle transition", open && "rotate-180")} />}
+                  {!arranging && <ChevronDownIcon className={cn("shrink-0 text-subtle transition", open && "rotate-180")} />}
                 </button>
                 {arranging && group.key && (
                   <>
@@ -269,7 +269,7 @@ export default function TodayRoutePage() {
                       aria-label={`Move ${group.name} up`}
                       className="grid size-10 place-items-center rounded-xl text-ink hover:bg-surface-2 disabled:opacity-30"
                     >
-                      <FiArrowUp size={18} />
+                      <ArrowUpIcon size={18} />
                     </button>
                     <button
                       type="button"
@@ -278,7 +278,7 @@ export default function TodayRoutePage() {
                       aria-label={`Move ${group.name} down`}
                       className="grid size-10 place-items-center rounded-xl text-ink hover:bg-surface-2 disabled:opacity-30"
                     >
-                      <FiArrowDown size={18} />
+                      <ArrowDownIcon size={18} />
                     </button>
                   </>
                 )}
@@ -334,7 +334,7 @@ export default function TodayRoutePage() {
                             aria-label={`Call ${person.name}`}
                             className="grid size-10 shrink-0 place-items-center rounded-xl text-success transition hover:bg-success-soft active:scale-95"
                           >
-                            <FiPhone size={18} />
+                            <PhoneIcon size={18} />
                           </a>
                         ) : (
                           <span className="size-10 shrink-0" />

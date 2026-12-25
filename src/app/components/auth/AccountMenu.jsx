@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FiChevronRight, FiLogOut, FiSettings, FiUser } from "react-icons/fi";
+import { ChevronRightIcon, LogOutIcon, SettingsIcon, UserIcon } from "@/app/components/ui/icons";
 
 import { useAuth } from "@/context/AuthContext";
 import { displayName, useProfile } from "@/service/profileApi";
@@ -50,7 +50,7 @@ export default function AccountMenu({ up = false }) {
         aria-label="Account"
         className="grid size-10 place-items-center rounded-xl border border-white/10 bg-chrome-2 text-on-chrome-muted transition hover:text-on-chrome"
       >
-        <FiUser size={18} />
+        <UserIcon size={18} />
       </button>
 
       {open && (
@@ -72,7 +72,7 @@ export default function AccountMenu({ up = false }) {
               <span className="block truncate text-[15px] font-semibold text-ink">{displayName(profile, user)}</span>
               <span className="block text-xs text-subtle">View profile</span>
             </span>
-            <FiChevronRight size={16} className="text-subtle" />
+            <ChevronRightIcon size={16} className="text-subtle" />
           </Link>
 
           <Link
@@ -81,9 +81,9 @@ export default function AccountMenu({ up = false }) {
             onClick={() => setOpen(false)}
             className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] text-ink transition hover:bg-surface-2"
           >
-            <FiSettings size={17} className="shrink-0 text-muted" />
+            <SettingsIcon size={17} className="shrink-0 text-muted" />
             <span className="flex-1">Settings</span>
-            <FiChevronRight size={16} className="text-subtle" />
+            <ChevronRightIcon size={16} className="text-subtle" />
           </Link>
 
           <button
@@ -95,7 +95,7 @@ export default function AccountMenu({ up = false }) {
             }}
             className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] text-danger transition hover:bg-danger-soft"
           >
-            <FiLogOut size={17} className="shrink-0" />
+            <LogOutIcon size={17} className="shrink-0" />
             Log out
           </button>
         </div>

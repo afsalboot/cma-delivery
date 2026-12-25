@@ -2,7 +2,7 @@
 
 import UpiQr from "./UpiQr";
 import { useMemo, useState } from "react";
-import { FiDollarSign, FiSmartphone } from "react-icons/fi";
+import { RupeeIcon, SmartphoneIcon } from "@/app/components/ui/icons";
 
 import { formatCurrency, plural } from "@/utils/format";
 import { getDueAmount } from "@/utils/orderStatus";
@@ -85,8 +85,8 @@ export default function MassPaySheet({ open, orders = [], loading, onClose, onSu
           value={method}
           onChange={setMethod}
           options={[
-            { value: "CASH", label: "Cash", icon: FiDollarSign },
-            { value: "GPAY", label: "GPay", icon: FiSmartphone },
+            { value: "CASH", label: "Cash", icon: RupeeIcon },
+            { value: "GPAY", label: "GPay", icon: SmartphoneIcon },
           ]}
         />
 

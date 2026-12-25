@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FiCalendar, FiClock } from "react-icons/fi";
+import { CalendarIcon, ClockIcon } from "@/app/components/ui/icons";
 
 import { createHotel, updateHotel } from "@/service/hotelApi";
 import { getErrorMessage } from "@/utils/errorMessage";
@@ -114,8 +114,8 @@ export default function HotelFormSheet({ open, hotel, onClose, onSaved }) {
             value={form.paymentMode}
             onChange={(value) => setForm((current) => ({ ...current, paymentMode: value }))}
             options={[
-              { value: "daily", label: "Pays daily", icon: FiCalendar },
-              { value: "credit", label: "Pays later", icon: FiClock },
+              { value: "daily", label: "Pays daily", icon: CalendarIcon },
+              { value: "credit", label: "Pays later", icon: ClockIcon },
             ]}
           />
         </Field>

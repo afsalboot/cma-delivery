@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { FiAlertTriangle, FiArrowRight, FiChevronRight, FiMapPin, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi";
+import { AlertTriangleIcon, ArrowRightIcon, ChevronRightIcon, MapPinIcon, PlusIcon, SearchIcon, Trash2Icon } from "@/app/components/ui/icons";
 
 import { assignPlaceText, createPlace, deletePlace, updatePlace } from "@/service/placeApi";
 import { getCustomers } from "@/service/customerApi";
@@ -125,7 +125,7 @@ export default function PlacesPage() {
         subtitle={`${plural(places.length, "place")} · ${plural(totalCustomers, "customer")}`}
         back
         actions={
-          <Button size="sm" icon={FiPlus} onClick={() => openEdit("new")} disabled={data?.setupNeeded}>
+          <Button size="sm" icon={PlusIcon} onClick={() => openEdit("new")} disabled={data?.setupNeeded}>
             Add
           </Button>
         }
@@ -139,7 +139,7 @@ export default function PlacesPage() {
 
       {data?.setupNeeded && (
         <Card className="flex gap-3 border-warning bg-warning-soft p-4 text-warning">
-          <FiAlertTriangle size={18} className="mt-0.5 shrink-0" />
+          <AlertTriangleIcon size={18} className="mt-0.5 shrink-0" />
           <p className="text-sm">
             The places list isn&apos;t set up on the server yet, so you see the built-in list and can&apos;t change it. Ask the app maker to finish setup.
           </p>
@@ -167,7 +167,7 @@ export default function PlacesPage() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  icon={FiArrowRight}
+                  icon={ArrowRightIcon}
                   onClick={() => {
                     setSorting(row);
                     setSortTo("");
@@ -182,7 +182,7 @@ export default function PlacesPage() {
       )}
 
       <span className="relative block">
-        <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
+        <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle" size={18} />
         <Input
           type="search"
           value={search}
@@ -196,12 +196,12 @@ export default function PlacesPage() {
       {shown.length === 0 ? (
         <Card>
           <EmptyState
-            icon={FiMapPin}
+            icon={MapPinIcon}
             title={search ? "No match" : "No places yet"}
             action={
               !data?.setupNeeded && (
                 <Button
-                  icon={FiPlus}
+                  icon={PlusIcon}
                   onClick={() => {
                     openEdit("new");
                     setForm({ name: search, shortNames: "" });
@@ -224,7 +224,7 @@ export default function PlacesPage() {
               className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-surface-2"
             >
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-text">
-                <FiMapPin size={16} />
+                <MapPinIcon size={16} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold text-ink">{place.name}</span>
@@ -233,7 +233,7 @@ export default function PlacesPage() {
                 </span>
               </span>
               <Badge tone={place.customers > 0 ? "brand" : "neutral"}>{place.customers}</Badge>
-              <FiChevronRight className="shrink-0 text-subtle" />
+              <ChevronRightIcon className="shrink-0 text-subtle" />
             </button>
           ))}
         </Card>
@@ -291,7 +291,7 @@ export default function PlacesPage() {
                         <li key={customer._id}>
                           <Link href={`/deliveries/customer/${customer._id}`} className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-2">
                             <span className="min-w-0 flex-1 truncate text-ink">{customer.name}</span>
-                            <FiChevronRight className="shrink-0 text-subtle" />
+                            <ChevronRightIcon className="shrink-0 text-subtle" />
                           </Link>
                         </li>
                       ))}
@@ -304,7 +304,7 @@ export default function PlacesPage() {
                   {editing.customers > 0 && (
                     <PlacePicker label="Move its customers to" value={moveTo} onChange={setMoveTo} />
                   )}
-                  <Button variant="danger" block icon={FiTrash2} onClick={remove} disabled={saving}>
+                  <Button variant="danger" block icon={Trash2Icon} onClick={remove} disabled={saving}>
                     {editing.customers > 0 ? "Move customers and delete" : "Delete place"}
                   </Button>
                 </div>

@@ -4,23 +4,23 @@ import { useCallback, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
-  FiAlertCircle,
-  FiBookOpen,
-  FiClock,
-  FiCoffee,
-  FiDollarSign,
-  FiEdit3,
-  FiFileText,
-  FiInfo,
-  FiMessageCircle,
-  FiMoreVertical,
-  FiPhone,
-  FiPlus,
-  FiShare2,
-  FiSliders,
-  FiTrash2,
-  FiTruck,
-} from "react-icons/fi";
+  AlertCircleIcon,
+  BookOpenIcon,
+  ClockIcon,
+  CoffeeIcon,
+  RupeeIcon,
+  Edit3Icon,
+  FileTextIcon,
+  InfoIcon,
+  MessageCircleIcon,
+  MoreVerticalIcon,
+  PhoneIcon,
+  PlusIcon,
+  Share2Icon,
+  SlidersIcon,
+  Trash2Icon,
+  TruckIcon,
+} from "@/app/components/ui/icons";
 
 import { deleteHotel, deleteHotelBill, deleteHotelEntry } from "@/service/hotelApi";
 import { sendDueReminder } from "@/utils/dueReminder";
@@ -95,11 +95,11 @@ const dayHeading = (key) => {
 const balanceText = (amount) => (amount < 0 ? `Advance ${formatCurrency(-amount)}` : `Balance ${formatCurrency(amount)}`);
 
 const ENTRY_LOOK = {
-  opening: { icon: FiBookOpen, tone: "bg-surface-3 text-muted" },
-  supply: { icon: FiTruck, tone: "bg-brand-soft text-brand-text" },
-  payment: { icon: FiDollarSign, tone: "bg-success-soft text-success" },
-  food: { icon: FiCoffee, tone: "bg-warning-soft text-warning" },
-  adjust: { icon: FiSliders, tone: "bg-info-soft text-info" },
+  opening: { icon: BookOpenIcon, tone: "bg-surface-3 text-muted" },
+  supply: { icon: TruckIcon, tone: "bg-brand-soft text-brand-text" },
+  payment: { icon: RupeeIcon, tone: "bg-success-soft text-success" },
+  food: { icon: CoffeeIcon, tone: "bg-warning-soft text-warning" },
+  adjust: { icon: SlidersIcon, tone: "bg-info-soft text-info" },
 };
 
 const BILL_FILTERS = ["due", "partly", "paid"];
@@ -260,7 +260,7 @@ export default function HotelDetailPage() {
       <Page>
         <PageHeader title="Hotel" back />
         <Card>
-          <EmptyState icon={FiAlertCircle} title="Couldn't load" text={error} />
+          <EmptyState icon={AlertCircleIcon} title="Couldn't load" text={error} />
         </Card>
       </Page>
     );
@@ -302,7 +302,7 @@ export default function HotelDetailPage() {
         title={hotel.name}
         subtitle={onBills ? ownsText : [hotel.place, payModeLabel(hotel.paymentMode)].filter(Boolean).join(" · ")}
         back
-        actions={<IconButton icon={FiMoreVertical} label="More options" variant="ghost" onClick={() => setHotelMenu(true)} />}
+        actions={<IconButton icon={MoreVerticalIcon} label="More options" variant="ghost" onClick={() => setHotelMenu(true)} />}
       />
 
       {!onBills && (
@@ -341,11 +341,11 @@ export default function HotelDetailPage() {
           {hotel.phone && (
             <div className={cn("mt-3 grid gap-2", pending > 0 ? "grid-cols-2" : "grid-cols-1")}>
               <a href={`tel:${hotel.phone}`} className={cardAction}>
-                <FiPhone size={16} /> Call
+                <PhoneIcon size={16} /> Call
               </a>
               {pending > 0 && (
                 <button type="button" onClick={remind} className={cardAction}>
-                  <FiMessageCircle size={16} /> Remind
+                  <MessageCircleIcon size={16} /> Remind
                 </button>
               )}
             </div>
@@ -390,7 +390,7 @@ export default function HotelDetailPage() {
         <div className="space-y-4">
           {groups.length === 0 ? (
             <Card>
-              <EmptyState icon={FiClock} title="Nothing in this period" text="Chicken given, money received and food taken show up here." />
+              <EmptyState icon={ClockIcon} title="Nothing in this period" text="Chicken given, money received and food taken show up here." />
             </Card>
           ) : (
             groups.map((group) => (
@@ -459,7 +459,7 @@ export default function HotelDetailPage() {
           {shownBills.length === 0 ? (
             <Card>
               <EmptyState
-                icon={FiFileText}
+                icon={FileTextIcon}
                 title={billRows.length === 0 ? "No bills in this period" : "No bills here"}
                 text={billRows.length === 0 ? "Tap “New bill” to add one." : "Try another status or period."}
               />
@@ -479,7 +479,7 @@ export default function HotelDetailPage() {
                 >
                   <span className="flex items-start gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-text">
-                      <FiFileText size={18} />
+                      <FileTextIcon size={18} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-ink">{row.billNumber}</span>
@@ -510,7 +510,7 @@ export default function HotelDetailPage() {
           )}
 
           <p className="flex items-start gap-2 px-1 text-sm text-subtle">
-            <FiInfo size={15} className="mt-0.5 shrink-0" /> Money received always pays off the oldest bill first.
+            <InfoIcon size={15} className="mt-0.5 shrink-0" /> Money received always pays off the oldest bill first.
           </p>
         </div>
       )}
@@ -521,20 +521,20 @@ export default function HotelDetailPage() {
         {!onBills && (
           <div className="flex gap-2">
             <button type="button" onClick={() => setEntrySheet({ type: "food" })} className={cn(smallChip, "border-warning/30 bg-warning-soft text-warning")}>
-              <FiCoffee size={15} /> Food taken
+              <CoffeeIcon size={15} /> Food taken
             </button>
             <button type="button" onClick={() => setEntrySheet({ type: "adjust" })} className={cn(smallChip, "border-line bg-surface text-muted hover:text-ink")}>
-              <FiSliders size={15} /> Correct due
+              <SlidersIcon size={15} /> Correct due
             </button>
           </div>
         )}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setBillSheet({})} className={cn(bigButton, "bg-brand text-on-brand hover:bg-brand-hover")}>
-            {onBills ? <FiPlus size={18} className="shrink-0" /> : <FiTruck size={18} className="shrink-0" />}
+            {onBills ? <PlusIcon size={18} className="shrink-0" /> : <TruckIcon size={18} className="shrink-0" />}
             <span className="truncate">{onBills ? "New bill" : "Chicken given"}</span>
           </button>
           <button type="button" onClick={() => setEntrySheet({ type: "payment" })} className={cn(bigButton, "bg-success text-surface hover:brightness-110")}>
-            <FiDollarSign size={18} className="shrink-0" />
+            <RupeeIcon size={18} className="shrink-0" />
             <span className="truncate">Money received</span>
           </button>
         </div>
@@ -596,9 +596,9 @@ export default function HotelDetailPage() {
         onClose={() => setHotelMenu(false)}
         title={hotel.name}
         items={[
-          { label: "Edit hotel", icon: FiEdit3, onClick: () => setEditHotel(true) },
-          { label: "Share statement", icon: FiShare2, onClick: () => setStatementOpen(true) },
-          { label: "Delete hotel", icon: FiTrash2, tone: "danger", onClick: () => setConfirm({ kind: "hotel", target: hotel }) },
+          { label: "Edit hotel", icon: Edit3Icon, onClick: () => setEditHotel(true) },
+          { label: "Share statement", icon: Share2Icon, onClick: () => setStatementOpen(true) },
+          { label: "Delete hotel", icon: Trash2Icon, tone: "danger", onClick: () => setConfirm({ kind: "hotel", target: hotel }) },
         ]}
       />
 
@@ -610,7 +610,7 @@ export default function HotelDetailPage() {
         items={[
           {
             label: "Edit",
-            icon: FiEdit3,
+            icon: Edit3Icon,
             onClick: () => {
               setEntrySheet({ type: entryMenu.type, entry: entryMenu });
               setEntryMenu(null);
@@ -618,7 +618,7 @@ export default function HotelDetailPage() {
           },
           {
             label: "Delete",
-            icon: FiTrash2,
+            icon: Trash2Icon,
             tone: "danger",
             onClick: () => {
               setConfirm({ kind: "entry", target: entryMenu });

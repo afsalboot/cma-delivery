@@ -15,14 +15,14 @@ import {
 } from "recharts";
 import toast from "react-hot-toast";
 import {
-  FiArrowRight,
-  FiBarChart2,
-  FiBookOpen,
-  FiCalendar,
-  FiCreditCard,
-  FiRefreshCw,
-  FiTruck,
-} from "react-icons/fi";
+  ArrowRightIcon,
+  BarChart2Icon,
+  BookOpenIcon,
+  CalendarIcon,
+  CreditCardIcon,
+  RefreshCwIcon,
+  TruckIcon,
+} from "@/app/components/ui/icons";
 
 import { useDashboard } from "@/context/DashboardContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -222,7 +222,7 @@ export default function ReportsPage() {
         title="Reports"
         actions={
           <IconButton
-            icon={FiRefreshCw}
+            icon={RefreshCwIcon}
             label="Refresh"
             onClick={refresh}
             disabled={refreshing}
@@ -262,7 +262,7 @@ export default function ReportsPage() {
 
       {rangeError ? (
         <Card>
-          <EmptyState icon={FiCalendar} title="Check the dates" text={rangeError} />
+          <EmptyState icon={CalendarIcon} title="Check the dates" text={rangeError} />
         </Card>
       ) : !periodData && periodError ? (
         <Card>
@@ -301,7 +301,7 @@ export default function ReportsPage() {
 
       {/* How customers paid */}
       <Card>
-        <CardHeader title="How customers paid" subtitle={periodLabel} icon={FiCreditCard} />
+        <CardHeader title="How customers paid" subtitle={periodLabel} icon={CreditCardIcon} />
         {breakdown.length === 0 ? (
           <EmptyState title="No orders yet" text={`Nothing billed ${periodText}.`} />
         ) : (
@@ -355,7 +355,7 @@ export default function ReportsPage() {
         <CardHeader
           title={activeChart?.title || "Trend"}
           subtitle="Billed vs collected"
-          icon={FiBarChart2}
+          icon={BarChart2Icon}
         />
         {chartData.length === 0 ? (
           <EmptyState title="No data yet" />
@@ -432,7 +432,7 @@ export default function ReportsPage() {
         <CardHeader
           title="Delivery boy payout"
           subtitle={`${formatCurrency(payout.payoutPerOrder ?? 10)} per order · change in Settings`}
-          icon={FiTruck}
+          icon={TruckIcon}
         />
         <div className="p-4">
           <div className="grid grid-cols-2 gap-3">
@@ -463,10 +463,10 @@ export default function ReportsPage() {
       <Card className="overflow-hidden">
         <CardHeader
           title="Latest entries"
-          icon={FiBookOpen}
+          icon={BookOpenIcon}
           action={
             <Link href="/accounts" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text">
-              See all <FiArrowRight size={14} />
+              See all <ArrowRightIcon size={14} />
             </Link>
           }
         />

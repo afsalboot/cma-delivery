@@ -5,18 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
-  FiArrowRight,
-  FiChevronLeft,
-  FiChevronRight,
-  FiCornerUpLeft,
-  FiCreditCard,
-  FiMapPin,
-  FiPackage,
-  FiSend,
-  FiSmartphone,
-  FiTrash2,
-  FiUser,
-} from "react-icons/fi";
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CornerUpLeftIcon,
+  CreditCardIcon,
+  MapPinIcon,
+  PackageIcon,
+  SendIcon,
+  SmartphoneIcon,
+  Trash2Icon,
+  UserIcon,
+} from "@/app/components/ui/icons";
 
 import { addHandover, getCashSummary, removeHandover } from "@/service/cashApi";
 import { SHOP } from "@/utils/shop";
@@ -197,7 +197,7 @@ export default function SummaryPage() {
               {cash ? `Cash collected, minus change given back and cash handed over, since ${formatDate(cash.cashInHand.since)}` : "Cash you are carrying"}
             </p>
           </div>
-          <Button size="sm" icon={FiCornerUpLeft} onClick={() => setHandoverOpen(true)} disabled={!cash}>
+          <Button size="sm" icon={CornerUpLeftIcon} onClick={() => setHandoverOpen(true)} disabled={!cash}>
             Hand over
           </Button>
         </div>
@@ -206,13 +206,13 @@ export default function SummaryPage() {
 
       {/* Day picker */}
       <div className="flex items-center justify-between gap-2">
-        <IconButton icon={FiChevronLeft} label="Previous day" variant="secondary" onClick={() => setOffset((value) => value - 1)} />
+        <IconButton icon={ChevronLeftIcon} label="Previous day" variant="secondary" onClick={() => setOffset((value) => value - 1)} />
         <p className="font-semibold text-ink">
           {label}
           {offset !== 0 && offset !== -1 ? "" : <span className="ml-1.5 font-normal text-muted">{formatDate(from)}</span>}
         </p>
         <IconButton
-          icon={FiChevronRight}
+          icon={ChevronRightIcon}
           label="Next day"
           variant="secondary"
           onClick={() => setOffset((value) => Math.min(0, value + 1))}
@@ -221,18 +221,18 @@ export default function SummaryPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <StatTile label="Cash" value={money ? formatCurrencyShort(money.cash) : "—"} icon={FiCreditCard} tone="success" />
-        <StatTile label="GPay" value={money ? formatCurrencyShort(money.gpay) : "—"} icon={FiSmartphone} tone="info" />
+        <StatTile label="Cash" value={money ? formatCurrencyShort(money.cash) : "—"} icon={CreditCardIcon} tone="success" />
+        <StatTile label="GPay" value={money ? formatCurrencyShort(money.gpay) : "—"} icon={SmartphoneIcon} tone="info" />
         <StatTile
           label="Orders"
           value={ordersLoading ? "—" : String(orders.count)}
           hint={ordersLoading ? undefined : `${formatCurrencyShort(orders.total)} billed`}
-          icon={FiPackage}
+          icon={PackageIcon}
         />
         <StatTile
           label="Unpaid"
           value={ordersLoading ? "—" : formatCurrencyShort(orders.unpaid)}
-          icon={FiCreditCard}
+          icon={CreditCardIcon}
           tone={orders.unpaid > 0 ? "danger" : "neutral"}
         />
       </div>
@@ -249,7 +249,7 @@ export default function SummaryPage() {
               </span>
               <span className="flex items-center gap-1">
                 <span className="tabular font-semibold text-ink">{formatCurrency(item.amount)}</span>
-                <IconButton icon={FiTrash2} label="Remove this handover" variant="ghost" size="sm" onClick={() => setUndoTarget(item)} />
+                <IconButton icon={Trash2Icon} label="Remove this handover" variant="ghost" size="sm" onClick={() => setUndoTarget(item)} />
               </span>
             </div>
           ))}
@@ -262,7 +262,7 @@ export default function SummaryPage() {
           <CardHeader
             title="Old pending collected"
             subtitle={`${formatCurrency(oldDue.total)} to pass on · not in cash in hand`}
-            icon={FiUser}
+            icon={UserIcon}
           />
           <div className="px-4 pb-1">
             {oldDue.byPerson.map((person) => (
@@ -292,10 +292,10 @@ export default function SummaryPage() {
         <CardHeader
           title="Still to collect"
           subtitle={dues.length > 0 ? `${formatCurrency(duesTotal)} from ${dues.length} customer${dues.length === 1 ? "" : "s"}` : undefined}
-          icon={FiCreditCard}
+          icon={CreditCardIcon}
           action={
             <Link href="/dues" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text">
-              <FiMapPin size={14} /> By area
+              <MapPinIcon size={14} /> By area
             </Link>
           }
         />
@@ -332,12 +332,12 @@ export default function SummaryPage() {
             onClick={() => setShowAllDues((value) => !value)}
             className="flex w-full items-center justify-center gap-1 border-t border-line py-3 text-sm font-semibold text-brand-text"
           >
-            {showAllDues ? "Show less" : `Show all ${dues.length}`} <FiArrowRight size={14} className={cn(showAllDues && "-rotate-90")} />
+            {showAllDues ? "Show less" : `Show all ${dues.length}`} <ArrowRightIcon size={14} className={cn(showAllDues && "-rotate-90")} />
           </button>
         )}
       </Card>
 
-      <Button size="lg" block icon={FiSend} onClick={sendToShop} disabled={!cash && !cashError}>
+      <Button size="lg" block icon={SendIcon} onClick={sendToShop} disabled={!cash && !cashError}>
         Send to shop on WhatsApp
       </Button>
       <p className="-mt-2 text-center text-sm text-subtle">

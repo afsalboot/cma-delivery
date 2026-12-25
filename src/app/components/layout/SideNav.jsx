@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FiPlus } from "react-icons/fi";
+import { PlusIcon } from "@/app/components/ui/icons";
 
 import AccountMenu from "../auth/AccountMenu";
 import { AccountsIcon, DuesIcon, HotelsIcon, PlacesIcon, ShopIcon } from "../dashboard/QuickIcons";
@@ -62,7 +62,7 @@ export default function SideNav() {
             onNew && "ring-2 ring-white/30",
           )}
         >
-          <FiPlus size={20} strokeWidth={2.75} />
+          <PlusIcon size={20} strokeWidth={2.75} />
           New delivery
         </Link>
       </div>
@@ -83,8 +83,6 @@ export default function SideNav() {
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      // Icon cut-outs take the colour of the row behind them.
-                      style={{ "--cut": active ? "color-mix(in srgb, white 10%, var(--chrome))" : "var(--chrome)" }}
                       className={cn(
                         "mod relative flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition",
                         active ? "bg-white/10 text-on-chrome" : "hover:bg-white/5 hover:text-on-chrome",

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FiFileText } from "react-icons/fi";
+import { FileTextIcon } from "@/app/components/ui/icons";
 
 import { getErrorMessage } from "@/utils/errorMessage";
 import { shareBillPdf } from "@/utils/shareBill";
@@ -55,7 +55,7 @@ export default function BillPdfSheet({ order, onClose }) {
           </Button>
           <Button
             size="lg"
-            icon={FiFileText}
+            icon={FileTextIcon}
             onClick={() => share(name.trim(), "name")}
             loading={busy === "name"}
             loadingText="Making PDF"

@@ -4,16 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
-  FiAlertCircle,
-  FiCheck,
-  FiEdit3,
-  FiGift,
-  FiMic,
-  FiRepeat,
-  FiScissors,
-  FiUser,
-  FiX,
-} from "react-icons/fi";
+  AlertCircleIcon,
+  CheckIcon,
+  Edit3Icon,
+  GiftIcon,
+  MicIcon,
+  RepeatIcon,
+  ScissorsIcon,
+  UserIcon,
+  XIcon,
+} from "@/app/components/ui/icons";
 
 import { useDeliveryActions } from "@/context/DeliveryContext";
 import { getCustomer, getCustomers, searchCustomers } from "@/service/customerApi";
@@ -134,8 +134,8 @@ const showMoneyToast = async (customer) => {
   }
 
   const lines = [
-    owes > 0 && { tone: "warning", icon: FiAlertCircle, title: `${name} owes you ${formatCurrency(owes)}`, text: "From earlier orders. Ask for it today." },
-    owedToThem > 0 && { tone: "accent", icon: FiGift, title: `You owe ${name} ${formatCurrency(owedToThem)}`, text: "Give it back, or take it off this bill." },
+    owes > 0 && { tone: "warning", icon: AlertCircleIcon, title: `${name} owes you ${formatCurrency(owes)}`, text: "From earlier orders. Ask for it today." },
+    owedToThem > 0 && { tone: "accent", icon: GiftIcon, title: `You owe ${name} ${formatCurrency(owedToThem)}`, text: "Give it back, or take it off this bill." },
   ].filter(Boolean);
 
   const notified = await showCustomerAlert({
@@ -592,7 +592,7 @@ export default function NewDelivery() {
         back
         actions={
           voiceReady && (
-            <Button size="sm" variant="soft" icon={FiMic} onClick={speakOrder} loading={listening} loadingText="Listening">
+            <Button size="sm" variant="soft" icon={MicIcon} onClick={speakOrder} loading={listening} loadingText="Listening">
               Speak
             </Button>
           )
@@ -601,7 +601,7 @@ export default function NewDelivery() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Card>
-          <CardHeader title="Customer" icon={FiUser} />
+          <CardHeader title="Customer" icon={UserIcon} />
           <div className="space-y-4 p-4">
             {selectedCustomer ? (
               <div className="flex items-center gap-3 rounded-xl border border-brand bg-brand-soft p-3">
@@ -619,7 +619,7 @@ export default function NewDelivery() {
                   aria-label="Choose a different customer"
                   className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface"
                 >
-                  <FiX size={18} />
+                  <XIcon size={18} />
                 </button>
               </div>
             ) : (
@@ -688,7 +688,7 @@ export default function NewDelivery() {
                       : formatCurrency(lastOrder.totalAmount)}
                   </span>
                 </span>
-                <Button size="sm" variant="soft" icon={FiRepeat} onClick={() => repeatOrder(lastOrder)}>
+                <Button size="sm" variant="soft" icon={RepeatIcon} onClick={() => repeatOrder(lastOrder)}>
                   Same again
                 </Button>
               </div>
@@ -698,14 +698,14 @@ export default function NewDelivery() {
               <div className="space-y-2">
                 {previousCredit > 0 && (
                   <p className="flex items-center gap-2.5 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-warning">
-                    <FiAlertCircle size={16} className="shrink-0" />
+                    <AlertCircleIcon size={16} className="shrink-0" />
                     <span className="flex-1">Already owes from earlier orders</span>
                     <span className="tabular font-bold">{formatCurrency(previousCredit)}</span>
                   </p>
                 )}
                 {customerCreditBalance > 0 && (
                   <p className="flex items-center gap-2.5 rounded-xl bg-accent-soft px-3 py-2.5 text-sm text-accent">
-                    <FiGift size={16} className="shrink-0" />
+                    <GiftIcon size={16} className="shrink-0" />
                     <span className="flex-1">Paid in advance</span>
                     <span className="tabular font-bold">{formatCurrency(customerCreditBalance)}</span>
                   </p>
@@ -718,7 +718,7 @@ export default function NewDelivery() {
         <Card>
           <CardHeader
             title="Amount"
-            icon={FiEdit3}
+            icon={Edit3Icon}
             action={<TodayRateButton rate={todayRate} onChange={handleTodayRateChange} />}
           />
           <div className="space-y-4 p-4">
@@ -735,8 +735,8 @@ export default function NewDelivery() {
                 }
               }}
               options={[
-                { value: "manual", label: "Enter amount", icon: FiEdit3 },
-                { value: "chicken", label: "Chicken by kg", icon: FiScissors },
+                { value: "manual", label: "Enter amount", icon: Edit3Icon },
+                { value: "chicken", label: "Chicken by kg", icon: ScissorsIcon },
               ]}
             />
 
@@ -828,7 +828,7 @@ export default function NewDelivery() {
             <Button
               type="submit"
               size="lg"
-              icon={FiCheck}
+              icon={CheckIcon}
               loading={loading}
               loadingText="Saving delivery"
               busyAnimation="deliver"

@@ -1,6 +1,6 @@
 "use client";
 
-import { FiDollarSign, FiEdit3, FiShare2, FiTrash2 } from "react-icons/fi";
+import { RupeeIcon, Edit3Icon, Share2Icon, Trash2Icon } from "@/app/components/ui/icons";
 
 import { formatCurrency, plural } from "@/utils/format";
 import { formatDay, statusMeta } from "@/utils/hotels";
@@ -37,28 +37,28 @@ export default function BillDetailSheet({ open, bill, hotel, status, billPayment
       footer={
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" size="lg" icon={FiShare2} onClick={onSharePdf} className="px-2! text-sm! sm:text-base!">
+            <Button variant="secondary" size="lg" icon={Share2Icon} onClick={onSharePdf} className="px-2! text-sm! sm:text-base!">
               Share PDF
             </Button>
             {due > 0 ? (
-              <Button variant="success" size="lg" icon={FiDollarSign} onClick={onMoneyReceived} className="px-2! text-sm! sm:text-base!">
+              <Button variant="success" size="lg" icon={RupeeIcon} onClick={onMoneyReceived} className="px-2! text-sm! sm:text-base!">
                 Money received
               </Button>
             ) : (
-              <Button variant="secondary" size="lg" icon={FiEdit3} onClick={onEdit} className="px-2! text-sm! sm:text-base!">
+              <Button variant="secondary" size="lg" icon={Edit3Icon} onClick={onEdit} className="px-2! text-sm! sm:text-base!">
                 Edit bill
               </Button>
             )}
           </div>
           <div className="flex items-center justify-between border-t border-line pt-2">
             {due > 0 ? (
-              <Button variant="ghost" icon={FiEdit3} onClick={onEdit}>
+              <Button variant="ghost" icon={Edit3Icon} onClick={onEdit}>
                 Edit bill
               </Button>
             ) : (
               <span />
             )}
-            <Button variant="ghost-danger" icon={FiTrash2} onClick={onDelete}>
+            <Button variant="ghost-danger" icon={Trash2Icon} onClick={onDelete}>
               Delete bill
             </Button>
           </div>

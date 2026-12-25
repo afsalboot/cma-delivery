@@ -1,7 +1,7 @@
 "use client";
 
 import toast from "react-hot-toast";
-import { FiRotateCcw, FiTrash2 } from "react-icons/fi";
+import { RotateCcwIcon, Trash2Icon } from "@/app/components/ui/icons";
 
 import { getErrorMessage } from "./errorMessage";
 
@@ -62,14 +62,14 @@ export const deleteWithUndo = ({ label, hide, commit, onDone }) => {
   toastId = toast(
     () => (
       <span className="flex items-center gap-3">
-        <FiTrash2 size={17} className="shrink-0 text-danger" />
+        <Trash2Icon size={17} className="shrink-0 text-danger" />
         <span className="min-w-0 flex-1">{label}</span>
         <button
           type="button"
           onClick={undo}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-soft px-3 py-1.5 text-sm font-bold text-brand-text active:scale-95"
         >
-          <FiRotateCcw size={14} /> Undo
+          <RotateCcwIcon size={14} /> Undo
         </button>
       </span>
     ),
