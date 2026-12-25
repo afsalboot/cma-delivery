@@ -25,7 +25,7 @@ export default function AppLayout({ children }) {
       {/* Keyed by page: records the scroll spot of the page being left. */}
       <ScrollSaver key={pathname} path={pathname} />
 
-      {/* Pages that hide the bottom bar (New delivery, a hotel) need less room below. */}
+      {/* Pages that hide the bottom bar (New delivery, Settings, hotels) need less room below. */}
       <main
         className={
           hidesBottomBar(pathname)

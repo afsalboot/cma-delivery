@@ -48,10 +48,10 @@ const isActive = (pathname, menu) => {
   );
 };
 
-// Full-screen pages where the bar steps aside: New delivery (Save bar) and
-// the hotels section (list, and each hotel with its own action bar).
+// Full-screen pages where the bar steps aside: New delivery (Save bar),
+// Settings, and the hotels section (list, and each hotel with its own action bar).
 export const hidesBottomBar = (pathname) =>
-  pathname === "/deliveries/new" || /^\/hotels(\/[^/]+)?$/.test(pathname || "");
+  pathname === "/deliveries/new" || pathname === "/settings" || /^\/hotels(\/[^/]+)?$/.test(pathname || "");
 
 export default function BottomBar() {
   const pathname = usePathname();

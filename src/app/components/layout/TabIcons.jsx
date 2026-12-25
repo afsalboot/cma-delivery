@@ -1,5 +1,5 @@
-// Bottom bar icons: the same solid charcoal-and-red drawings as the Home
-// modules (QuickIcons.jsx). The red part moves when its tab opens
+// Menu icons (bottom bar, desktop side menu): the same solid charcoal-and-red drawings as the Home
+// modules (QuickIcons.jsx). The red part moves when its tab opens or its menu row is hovered
 // (globals.css, "Bottom bar icons").
 
 import { CUT, OrdersIcon, Part, Svg } from "../dashboard/QuickIcons";
@@ -41,6 +41,19 @@ export function ReportsIcon(props) {
       <rect x="21.6" y="11" width="6.6" height="16.5" rx="2" />
       <Part from="0, -3px">
         <rect x="12.7" y="4.5" width="6.6" height="23" rx="2" />
+      </Part>
+    </Svg>
+  );
+}
+
+// A road from the start point to a red pin.
+export function RouteIcon(props) {
+  return (
+    <Svg {...props}>
+      <circle cx="7" cy="25" r="3.8" />
+      <path d="M12.6 25h9.2a3.9 3.9 0 0 0 0-7.8H9.6a3.9 3.9 0 0 1 0-7.8h3.6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <Part from="0, -3px">
+        <path fillRule="evenodd" d="M22.6 2.6a6.2 6.2 0 0 0-6.2 6.2c0 3.3 3.2 6 5.2 7.4a1.7 1.7 0 0 0 2 0c2-1.4 5.2-4.1 5.2-7.4a6.2 6.2 0 0 0-6.2-6.2zm0 3.9a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z" />
       </Part>
     </Svg>
   );

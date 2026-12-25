@@ -3,22 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  FiBarChart2,
-  FiBookOpen,
-  FiCoffee,
-  FiHome,
-  FiMap,
-  FiMapPin,
-  FiNavigation,
-  FiPackage,
-  FiPlus,
-  FiSend,
-  FiUsers,
-} from "react-icons/fi";
+import { FiPlus } from "react-icons/fi";
 
 import AccountMenu from "../auth/AccountMenu";
+import { AccountsIcon, DuesIcon, HotelsIcon, PlacesIcon, ShopIcon } from "../dashboard/QuickIcons";
 import { cn } from "../ui/kit";
+import { CustomersIcon, HomeIcon, OrdersIcon, ReportsIcon, RouteIcon } from "./TabIcons";
 
 // Desktop only (lg and up): the whole app menu in a charcoal sidebar, in place
 // of the phone's top bar and bottom bar.
@@ -26,21 +16,21 @@ const groups = [
   {
     title: "Daily work",
     items: [
-      { label: "Home", href: "/", icon: FiHome, exact: true },
-      { label: "Orders", href: "/deliveries", icon: FiPackage },
-      { label: "Route", href: "/today", icon: FiNavigation },
-      { label: "Customers", href: "/customers", icon: FiUsers },
-      { label: "Dues by area", href: "/dues", icon: FiMapPin },
+      { label: "Home", href: "/", icon: HomeIcon, exact: true },
+      { label: "Orders", href: "/deliveries", icon: OrdersIcon },
+      { label: "Route", href: "/today", icon: RouteIcon },
+      { label: "Customers", href: "/customers", icon: CustomersIcon },
+      { label: "Dues by area", href: "/dues", icon: DuesIcon },
     ],
   },
   {
     title: "Business",
     items: [
-      { label: "Hotels", href: "/hotels", icon: FiCoffee },
-      { label: "Accounts", href: "/accounts", icon: FiBookOpen },
-      { label: "Tell the shop", href: "/summary", icon: FiSend },
-      { label: "Reports", href: "/reports", icon: FiBarChart2 },
-      { label: "Places", href: "/places", icon: FiMap },
+      { label: "Hotels", href: "/hotels", icon: HotelsIcon },
+      { label: "Accounts", href: "/accounts", icon: AccountsIcon },
+      { label: "Tell the shop", href: "/summary", icon: ShopIcon },
+      { label: "Reports", href: "/reports", icon: ReportsIcon },
+      { label: "Places", href: "/places", icon: PlacesIcon },
     ],
   },
 ];
@@ -93,8 +83,10 @@ export default function SideNav() {
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
+                      // Icon cut-outs take the colour of the row behind them.
+                      style={{ "--cut": active ? "color-mix(in srgb, white 10%, var(--chrome))" : "var(--chrome)" }}
                       className={cn(
-                        "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition",
+                        "mod relative flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition",
                         active ? "bg-white/10 text-on-chrome" : "hover:bg-white/5 hover:text-on-chrome",
                       )}
                     >
@@ -106,7 +98,7 @@ export default function SideNav() {
                           active ? "opacity-100" : "opacity-0",
                         )}
                       />
-                      <Icon size={19} className={cn("shrink-0 transition group-hover:scale-110", active && "text-brand")} />
+                      <span className="shrink-0"><Icon size={23} /></span>
                       {item.label}
                     </Link>
                   </li>
