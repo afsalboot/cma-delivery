@@ -164,7 +164,7 @@ const showMoneyToast = async (customer) => {
             </span>
           </span>
         ))}
-        <span className="block text-center text-xs text-subtle">Tap to close</span>
+        <span className="block text-center text-xs text-subtle">Tap or swipe to close</span>
       </button>
     ),
     { id: "customer-money", duration: 8000 },
