@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Animated app logo on the launch screen (Android 12+, MainActivity).
-     Drawn from public/logo.svg, on the logo's red screen (styles.xml), which
-     stays still: the white chicken head bounces in, the three comb circles
-     pop one by one, the beak slides in, the eye blinks. About 1.2 seconds.
+<!-- Animated app logo on the launch screen (Android 12+, MainActivity), on the
+     logo's red screen (styles.xml), which stays still. An egg pops in, rocks
+     and cracks; the chick peeks out of the shell, blinks, then jumps and lands
+     as the logo (public/logo.svg), with a ring at the pin's point like a place
+     on a map. About 2.2 seconds. If the app is still loading after that, the
+     chick blinks and the ring comes back until MainActivity fades it out.
 
      The splash icon canvas is 288dp; Android shows only the middle circle of
      192dp (radius 96 around 144,144), so everything stays inside that.
      Logo paths keep the SVG's 512-unit coordinates; group "map" scales them
-     by 0.40 and centres the chicken (its middle is at 277,249 in the SVG). -->
+     by 0.40 and centres the chicken (its middle is at 277,249 in the SVG).
+     Times are in milliseconds from the start (startOffset). -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
 
@@ -17,142 +20,392 @@
             android:height="288dp"
             android:viewportWidth="288"
             android:viewportHeight="288">
-
-
             <group
                 android:name="map"
                 android:translateX="33.2"
                 android:translateY="44.4"
-                android:scaleX="0.40"
-                android:scaleY="0.40">
+                android:scaleX="0.4"
+                android:scaleY="0.4">
 
+                <!-- Ring at the pin's point, like a place on a map; again while the app is still loading. Size 0 at first: Android draws it before its turn otherwise -->
                 <group
-                    android:name="comb1"
-                    android:pivotX="208"
-                    android:pivotY="128"
-                    android:scaleX="0"
-                    android:scaleY="0">
-                    <path
-                        android:fillColor="#FFFFFF"
-                        android:pathData="M178,128 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z" />
-                </group>
-                <group
-                    android:name="comb2"
-                    android:pivotX="250"
-                    android:pivotY="108"
-                    android:scaleX="0"
-                    android:scaleY="0">
-                    <path
-                        android:fillColor="#FFFFFF"
-                        android:pathData="M216,108 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0 Z" />
-                </group>
-                <group
-                    android:name="comb3"
-                    android:pivotX="294"
-                    android:pivotY="126"
-                    android:scaleX="0"
-                    android:scaleY="0">
-                    <path
-                        android:fillColor="#FFFFFF"
-                        android:pathData="M264,126 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z" />
-                </group>
-
-                <group
-                    android:name="beak"
-                    android:translateX="-60">
-                    <path
-                        android:name="beakPath"
-                        android:fillColor="#FFB020"
-                        android:fillAlpha="0"
-                        android:pathData="M366,214 L414,236 L366,258 Z" />
-                </group>
-
-                <group
-                    android:name="head"
+                    android:name="ring"
                     android:pivotX="256"
-                    android:pivotY="300"
+                    android:pivotY="424"
                     android:scaleX="0"
                     android:scaleY="0">
                     <path
-                        android:fillColor="#FFFFFF"
-                        android:pathData="M256,424 C212,366 140,306 140,232 A116,116 0 1,1 372,232 C372,306 300,366 256,424 Z" />
+                        android:name="ringPath"
+                        android:pathData="M160,424 a96,26 0 1,0 192,0 a96,26 0 1,0 -192,0 Z"
+                        android:strokeColor="#FFFFFF"
+                        android:strokeWidth="9"
+                        android:strokeAlpha="0" />
+                </group>
+
+                <!-- Egg pops in, then rocks on its base -->
+                <group
+                    android:name="egg"
+                    android:pivotX="262"
+                    android:pivotY="402"
+                    android:scaleX="0"
+                    android:scaleY="0">
                     <group
-                        android:name="eye"
-                        android:pivotX="300"
-                        android:pivotY="214">
+                        android:name="shellBack"
+                        android:translateY="0">
                         <path
-                            android:fillColor="#E3262D"
-                            android:pathData="M283,214 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0 Z" />
+                            android:name="shellBackPath"
+                            android:pathData="M151.9,254 a110.1,22 0 1,0 220.2,0 a110.1,22 0 1,0 -220.2,0 Z"
+                            android:fillColor="#F3C98F"
+                            android:fillAlpha="0" />
                     </group>
+
+                    <!-- The chick: peeks out of the shell, jumps, lands as the logo -->
+                    <group
+                        android:name="chick"
+                        android:pivotX="256"
+                        android:pivotY="424"
+                        android:translateY="-34"
+                        android:scaleX="0.7"
+                        android:scaleY="0.7">
+                        <group
+                            android:name="comb1"
+                            android:pivotX="208"
+                            android:pivotY="152"
+                            android:scaleX="0"
+                            android:scaleY="0">
+                            <path
+                                android:pathData="M178,128 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z"
+                                android:fillColor="#FFFFFF" />
+                        </group>
+                        <group
+                            android:name="comb2"
+                            android:pivotX="250"
+                            android:pivotY="132"
+                            android:scaleX="0"
+                            android:scaleY="0">
+                            <path
+                                android:pathData="M216,108 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0 Z"
+                                android:fillColor="#FFFFFF" />
+                        </group>
+                        <group
+                            android:name="comb3"
+                            android:pivotX="294"
+                            android:pivotY="150"
+                            android:scaleX="0"
+                            android:scaleY="0">
+                            <path
+                                android:pathData="M264,126 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z"
+                                android:fillColor="#FFFFFF" />
+                        </group>
+                        <group
+                            android:name="beak"
+                            android:translateX="-60">
+                            <path
+                                android:name="beakPath"
+                                android:pathData="M366,214 L414,236 L366,258 Z"
+                                android:fillColor="#FFB020"
+                                android:fillAlpha="0" />
+                        </group>
+                        <path
+                            android:pathData="M256,424 C212,366 140,306 140,232 A116,116 0 1,1 372,232 C372,306 300,366 256,424 Z"
+                            android:fillColor="#FFFFFF" />
+
+                        <!-- Eye blinks -->
+                        <group
+                            android:name="eye"
+                            android:pivotX="300"
+                            android:pivotY="214">
+                            <path
+                                android:pathData="M283,214 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0 Z"
+                                android:fillColor="#E3262D" />
+                        </group>
+                    </group>
+                    <group
+                        android:name="shellBottom"
+                        android:translateY="0">
+                        <path
+                            android:name="shellBottomPath"
+                            android:pathData="M375.1,250.1 C377,261.7 378,273.1 378,284 C378,354 326,402 262,402 C198,402 146,354 146,284 C146,273.1 147,261.7 148.9,250.1 L177.1,267 L205.4,235 L233.7,267 L262,235 L290.3,267 L318.6,235 L346.9,267 Z"
+                            android:fillColor="#FFE2B8" />
+                    </group>
+
+                    <!-- Top of the shell flies off -->
+                    <group
+                        android:name="shellTop"
+                        android:pivotX="262"
+                        android:pivotY="190">
+                        <path
+                            android:name="shellTopPath"
+                            android:pathData="M148.9,250.1 C160.1,180.4 203.7,104 262,104 C320.3,104 363.9,180.4 375.1,250.1 L346.9,267 L318.6,235 L290.3,267 L262,235 L233.7,267 L205.4,235 L177.1,267 Z"
+                            android:fillColor="#FFE2B8" />
+                    </group>
+
+                    <!-- Hides the join of the two shell halves until the egg opens -->
+                    <path
+                        android:name="seam"
+                        android:pathData="M148.9,250.1 L177.1,267 L205.4,235 L233.7,267 L262,235 L290.3,267 L318.6,235 L346.9,267 L375.1,250.1"
+                        android:strokeColor="#FFE2B8"
+                        android:strokeWidth="4"
+                        android:strokeLineJoin="round" />
+
+                    <!-- Crack runs across in two goes -->
+                    <path
+                        android:name="crack"
+                        android:pathData="M148.9,250.1 L177.1,267 L205.4,235 L233.7,267 L262,235 L290.3,267 L318.6,235 L346.9,267 L375.1,250.1"
+                        android:strokeColor="#E3262D"
+                        android:strokeWidth="8"
+                        android:strokeLineJoin="round"
+                        android:strokeLineCap="round"
+                        android:trimPathEnd="0"
+                        android:strokeAlpha="0" />
                 </group>
             </group>
         </vector>
     </aapt:attr>
 
-
-    <!-- Chicken head bounces in -->
-    <target android:name="head">
+    <target android:name="ring">
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="40" android:duration="590" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="1720" android:duration="620" android:interpolator="@android:interpolator/decelerate_quad" />
                 <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="40" android:duration="590" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="1720" android:duration="620" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="3000" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="3000" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="4400" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="4400" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="5800" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="5800" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
             </set>
         </aapt:attr>
     </target>
 
-    <!-- Comb circles pop one after another -->
+    <target android:name="ringPath">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0.9" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1720" android:duration="620" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0.9" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="3000" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0.9" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="4400" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0.9" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="5800" android:duration="900" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="egg">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="0" android:duration="360" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="0" android:duration="360" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="rotation" android:valueFrom="0" android:valueTo="-9" android:valueType="floatType"
+                    android:startOffset="430" android:duration="90" android:interpolator="@android:interpolator/accelerate_decelerate" />
+                <objectAnimator android:propertyName="rotation" android:valueFrom="-9" android:valueTo="7" android:valueType="floatType"
+                    android:startOffset="520" android:duration="120" android:interpolator="@android:interpolator/accelerate_decelerate" />
+                <objectAnimator android:propertyName="rotation" android:valueFrom="7" android:valueTo="-7" android:valueType="floatType"
+                    android:startOffset="640" android:duration="110" android:interpolator="@android:interpolator/accelerate_decelerate" />
+                <objectAnimator android:propertyName="rotation" android:valueFrom="-7" android:valueTo="5" android:valueType="floatType"
+                    android:startOffset="750" android:duration="100" android:interpolator="@android:interpolator/accelerate_decelerate" />
+                <objectAnimator android:propertyName="rotation" android:valueFrom="5" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="850" android:duration="90" android:interpolator="@android:interpolator/accelerate_decelerate" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="shellBack">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="120" android:valueType="floatType"
+                    android:startOffset="1360" android:duration="300" android:interpolator="@android:interpolator/accelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="shellBackPath">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="960" android:duration="30" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1440" android:duration="190" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="chick">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="-34" android:valueTo="-62" android:valueType="floatType"
+                    android:startOffset="980" android:duration="300" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="-62" android:valueTo="-64" android:valueType="floatType"
+                    android:startOffset="1360" android:duration="190" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="-64" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1550" android:duration="170" android:interpolator="@android:interpolator/accelerate_quad" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0.7" android:valueTo="0.94" android:valueType="floatType"
+                    android:startOffset="1360" android:duration="190" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.7" android:valueTo="0.94" android:valueType="floatType"
+                    android:startOffset="1360" android:duration="190" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0.94" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1550" android:duration="170" android:interpolator="@android:interpolator/accelerate_decelerate" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.94" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1550" android:duration="170" android:interpolator="@android:interpolator/accelerate_decelerate" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.9" android:valueType="floatType"
+                    android:startOffset="1720" android:duration="80" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="1" android:valueTo="1.06" android:valueType="floatType"
+                    android:startOffset="1720" android:duration="80" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.9" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1800" android:duration="220" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="1.06" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1800" android:duration="220" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+
     <target android:name="comb1">
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="390" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="1090" android:duration="260" android:interpolator="@android:interpolator/overshoot" />
                 <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="390" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="1090" android:duration="260" android:interpolator="@android:interpolator/overshoot" />
             </set>
         </aapt:attr>
     </target>
+
     <target android:name="comb2">
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="500" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="1150" android:duration="260" android:interpolator="@android:interpolator/overshoot" />
                 <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="500" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="1150" android:duration="260" android:interpolator="@android:interpolator/overshoot" />
             </set>
         </aapt:attr>
     </target>
+
     <target android:name="comb3">
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="620" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="1210" android:duration="260" android:interpolator="@android:interpolator/overshoot" />
                 <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                    android:startOffset="620" android:duration="310" android:interpolator="@android:interpolator/overshoot" />
+                    android:startOffset="1210" android:duration="260" android:interpolator="@android:interpolator/overshoot" />
             </set>
         </aapt:attr>
     </target>
 
-    <!-- Beak slides out from behind the head -->
     <target android:name="beak">
         <aapt:attr name="android:animation">
-            <objectAnimator android:propertyName="translateX" android:valueFrom="-60" android:valueTo="0" android:valueType="floatType"
-                android:startOffset="570" android:duration="360" android:interpolator="@android:interpolator/fast_out_slow_in" />
-        </aapt:attr>
-    </target>
-    <target android:name="beakPath">
-        <aapt:attr name="android:animation">
-            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
-                android:startOffset="570" android:duration="220" />
+            <set>
+                <objectAnimator android:propertyName="translateX" android:valueFrom="-60" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1150" android:duration="260" android:interpolator="@android:interpolator/overshoot" />
+            </set>
         </aapt:attr>
     </target>
 
-    <!-- Eye blinks once -->
+    <target android:name="beakPath">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1150" android:duration="60" />
+            </set>
+        </aapt:attr>
+    </target>
+
     <target android:name="eye">
         <aapt:attr name="android:animation">
-            <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.1" android:valueType="floatType"
-                android:startOffset="990" android:duration="100" android:repeatCount="1" android:repeatMode="reverse" />
+            <set>
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.1" android:valueType="floatType"
+                    android:startOffset="1240" android:duration="70" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.1" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1310" android:duration="90" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.1" android:valueType="floatType"
+                    android:startOffset="1880" android:duration="80" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.1" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1960" android:duration="100" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.1" android:valueType="floatType"
+                    android:startOffset="3300" android:duration="80" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.1" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="3380" android:duration="100" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.1" android:valueType="floatType"
+                    android:startOffset="6100" android:duration="80" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.1" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="6180" android:duration="100" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="shellBottom">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="120" android:valueType="floatType"
+                    android:startOffset="1360" android:duration="300" android:interpolator="@android:interpolator/accelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="shellBottomPath">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1440" android:duration="190" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="shellTop">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="-84" android:valueType="floatType"
+                    android:startOffset="960" android:duration="420" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="84" android:valueType="floatType"
+                    android:startOffset="960" android:duration="420" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="rotation" android:valueFrom="0" android:valueTo="42" android:valueType="floatType"
+                    android:startOffset="960" android:duration="420" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="shellTopPath">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1130" android:duration="200" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="seam">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="940" android:duration="20" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="crack">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="500" android:duration="20" />
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="0.45" android:valueType="floatType"
+                    android:startOffset="500" android:duration="110" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0.45" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="720" android:duration="150" android:interpolator="@android:interpolator/decelerate_quad" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="960" android:duration="30" />
+            </set>
         </aapt:attr>
     </target>
 </animated-vector>

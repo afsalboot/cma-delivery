@@ -18,12 +18,13 @@
 
     <!-- Launch screen. Android 12+: the logo's red, still, with the animated logo
          (drawable/splash_logo_animated.xml), kept up by MainActivity until it
-         has played. Older Android: the logo stays still. -->
+         has played. The duration covers the whole file, with the blinks and rings
+         for a slow start. Older Android: the logo stays still. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_animated</item>
-        <item name="windowSplashScreenAnimationDuration">1600</item>
+        <item name="windowSplashScreenAnimationDuration">6700</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

@@ -14,8 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends BridgeActivity {
-    /** The logo animation (res/drawable/splash_logo_animated.xml) plays for about 1.6 s. */
-    private static final long SPLASH_MIN_MS = 1700;
+    /** The egg hatches into the logo (res/drawable/splash_logo_animated.xml) in about 2.2 s. */
+    private static final long SPLASH_MIN_MS = 2250;
     /** Never keep the logo longer than this, even if the page is slow to load. */
     private static final long SPLASH_MAX_MS = 6000;
     /** First the logo fades out over this long... */
