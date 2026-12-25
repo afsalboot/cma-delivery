@@ -1,6 +1,6 @@
 import { deliveries, transactions } from "../db";
 import { orderDue } from "@/lib/dues";
-import { addMonthsToKey, buildInsights } from "@/lib/insights";
+import { buildInsights, insightPeriod } from "@/lib/insights";
 import { rangeChart, validateRange } from "@/lib/periods";
 import { addDaysToKey, istDateKey, istDayStart, istMonthKey, istStartOfMonth, istStartOfToday } from "@/lib/ist";
 import { loadDueOrders } from "./duesService";
@@ -246,24 +246,40 @@ export const getMonthlyRevenueChartService = async (preloaded = null, payments =
     .map(roundEntry);
 };
 
-// Insights (Reports → "More insights"). Reads ~6 months of orders and
-// payment entries plus every open order; the maths is in src/lib/insights.js.
+// Insights (Reports → "More insights"). Reads the orders and
+// payment entries it needs plus every open order; the maths is in src/lib/insights.js.
 const INSIGHT_COLUMNS =
   "id, customer_id, place, items, delivery_date, created_at, total_amount, paid_amount, credit_amount, customer_credit, payment_status, customer:customers(id, name, place)";
 
-export const getInsightsService = async ({ now = new Date() } = {}) => {
-  const since = istDayStart(`${addMonthsToKey(istMonthKey(now), -5)}-01`).toISOString();
+// `pick`: { mode, month, year, from, to }, see insightPeriod.
+export const getInsightsService = async ({ now = new Date(), ...pick } = {}) => {
+  const period = insightPeriod(pick, now);
+  const dayStart = (key) => istDayStart(key).toISOString();
+  const firstDay = period.previous.from < period.pattern.from ? period.previous.from : period.pattern.from;
+  const lastDay = period.to > period.pattern.to ? period.to : period.pattern.to;
 
-  const [orders, payments, openOrders] = await Promise.all([
-    deliveries.find({ columns: INSIGHT_COLUMNS, filter: (query) => query.gte("created_at", since) }),
+  const [orders, payments, openOrders, firstOrderAt] = await Promise.all([
+    deliveries.find({
+      columns: INSIGHT_COLUMNS,
+      filter: (query) => query.gte("created_at", dayStart(firstDay)).lt("created_at", dayStart(addDaysToKey(lastDay, 1))),
+    }),
     transactions.find({
       columns: "id, created_at, amount, method",
-      filter: (query) => query.eq("type", "PAYMENT").gte("created_at", since),
+      filter: (query) =>
+        query
+          .eq("type", "PAYMENT")
+          .gte("created_at", dayStart(period.pattern.from))
+          .lt("created_at", dayStart(addDaysToKey(period.pattern.to, 1))),
     }),
     loadDueOrders(),
+    deliveries.firstCreatedAt(),
   ]);
 
-  return buildInsights({ orders, openOrders, payments, now });
+  return {
+    ...buildInsights({ orders, openOrders, payments, period, now }),
+    // The month/year switcher stops here: nothing was recorded earlier.
+    firstMonth: istMonthKey(firstOrderAt || now),
+  };
 };
 
 /**

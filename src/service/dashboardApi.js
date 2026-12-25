@@ -66,9 +66,9 @@ export const getDashboardBundle = async () => {
   return res.data;
 };
 
-// Reports → insights (see /api/reports/insights).
-export const getReportInsights = async () => {
-  const res = await api.get("/reports/insights");
+// Reports → insights. pick: { mode, month | year | from + to } (see /api/reports/insights).
+export const getReportInsights = async (pick) => {
+  const res = await api.get("/reports/insights", { params: pick });
 
   return res.data.data;
 };

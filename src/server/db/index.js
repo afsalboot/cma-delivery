@@ -291,6 +291,14 @@ export const deliveries = {
     return rows.map(toDelivery);
   },
 
+  // Time of the oldest order (null when there are none).
+  async firstCreatedAt() {
+    const rows = unwrap(
+      await db().from("deliveries").select("created_at").order("created_at", { ascending: true }).limit(1),
+    );
+    return rows[0]?.created_at || null;
+  },
+
   // One page plus the total count of matching rows.
   async findPage({ filter = (query) => query, withCustomer = false, columns, offset = 0, limit = 50 } = {}) {
     const { data, error, count } = await filter(

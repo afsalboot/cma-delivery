@@ -25,7 +25,7 @@ export const PRESETS = [
 ];
 
 const monthStart = (monthKey) => `${monthKey}-01`;
-const monthEnd = (monthKey) => {
+export const monthEnd = (monthKey) => {
   const [year, month] = monthKey.split("-").map(Number);
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 };

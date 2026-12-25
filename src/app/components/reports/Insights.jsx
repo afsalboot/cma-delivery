@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   FiArrowDownRight,
   FiArrowUpRight,
   FiAlertCircle,
   FiCalendar,
+  FiChevronLeft,
+  FiChevronRight,
   FiClock,
   FiMapPin,
   FiMinus,
@@ -16,16 +18,32 @@ import {
 } from "react-icons/fi";
 
 import { useTheme } from "@/context/ThemeContext";
+import { addMonthsToKey, insightPeriod } from "@/lib/insights";
+import { istDateKey } from "@/lib/ist";
+import { presetRange } from "@/lib/periods";
 import { getReportInsights } from "@/service/dashboardApi";
 import { formatCurrency, formatCurrencyShort, plural } from "@/utils/format";
 import { useQuery } from "@/utils/queryCache";
+import { getErrorMessage } from "@/utils/errorMessage";
 
-import { Card, CardHeader, EmptyState, cn } from "../ui/kit";
+import { Card, CardHeader, EmptyState, Field, IconButton, Input, Segmented, cn } from "../ui/kit";
 import { GrowBar } from "../ui/motion";
 import { ChartTooltip, chartPalettes, compactCurrency } from "./chartTheme";
 
-// Reports → "More insights". One request (/api/reports/insights), cached;
+// Reports → "More insights" for a month, a year or custom dates (its own
+// picker, separate from the period at the top of Reports). One request per
+// period (/api/reports/insights), cached;
 // marked stale with the rest of the dashboard after orders or payments.
+
+// Chosen period, kept while the app is open. No month/year = the current one,
+// so it moves on by itself when a new month starts.
+let rememberedPick = { mode: "month", month: null, year: null, custom: null };
+
+const MODES = [
+  { value: "month", label: "Month" },
+  { value: "year", label: "Year" },
+  { value: "custom", label: "Custom" },
+];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FULL_DAYS = { Sun: "Sunday", Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday" };
@@ -34,7 +52,10 @@ const dayLabel = (key) => {
   const [, month, day] = key.split("-").map(Number);
   return `${day} ${MONTHS[month - 1]}`;
 };
-const monthLabel = (key) => MONTHS[Number(key.split("-")[1]) - 1];
+// "Dec", or "Dec 26" when the chart runs over more than one calendar year
+// (two bars must not share a label).
+const manyYears = (rows, field) => rows.length > 12 && rows[0][field].slice(0, 4) !== rows.at(-1)[field].slice(0, 4);
+const monthLabelIn = (key, withYear) => `${MONTHS[Number(key.split("-")[1]) - 1]}${withYear ? ` ${key.slice(2, 4)}` : ""}`;
 const hourShort = (hour) => `${hour % 12 || 12}${hour < 12 ? "a" : "p"}`;
 const hourRange = (hour) => {
   const next = (hour + 1) % 24;
@@ -86,8 +107,8 @@ function NumbersTable({ columns, rows }) {
   );
 }
 
-/** This month vs the same days last month: value, change arrow + %, last month. */
-function CompareTile({ label, current, previous, format }) {
+/** Value, change arrow + %, and the value of the period before. */
+function CompareTile({ label, current, previous, previousName, format }) {
   const change = previous > 0 ? Math.round(((current - previous) / previous) * 100) : null;
   const tone = change === null ? (current > 0 ? "up" : "flat") : change > 0 ? "up" : change < 0 ? "down" : "flat";
   const Icon = tone === "up" ? FiArrowUpRight : tone === "down" ? FiArrowDownRight : FiMinus;
@@ -106,7 +127,7 @@ function CompareTile({ label, current, previous, format }) {
         <Icon size={13} aria-hidden="true" />
         {text}
       </p>
-      <p className="truncate text-xs text-subtle">Last month {format(previous)}</p>
+      <p className="truncate text-xs text-subtle">{previousName} {format(previous)}</p>
     </div>
   );
 }
@@ -146,15 +167,115 @@ function InsightsSkeleton() {
   );
 }
 
+/** Month / Year / Custom, with ‹ › to step or two dates to pick. */
+function PeriodPicker({ pick, onChange, today, label, firstMonth }) {
+  const byYear = pick.mode === "year";
+  const current = byYear ? today.slice(0, 4) : today.slice(0, 7);
+  const shown = (byYear ? pick.year : pick.month) || current;
+  // Until the first reply says when orders begin, allow going back.
+  const first = firstMonth ? (byYear ? firstMonth.slice(0, 4) : firstMonth) : "";
+  const step = (by) => {
+    const next = byYear ? String(Number(shown) + by) : addMonthsToKey(shown, by);
+    onChange({ [byYear ? "year" : "month"]: next >= current ? null : next });
+  };
+
+  return (
+    <div className="space-y-3">
+      <Segmented label="Insights period" options={MODES} value={pick.mode} onChange={(mode) => onChange({ mode })} />
+      {pick.mode === "custom" ? (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="From">
+            <Input
+              type="date"
+              value={pick.custom.from}
+              max={pick.custom.to || today}
+              onChange={(event) => onChange({ custom: { ...pick.custom, from: event.target.value } })}
+            />
+          </Field>
+          <Field label="To">
+            <Input
+              type="date"
+              value={pick.custom.to}
+              min={pick.custom.from}
+              max={today}
+              onChange={(event) => onChange({ custom: { ...pick.custom, to: event.target.value } })}
+            />
+          </Field>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <IconButton icon={FiChevronLeft} label={byYear ? "Previous year" : "Previous month"} onClick={() => step(-1)} disabled={shown <= first} />
+          <p className="tabular text-base font-semibold text-ink" aria-live="polite">{label}</p>
+          <IconButton icon={FiChevronRight} label={byYear ? "Next year" : "Next month"} onClick={() => step(1)} disabled={shown >= current} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Insights() {
+  const today = istDateKey();
+  const [pick, setPickState] = useState(() => ({ ...rememberedPick, custom: rememberedPick.custom || presetRange("last30") }));
+  const [firstMonth, setFirstMonth] = useState("");
+  const setPick = (change) => {
+    const next = { ...pick, ...change };
+    rememberedPick = next;
+    setPickState(next);
+  };
+
+  // Same rules as the server, so wrong dates show at once without a request.
+  const { period, periodError } = useMemo(() => {
+    try {
+      const { mode, month, year, custom } = pick;
+      return { period: insightPeriod({ mode, month, year, ...custom }, new Date(`${today}T12:00:00+05:30`)), periodError: "" };
+    } catch (error) {
+      return { period: null, periodError: error.message };
+    }
+  }, [pick, today]);
+
+  const query = !period
+    ? null
+    : period.mode === "month"
+      ? { mode: "month", month: period.from.slice(0, 7) }
+      : period.mode === "year"
+        ? { mode: "year", year: period.from.slice(0, 4) }
+        : { mode: "custom", from: period.from, to: period.to };
+  const { data, error } = useQuery(query ? `dashboard:insights:${Object.values(query).join(":")}` : null, () => getReportInsights(query), {
+    staleTime: 60000,
+  });
+
+  if (data?.firstMonth && data.firstMonth !== firstMonth) {
+    setFirstMonth(data.firstMonth);
+  }
+
+  return (
+    <>
+      <h2 className="pt-2 text-lg font-bold tracking-tight text-ink">More insights</h2>
+      <PeriodPicker pick={pick} onChange={setPick} today={today} label={period?.label} firstMonth={firstMonth} />
+      {periodError ? (
+        <Card>
+          <EmptyState icon={FiCalendar} title="Check the dates" text={periodError} />
+        </Card>
+      ) : data ? (
+        // A failed background refresh keeps showing the data we have.
+        <InsightCards data={data} />
+      ) : error ? (
+        <Card>
+          <EmptyState icon={FiAlertCircle} title="Couldn't load insights" text={getErrorMessage(error, "Pull to refresh or try again in a moment.")} />
+        </Card>
+      ) : (
+        <InsightsSkeleton />
+      )}
+    </>
+  );
+}
+
+function InsightCards({ data }) {
   const { resolved } = useTheme();
   const palette = chartPalettes[resolved] || chartPalettes.light;
-  const { data, loading } = useQuery("dashboard:insights", getReportInsights, { staleTime: 60000 });
 
   const derived = useMemo(() => {
-    if (!data) return null;
-
-    const perDayTotal = data.perDay.reduce((sum, row) => sum + row.orders, 0);
+    const trendTotal = data.trend.rows.reduce((sum, row) => sum + row.orders, 0);
     const busiestDay = data.weekdays.reduce((best, row) => (row.orders > (best?.orders ?? 0) ? row : best), null);
     const busiestHour = data.hours.reduce((best, row) => (row.orders > (best?.orders ?? 0) ? row : best), null);
     const weekdayTotal = data.weekdays.reduce((sum, row) => sum + row.orders, 0);
@@ -163,70 +284,56 @@ export default function Insights() {
     const oldDues = data.ageing.filter((row) => row.key === "16-30" || row.key === "30+").reduce((sum, row) => sum + row.amount, 0);
 
     return {
-      perDayTotal,
+      trendTotal,
       busiestDay,
       busiestHour,
       weekdayTotal,
       paymentsTotal,
       ageingTotal,
       oldDues,
-      perDay: data.perDay.map((row) => ({ ...row, label: dayLabel(row.date) })),
+      trend: data.trend.rows.map((row) => ({ ...row, label: data.trend.monthly ? monthLabelIn(row.key, manyYears(data.trend.rows, "key")) : dayLabel(row.key) })),
       hours: data.hours.map((row) => ({ ...row, label: hourShort(row.hour) })),
-      payments: data.payments.map((row) => ({ ...row, label: monthLabel(row.month) })),
+      payments: data.payments.map((row) => ({ ...row, label: monthLabelIn(row.month, manyYears(data.payments, "month")) })),
     };
   }, [data]);
 
-  if (loading) {
-    return <InsightsSkeleton />;
-  }
-
-  // A failed background refresh keeps showing the data we have.
-  if (!data) {
-    return (
-      <Card>
-        <EmptyState icon={FiAlertCircle} title="Couldn't load insights" text="Pull to refresh or try again in a moment." />
-      </Card>
-    );
-  }
-
-  const { comparison } = data;
-  const monthName = MONTHS[Number(comparison.month.split("-")[1]) - 1];
-  const previousName = MONTHS[Number(comparison.previousMonth.split("-")[1]) - 1];
+  const { comparison, period, trend } = data;
+  // Busiest days/hours and cash vs GPay: one month says little, so month mode uses 6.
+  const patternLabel = period.mode === "month" ? "Last 6 months" : period.label;
+  const { previousName } = period;
 
   return (
     <>
-      <h2 className="pt-2 text-lg font-bold tracking-tight text-ink">More insights</h2>
-
-      {/* This month vs last month */}
+      {/* This period vs the one before */}
       <Card className="overflow-hidden">
         <CardHeader
-          title="This month vs last month"
-          subtitle={`1–${comparison.throughDay} ${monthName} vs 1–${comparison.throughDay} ${previousName}`}
+          title={period.title}
+          subtitle={period.subtitle}
           icon={FiTrendingUp}
         />
         <div className="grid grid-cols-2 divide-x divide-y divide-line">
-          <CompareTile label="Orders" current={comparison.current.orders} previous={comparison.previous.orders} format={count} />
-          <CompareTile label="Billed" current={comparison.current.billed} previous={comparison.previous.billed} format={formatCurrencyShort} />
-          <CompareTile label="Average order" current={comparison.current.avgOrder} previous={comparison.previous.avgOrder} format={formatCurrency} />
-          <CompareTile label="Chicken sold" current={comparison.current.kg} previous={comparison.previous.kg} format={kg} />
+          <CompareTile label="Orders" current={comparison.current.orders} previous={comparison.previous.orders} previousName={previousName} format={count} />
+          <CompareTile label="Billed" current={comparison.current.billed} previous={comparison.previous.billed} previousName={previousName} format={formatCurrencyShort} />
+          <CompareTile label="Average order" current={comparison.current.avgOrder} previous={comparison.previous.avgOrder} previousName={previousName} format={formatCurrency} />
+          <CompareTile label="Chicken sold" current={comparison.current.kg} previous={comparison.previous.kg} previousName={previousName} format={kg} />
         </div>
         {comparison.current.avgRate > 0 && (
           <p className="border-t border-line px-4 py-2.5 text-sm text-muted">
-            Average rate this month <span className="tabular font-semibold text-ink">{formatCurrency(comparison.current.avgRate)}/kg</span>
-            {comparison.previous.avgRate > 0 && ` · last month ${formatCurrency(comparison.previous.avgRate)}/kg`}
+            Average rate <span className="tabular font-semibold text-ink">{formatCurrency(comparison.current.avgRate)}/kg</span>
+            {comparison.previous.avgRate > 0 && ` · ${previousName} ${formatCurrency(comparison.previous.avgRate)}/kg`}
           </p>
         )}
       </Card>
 
-      {/* Orders per day */}
+      {/* Orders per day (per month for long periods) */}
       <Card className="overflow-hidden">
-        <CardHeader title="Orders per day" subtitle={`Last 30 days · ${plural(derived.perDayTotal, "order")}`} icon={FiCalendar} />
-        {derived.perDayTotal === 0 ? (
-          <EmptyState title="No orders in the last 30 days" />
+        <CardHeader title={trend.monthly ? "Orders per month" : "Orders per day"} subtitle={`${period.label} · ${plural(derived.trendTotal, "order")}`} icon={FiCalendar} />
+        {derived.trendTotal === 0 ? (
+          <EmptyState title="No orders in this period" />
         ) : (
           <div className={cn(CHART_HEIGHT, "px-1 pb-2 pt-4")}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={derived.perDay} margin={{ top: 4, right: 12, bottom: 0, left: -8 }}>
+              <BarChart data={derived.trend} margin={{ top: 4, right: 12, bottom: 0, left: -8 }}>
                 <CartesianGrid stroke={palette.grid} vertical={false} />
                 <XAxis dataKey="label" {...axisProps(palette)} interval="preserveStartEnd" minTickGap={18} />
                 <YAxis {...axisProps(palette)} allowDecimals={false} width={36} />
@@ -244,18 +351,18 @@ export default function Insights() {
                     />
                   }
                 />
-                <Bar dataKey="orders" name="Orders" fill={palette.billed} radius={[4, 4, 0, 0]} maxBarSize={14} animationDuration={700} />
+                <Bar dataKey="orders" name="Orders" fill={palette.billed} radius={[4, 4, 0, 0]} maxBarSize={trend.monthly ? 28 : 14} animationDuration={700} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         )}
         <NumbersTable
           columns={[
-            { key: "label", label: "Day" },
+            { key: "label", label: trend.monthly ? "Month" : "Day" },
             { key: "orders", label: "Orders", align: "right" },
             { key: "billed", label: "Billed", align: "right", format: formatCurrency },
           ]}
-          rows={derived.perDay.filter((row) => row.orders > 0).reverse()}
+          rows={derived.trend.filter((row) => row.orders > 0).reverse()}
         />
       </Card>
 
@@ -263,11 +370,11 @@ export default function Insights() {
       <Card className="overflow-hidden">
         <CardHeader
           title="Busiest days"
-          subtitle={derived.busiestDay ? `Last 6 months · most orders on ${FULL_DAYS[derived.busiestDay.day]}` : "Last 6 months"}
+          subtitle={derived.busiestDay ? `${patternLabel} · most orders on ${FULL_DAYS[derived.busiestDay.day]}` : patternLabel}
           icon={FiPieChart}
         />
         {derived.weekdayTotal === 0 ? (
-          <EmptyState title="No orders yet" />
+          <EmptyState title="No orders in this period" />
         ) : (
           <div className={cn(CHART_HEIGHT, "px-1 pb-2 pt-4")}>
             <ResponsiveContainer width="100%" height="100%">
@@ -309,11 +416,11 @@ export default function Insights() {
       <Card className="overflow-hidden">
         <CardHeader
           title="Busiest hours"
-          subtitle={derived.busiestHour ? `Last 6 months · peak ${hourRange(derived.busiestHour.hour)}` : "Last 6 months"}
+          subtitle={derived.busiestHour ? `${patternLabel} · peak ${hourRange(derived.busiestHour.hour)}` : patternLabel}
           icon={FiClock}
         />
         {derived.hours.length === 0 ? (
-          <EmptyState title="No orders yet" />
+          <EmptyState title="No orders in this period" />
         ) : (
           <div className={cn(CHART_HEIGHT, "px-1 pb-2 pt-4")}>
             <ResponsiveContainer width="100%" height="100%">
@@ -347,15 +454,15 @@ export default function Insights() {
 
       {/* Cash vs GPay by month */}
       <Card className="overflow-hidden">
-        <CardHeader title="Cash vs GPay received" subtitle={`Last 6 months · ${formatCurrencyShort(derived.paymentsTotal)}`} icon={FiTrendingUp} />
+        <CardHeader title="Cash vs GPay received" subtitle={`${patternLabel} · ${formatCurrencyShort(derived.paymentsTotal)}`} icon={FiTrendingUp} />
         {derived.paymentsTotal === 0 ? (
-          <EmptyState title="No payments yet" />
+          <EmptyState title="No payments in this period" />
         ) : (
           <div className="h-60 px-1 pb-2 pt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={derived.payments} margin={{ top: 4, right: 12, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke={palette.grid} vertical={false} />
-                <XAxis dataKey="label" {...axisProps(palette)} />
+                <XAxis dataKey="label" {...axisProps(palette)} interval="preserveStartEnd" minTickGap={6} />
                 <YAxis {...axisProps(palette)} tickFormatter={compactCurrency} width={48} />
                 <Tooltip
                   cursor={{ fill: palette.grid, opacity: 0.5 }}
@@ -391,15 +498,15 @@ export default function Insights() {
         />
       </Card>
 
-      {/* Dues by age */}
+      {/* Dues by age: always as of now, whatever period is picked */}
       <Card className="overflow-hidden">
         <CardHeader
           title="Dues by age"
           subtitle={
             derived.ageingTotal > 0
               ? derived.oldDues > 0
-                ? `${formatCurrency(derived.oldDues)} older than 15 days`
-                : `${formatCurrency(derived.ageingTotal)} owed · all recent`
+                ? `Now · ${formatCurrency(derived.oldDues)} older than 15 days`
+                : `Now · ${formatCurrency(derived.ageingTotal)} owed · all recent`
               : "Nobody owes money"
           }
           icon={FiAlertCircle}
@@ -417,9 +524,9 @@ export default function Insights() {
         )}
       </Card>
 
-      {/* Top customers and places this month */}
+      {/* Top customers and places in the period */}
       <Card className="overflow-hidden">
-        <CardHeader title="Top customers" subtitle={`${monthName} · by amount billed`} icon={FiUsers} />
+        <CardHeader title="Top customers" subtitle={`${period.label} · by amount billed`} icon={FiUsers} />
         {data.top.customers.length > 0 ? (
           <RankList
             rows={data.top.customers}
@@ -429,12 +536,12 @@ export default function Insights() {
             barClass="bg-brand"
           />
         ) : (
-          <EmptyState title="No orders this month yet" />
+          <EmptyState title="No orders in this period" />
         )}
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="Top places" subtitle={`${monthName} · by amount billed`} icon={FiMapPin} />
+        <CardHeader title="Top places" subtitle={`${period.label} · by amount billed`} icon={FiMapPin} />
         {data.top.places.length > 0 ? (
           <RankList
             rows={data.top.places}
@@ -444,7 +551,7 @@ export default function Insights() {
             barClass="bg-brand"
           />
         ) : (
-          <EmptyState title="No orders this month yet" />
+          <EmptyState title="No orders in this period" />
         )}
       </Card>
     </>
